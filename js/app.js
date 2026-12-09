@@ -1,0 +1,260 @@
+/* =====================================================================
+ * app.js — router instan, kerangka (shell), autentikasi, boot,
+ * prefetch per peran & per niat, PWA, polling adaptif.
+ * ===================================================================== */
+var Halaman = {};
+function parseQS(s) { var o = {}; String(s || '').split('&').forEach(function (p) { if (!p) return; var i = p.indexOf('='), k = decodeURIComponent(i < 0 ? p : p.slice(0, i)), v = i < 0 ? '' : decodeURIComponent(p.slice(i + 1).replace(/\+/g, ' ')); o[k] = v; }); return o; }
+function qs(o) { var s = Object.keys(o || {}).filter(function (k) { return o[k] !== '' && o[k] !== undefined && o[k] !== null; }).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(o[k]); }).join('&'); return s ? '?' + s : ''; }
+
+var Router = {
+  seq: 0, kini: null,
+  daftar: function (id, def) { Halaman[id] = def; },
+  parse: function () {
+    var h = location.hash.replace(/^#\/?/, ''), i = h.indexOf('?'), jalan = i < 0 ? h : h.slice(0, i), seg = jalan.split('/').filter(Boolean);
+    for (var n = seg.length; n > 0; n--) { var id = seg.slice(0, n).join('/'); if (Halaman[id]) return { id: id, param: seg.slice(n).map(decodeURIComponent), q: parseQS(i < 0 ? '' : h.slice(i + 1)) }; }
+    return { id: '', param: [], q: parseQS(i < 0 ? '' : h.slice(i + 1)) };
+  },
+  awal: function () { if (!Sesi.token) return '#/masuk'; if (Sesi.admin()) return '#/admin'; var s = Sesi.boot && Sesi.boot.siswa; return s && !s.onboarding ? '#/onboarding' : '#/beranda'; },
+  tampilkan: function (opsi) {
+    opsi = opsi || {};
+    var r = this.parse(), def = Halaman[r.id];
+    if (!def) { location.replace(this.awal()); return; }
+    if (def.peran && !Sesi.token) { try { sessionStorage.setItem('tujuan', location.hash); } catch (e) { } location.replace('#/masuk'); return; }
+    if (def.peran && Sesi.me && def.peran.indexOf(Sesi.me.peran) < 0) { location.replace(this.awal()); return; }
+    if (def.tamu && Sesi.token) { location.replace(this.awal()); return; }
+    if (def.peran && Sesi.me && Sesi.me.peran === 'siswa' && Sesi.boot && Sesi.boot.siswa && !Sesi.boot.siswa.onboarding && r.id !== 'onboarding' && r.id !== 'profil') { location.replace('#/onboarding'); return; }
+    var seq = ++this.seq, self = this, polos = !!def.polos || !Sesi.token;
+    if (polos) Shell.lepas(); else Shell.pasang();
+    var wadah = polos ? document.getElementById('app') : document.getElementById('isi');
+    if (!opsi.diam) Shell.aktif(r.id);
+    document.title = (def.judul ? def.judul + ' · ' : '') + 'Nalar Language Academy';
+    var el = document.createElement('div'); el.className = 'isi-hal';
+    var nanti = [], handler = {};
+    var ctx = {
+      el: el, id: r.id, q: r.q, param: r.param, seq: seq, st: (HST[r.id] = HST[r.id] || {}),
+      basi: function () { return seq !== self.seq; },
+      nanti: function (fn) { nanti.push(fn); },
+      aksi: function (map) { Object.keys(map).forEach(function (k) { handler[k] = map[k]; }); },
+      muatUlang: function () { wadah.firstElementChild && wadah.firstElementChild.classList.add('memuat-ulang'); return self.tampilkan({ diam: true, tetapGulir: true }); }
+    };
+    el.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-aksi]'); if (!t || !el.contains(t)) return;
+      var fn = handler[t.getAttribute('data-aksi')]; if (fn) { e.preventDefault(); fn(t, e); }
+    });
+    var selesai = false, gulir = window.scrollY;
+    var tTunda = setTimeout(function () { if (!selesai && seq === self.seq && !opsi.diam) wadah.innerHTML = '<div class="isi-hal">' + UI.rangka(def.kerangka) + '</div>'; }, 90);
+    var hasil;
+    try { hasil = Promise.resolve(def.render(ctx)); } catch (e) { hasil = Promise.reject(e); }
+    return hasil.then(function () {
+      selesai = true; clearTimeout(tTunda);
+      if (seq !== self.seq) return;
+      wadah.innerHTML = ''; wadah.appendChild(el);
+      if (opsi.tetapGulir) window.scrollTo(0, gulir); else if (!opsi.diam) window.scrollTo(0, 0);
+      nanti.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
+      self.kini = r;
+    }, function (e) {
+      selesai = true; clearTimeout(tTunda);
+      if (seq !== self.seq) return;
+      console.error(e);
+      wadah.innerHTML = '<div class="isi-hal"><div class="kartu tengah" style="padding:40px">' + ik('peringatan') + '<h2 style="margin:10px 0 6px">Halaman belum bisa dimuat</h2><p class="redup">' + esc(e.message || e) + '</p><div class="baris" style="justify-content:center;margin-top:18px"><button class="tombol hitam" onclick="Router.tampilkan()">' + ik('segarkan') + 'Coba lagi</button><a class="tombol" href="' + Router.awal() + '">Ke beranda</a></div></div></div>';
+      var s = wadah.querySelector('.kartu > svg'); if (s) { s.style.cssText = 'width:44px;height:44px;margin:0 auto;color:#EF4444'; }
+    });
+  },
+  segarkanDiam: debounce(function () { var d = Router.kini && Halaman[Router.kini.id]; if (d && !d.tanpaSegar && !document.querySelector('.modal,.laci')) Router.tampilkan({ diam: true, tetapGulir: true }); }, 120)
+};
+
+/* ---------- Kerangka aplikasi */
+var MENU = {
+  siswa: [['beranda', 'Dashboard', 'rumah'], ['jalur', 'Jalur Belajar', 'buku'], ['latihan', 'Latihan', 'terjemah'], ['sensei', 'AI Sensei', 'robot'], ['jadwal', 'Jadwal', 'kalender'], ['laporan', 'Laporan', 'grafik'], ['tagihan', 'Tagihan', 'struk'], ['profil', 'Profil', 'profil']],
+  admin: [['admin', 'Ringkasan', 'rumah'], ['admin/siswa', 'Pengguna', 'pengguna'], ['admin/kurikulum', 'Kurikulum', 'cabang'], ['admin/soal', 'Bank Soal', 'soal'], ['admin/materi', 'Materi & Impor', 'impor'], ['admin/tagihan', 'Tagihan', 'uang'], ['admin/laporan', 'Laporan', 'grafik'], ['admin/ai', 'Manajemen AI', 'robot'], ['admin/pengaturan', 'Pengaturan', 'gerigi']]
+};
+var BAWAH = { siswa: ['beranda', 'jalur', 'latihan', 'sensei', 'jadwal'], admin: ['admin', 'admin/siswa', 'admin/soal', 'admin/tagihan', 'admin/ai'] };
+var Shell = {
+  dipasang: false,
+  pasang: function () {
+    if (this.dipasang) return;
+    var app = document.getElementById('app'), peran = Sesi.admin() ? 'admin' : 'siswa';
+    try { if (localStorage.getItem('nalar_ringkas') === '1') document.body.classList.add('ringkas'); } catch (e) { }
+    app.innerHTML = '<div class="aplikasi"><div class="kanvas"><header class="kepala" id="kepala"></header><div class="tubuh"><aside class="samping"><nav class="kapsul" aria-label="Menu utama"><div class="atas"><button class="lipat" id="lipat" aria-label="Ciutkan menu">' + ik('kiri') + '</button></div>' +
+      MENU[peran].map(function (m) { return '<a class="menu-i" href="#/' + m[0] + '" data-m="' + m[0] + '">' + ik(m[2]) + '<span>' + m[1] + '</span></a>'; }).join('') +
+      '</nav><div class="samping-bawah"><button class="pil-samping" id="tb-notif">' + ik('lonceng') + '<span>Notifikasi</span><span class="titik" hidden></span></button><button class="pil-samping" id="tb-keluar">' + ik('keluar') + '<span>Keluar</span></button></div></aside><main id="isi" tabindex="-1"></main></div></div></div>' +
+      '<nav class="nav-bawah" aria-label="Menu bawah">' + BAWAH[peran].map(function (id) { var m = MENU[peran].filter(function (x) { return x[0] === id; })[0]; return '<a href="#/' + id + '" data-m="' + id + '">' + ik(m[2]) + '<span>' + m[1].split(' ')[0].replace('Dashboard', 'Beranda').replace('Manajemen', 'AI') + '</span></a>'; }).join('') + '<button id="tb-lainnya">' + ik('menu') + '<span>Menu</span><span class="titik" hidden></span></button></nav>';
+    document.getElementById('lipat').onclick = function () { document.body.classList.toggle('ringkas'); try { localStorage.setItem('nalar_ringkas', document.body.classList.contains('ringkas') ? '1' : '0'); } catch (e) { } };
+    document.getElementById('tb-keluar').onclick = Shell.keluar;
+    document.getElementById('tb-notif').onclick = function (e) { Shell.notif(e.currentTarget); };
+    document.getElementById('tb-lainnya').onclick = Shell.lembar;
+    this.dipasang = true; this.perbarui();
+  },
+  lepas: function () { if (!this.dipasang) return; this.dipasang = false; document.getElementById('app').innerHTML = ''; },
+  aktif: function (id) {
+    document.querySelectorAll('.menu-i, .nav-bawah a').forEach(function (a) { var m = a.getAttribute('data-m'); a.classList.toggle('aktif', m === id || (m !== 'admin' && id.indexOf(m + '/') === 0) || (m === 'jalur' && id === 'bab') || (m === 'latihan' && (id === 'kerjakan' || id === 'hasil'))); });
+  },
+  perbarui: function () {
+    if (!this.dipasang) return;
+    var b = Sesi.boot || {}, me = Sesi.me || {}, admin = Sesi.admin(), k = document.getElementById('kepala'), harian = (HST._harian || 0);
+    var nama = String(me.nama || '').split(' ')[0];
+    var sub = admin ? '' : (b.siswa ? UI.tglPanjang() + (b.siswa.target_harian ? ', <b>' + b.siswa.target_harian + ' pelajaran hari ini</b>' : '') : UI.tglPanjang());
+    k.innerHTML = '<div class="salam">' + (admin ? '<div class="logo-n">N</div><div><h1 style="font-size:24px">Nalar Language Academy</h1><div class="sub"><span class="lencana ungu polos">Admin Console</span>' + (DEMO ? ' <span class="lencana kuning polos">Mode demo</span>' : '') + '</div></div>'
+      : '<div class="logo-bulat">' + ik('topi') + '</div><div style="min-width:0"><h1>Halo, ' + esc(nama) + '</h1><div class="sub">' + sub + (DEMO ? ' <span class="lencana kuning polos">Demo</span>' : '') + '</div></div>') + '</div>' +
+      '<div class="aksi"><button class="pil-bahasa" id="tb-bahasa"><span class="bendera"></span>Bahasa Jepang (N0–N3)' + ik('bawah') + '</button>' +
+      '<button class="tombol besar sembunyi-hp" id="tb-segar" style="height:50px">' + ik('segarkan') + 'Refresh data</button>' +
+      '<button class="tombol besar sembunyi-hp" id="tb-ekspor" style="height:50px">' + ik('unduh') + 'Export</button>' +
+      '<button class="bulat hitam" id="tb-tambah" aria-label="Aksi cepat">' + ik('tambah') + '</button><button class="bulat sembunyi-hp" id="tb-grid" aria-label="Semua menu">' + ik('grid9') + '</button>' +
+      '<button class="avatar" id="tb-avatar" aria-label="Akun">' + UI.avatar(me.nama, harian) + '</button></div>';
+    var nNotif = (b.notif || []).length;
+    document.querySelectorAll('#tb-notif .titik, #tb-lainnya .titik').forEach(function (t) { t.hidden = !nNotif; });
+    if (admin && b.admin) document.querySelectorAll('.menu-i').forEach(function (a) {
+      var m = a.getAttribute('data-m'), n = m === 'admin/tagihan' ? b.admin.verifikasi : m === 'admin/soal' ? b.admin.soal_validasi : 0, j = a.querySelector('.jml');
+      if (n && !j) a.insertAdjacentHTML('beforeend', '<span class="jml">' + n + '</span>'); else if (j) { if (n) j.textContent = n; else j.remove(); }
+    });
+    document.getElementById('tb-segar').onclick = function (e) { var t = e.currentTarget; t.classList.add('memuat'); Data.hapusSemua(); Sesi.muatBoot().then(function () { Shell.perbarui(); }).catch(function () { }); Promise.resolve(Router.tampilkan({ diam: true, tetapGulir: true, segar: true })).then(function () { t.classList.remove('memuat'); UI.toast('Data diperbarui', 'ok'); }); };
+    document.getElementById('tb-ekspor').onclick = function () { location.hash = admin ? '#/admin/laporan' : '#/laporan?ekspor=1'; };
+    document.getElementById('tb-tambah').onclick = function (e) { Shell.aksiCepat(e.currentTarget); };
+    document.getElementById('tb-grid').onclick = function (e) { Shell.semuaMenu(e.currentTarget); };
+    document.getElementById('tb-avatar').onclick = function (e) { Shell.menuAkun(e.currentTarget); };
+    document.getElementById('tb-bahasa').onclick = function (e) { UI.pop(e.currentTarget, '<button>' + ik('cek') + 'Bahasa Jepang (N0–N3)</button><button disabled style="opacity:.55">' + ik('jam') + 'Bahasa Inggris · segera</button><button disabled style="opacity:.55">' + ik('jam') + 'Bahasa Korea · segera</button><button disabled style="opacity:.55">' + ik('jam') + 'Bahasa Mandarin · segera</button>'); };
+  },
+  aksiCepat: function (a) {
+    var h = Sesi.admin() ? [['#/admin/soal?baru=1', 'tambah', 'Tambah soal'], ['#/admin/tagihan?tab=terbit', 'uang', 'Terbitkan tagihan'], ['#/admin/siswa?baru=1', 'pengguna', 'Tambah pengguna'], ['#/admin/materi?tab=impor', 'impor', 'Impor CSV']]
+      : [['#/kerjakan?jenis=review', 'ulang', 'Review hari ini'], ['#/latihan', 'pena', 'Latihan per bagian'], ['#/sensei', 'robot', 'Tanya AI Sensei'], ['#/latihan?simulasi=1', 'jam', 'Simulasi ujian'], ['#/tagihan', 'unggah', 'Unggah bukti bayar']];
+    UI.pop(a, h.map(function (x) { return '<a href="' + x[0] + '">' + ik(x[1]) + x[2] + '</a>'; }).join(''));
+  },
+  semuaMenu: function (a) {
+    var peran = Sesi.admin() ? 'admin' : 'siswa';
+    UI.pop(a, MENU[peran].map(function (m) { return '<a href="#/' + m[0] + '">' + ik(m[2]) + m[1] + '</a>'; }).join('') + (window.PWA && PWA.bisa() ? '<button onclick="PWA.pasang()">' + ik('hp') + 'Pasang aplikasi</button>' : ''));
+  },
+  menuAkun: function (a) {
+    var me = Sesi.me || {};
+    UI.pop(a, '<div style="padding:10px 14px"><b>' + esc(me.nama) + '</b><div class="redup kecil">' + esc(me.email) + ' · ' + esc(me.peran) + '</div></div>' + (Sesi.admin() ? '' : '<a href="#/profil">' + ik('profil') + 'Profil & sandi</a>') + (window.PWA && PWA.bisa() ? '<button onclick="PWA.pasang()">' + ik('hp') + 'Pasang aplikasi</button>' : '') + '<button id="pop-keluar">' + ik('keluar') + 'Keluar</button>', function (el) { el.querySelector('#pop-keluar').onclick = Shell.keluar; });
+  },
+  notif: function (a) {
+    var n = (Sesi.boot && Sesi.boot.notif) || [];
+    UI.pop(a, '<div style="padding:8px 14px 4px"><b>Notifikasi</b></div>' + (n.length ? n.map(function (x) { return '<a class="notif-i ' + esc(x.jenis) + '" href="' + esc(x.href) + '"><i></i><span><b>' + esc(x.judul) + '</b><br><span class="redup kecil">' + esc(x.teks) + '</span></span></a>'; }).join('') : '<p class="redup" style="padding:12px 14px">Tidak ada notifikasi baru.</p>'));
+  },
+  lembar: function () {
+    var peran = Sesi.admin() ? 'admin' : 'siswa', ada = BAWAH[peran], n = ((Sesi.boot && Sesi.boot.notif) || []).length;
+    var el = document.createElement('div'); el.className = 'lembar';
+    el.innerHTML = '<div class="grid">' + MENU[peran].filter(function (m) { return ada.indexOf(m[0]) < 0; }).map(function (m) { return '<a href="#/' + m[0] + '">' + ik(m[2]) + m[1] + '</a>'; }).join('') + '<button id="lb-notif">' + ik('lonceng') + 'Notifikasi' + (n ? ' (' + n + ')' : '') + '</button><button id="lb-keluar">' + ik('keluar') + 'Keluar</button></div>';
+    var l = document.createElement('div'); l.className = 'lapis'; document.body.appendChild(l); document.body.appendChild(el);
+    var tutup = function () { el.remove(); l.remove(); }; l.onclick = tutup; el.addEventListener('click', function (e) { if (e.target.closest('a')) tutup(); });
+    el.querySelector('#lb-keluar').onclick = function () { tutup(); Shell.keluar(); };
+    el.querySelector('#lb-notif').onclick = function (e) { tutup(); Shell.notif(document.getElementById('tb-lainnya')); };
+  },
+  keluar: function () { UI.yakin('Keluar dari akun?', 'Anda perlu masuk lagi untuk melanjutkan belajar.', 'Keluar', 'hitam').then(function (ok) { if (!ok) return; Sesi.hapus(); Shell.lepas(); location.hash = '#/masuk'; }); }
+};
+
+/* ---------- Masuk, daftar, lupa & atur ulang sandi, verifikasi kwitansi publik */
+function kerangkaAuth(judul, sub, isiKanan) {
+  return '<div class="aplikasi"><div class="auth"><div class="kiri"><div class="baris"><div class="logo-n">N</div><div><h2>Nalar Language Academy</h2><div class="redup kecil">Bimbel privat bahasa Jepang N0–N3 · JFT-Basic & JLPT</div></div></div>' +
+    '<div class="maskot-besar" style="border-radius:24px;overflow:hidden">' + UI.maskot() + '</div>' +
+    '<div class="tumpuk" style="gap:10px"><div class="rekom">' + ik('target') + '<span>Jalur dan soal disusun sesuai kemampuanmu, naik bab hanya setelah benar-benar menguasai.</span></div><div class="rekom">' + ik('ulang') + '<span>Kesalahan dicatat, diberi remedial, lalu diuji ulang dengan spaced repetition.</span></div><div class="rekom">' + ik('robot') + '<span>AI Sensei siap menjelaskan materi kapan saja.</span></div></div></div>' +
+    '<div class="kanan"><div><h1 style="font-size:32px">' + judul + '</h1><p class="redup" style="margin-top:6px;font-size:15px">' + sub + '</p></div>' + isiKanan + '</div></div></div>';
+}
+function akunDemo() { return DEMO ? '<div class="kartu lilac" style="padding:14px 16px"><b>Mode demo</b> — data tersimpan di browser ini saja.<div class="baris" style="margin-top:8px"><button class="tombol kecil" data-demo="budi@demo.id">Masuk sebagai siswa (Budi)</button><button class="tombol kecil" data-demo="admin@demo.id">Masuk sebagai admin</button><button class="tombol kecil hantu" type="button" data-reset-demo>Reset data demo</button></div></div>' : ''; }
+function selesaiMasuk(res) {
+  Sesi.simpan(res.data.token, res.data.me);
+  var boot = res.sesudah && res.sesudah[0];
+  var lanjut = function () { Shell.pasang(); Shell.perbarui(); var tujuan = ''; try { tujuan = sessionStorage.getItem('tujuan') || ''; sessionStorage.removeItem('tujuan'); } catch (e) { } location.hash = tujuan && !/masuk|daftar/.test(tujuan) ? tujuan : Router.awal(); Router.tampilkan(); prefetchPeran(); };
+  if (boot && boot.ok) { Sesi.terapkanBoot(boot.data); lanjut(); } else Sesi.muatBoot().then(lanjut);
+}
+Router.daftar('masuk', { judul: 'Masuk', polos: true, tamu: true, render: function (ctx) {
+  ctx.el.innerHTML = kerangkaAuth('Selamat datang 👋', 'Masuk untuk melanjutkan jalur belajarmu.', akunDemo() +
+    '<form class="form" id="f-masuk" novalidate>' + UI.isian('email', 'Email', { tipe: 'email', wajib: true, ph: 'nama@email.com', atr: ' autocomplete="username"' }) + UI.isian('sandi', 'Kata sandi', { tipe: 'password', wajib: true, atr: ' autocomplete="current-password"' }) +
+    '<div class="baris rata"><a href="#/lupa" class="kecil" style="color:var(--a-biru);font-weight:600">Lupa kata sandi?</a></div><button class="tombol hitam besar penuh" type="submit">Masuk ' + ik('panah-kanan') + '</button></form>' +
+    '<p class="redup tengah">Belum punya akun? <a href="#/daftar" style="color:var(--a-biru);font-weight:700">Daftar sebagai siswa</a></p>');
+  var f = ctx.el.querySelector('#f-masuk');
+  function kirim(email, sandi, tb) {
+    tb.classList.add('memuat'); Data.hapusSemua();
+    T('auth.login', { email: email, sandi: sandi }, { lengkap: true, sesudah: [['auth.boot', {}], ['dash.data', {}], ['admin.ringkas', {}]] })
+      .then(selesaiMasuk, function (e) { tb.classList.remove('memuat'); UI.tampilGalat(f, e); });
+  }
+  f.onsubmit = function (e) { e.preventDefault(); var d = UI.form(f); kirim(d.email, d.sandi, f.querySelector('button[type=submit]')); };
+  ctx.el.querySelectorAll('[data-demo]').forEach(function (b) { b.onclick = function () { kirim(b.getAttribute('data-demo'), 'demo1234', b); }; });
+  var rd = ctx.el.querySelector('[data-reset-demo]'); if (rd) rd.onclick = function () { UI.yakin('Reset data demo?', 'Semua perubahan di mode demo dihapus dan data contoh dibuat ulang.', 'Reset', 'merah').then(function (ok) { if (ok) Demo.reset(); }); };
+  API.hangatkan('masuk');
+} });
+Router.daftar('daftar', { judul: 'Daftar', polos: true, tamu: true, render: function (ctx) {
+  ctx.el.innerHTML = kerangkaAuth('Daftar akun siswa', 'Gratis. Setelah daftar, pilih target ujian lalu kerjakan placement test.',
+    '<form class="form" id="f-daftar" novalidate>' + UI.isian('nama', 'Nama lengkap', { wajib: true, atr: ' autocomplete="name"' }) + UI.isian('email', 'Email', { tipe: 'email', wajib: true, atr: ' autocomplete="email"' }) +
+    UI.isian('no_wa', 'Nomor WhatsApp', { tipe: 'tel', wajib: true, ph: '0812xxxxxxx', bantu: 'Untuk pengingat tagihan dan kwitansi.' }) + UI.isian('kontak_wali', 'Kontak wali (opsional)', { ph: 'Nama & nomor wali bila dibantu pembayaran' }) +
+    UI.isian('sandi', 'Kata sandi', { tipe: 'password', wajib: true, bantu: 'Minimal 8 karakter.', atr: ' autocomplete="new-password"' }) +
+    '<button class="tombol hitam besar penuh" type="submit">Daftar & mulai ' + ik('panah-kanan') + '</button></form><p class="redup tengah">Sudah punya akun? <a href="#/masuk" style="color:var(--a-biru);font-weight:700">Masuk</a></p>');
+  var f = ctx.el.querySelector('#f-daftar');
+  f.onsubmit = function (e) { e.preventDefault(); var tb = f.querySelector('button[type=submit]'); tb.classList.add('memuat'); T('auth.register', UI.form(f), { lengkap: true, sesudah: [['auth.boot', {}]] }).then(selesaiMasuk, function (er) { tb.classList.remove('memuat'); UI.tampilGalat(f, er); }); };
+} });
+Router.daftar('lupa', { judul: 'Lupa sandi', polos: true, tamu: true, render: function (ctx) {
+  ctx.el.innerHTML = kerangkaAuth('Lupa kata sandi', 'Kami kirim tautan sekali pakai ke email Anda (berlaku 1 jam).', '<form class="form" id="f-lupa">' + UI.isian('email', 'Email terdaftar', { tipe: 'email', wajib: true }) + '<button class="tombol hitam besar penuh" type="submit">Kirim tautan</button></form><p class="tengah"><a href="#/masuk" style="color:var(--a-biru);font-weight:600">Kembali ke halaman masuk</a></p>');
+  var f = ctx.el.querySelector('#f-lupa');
+  f.onsubmit = function (e) { e.preventDefault(); var tb = f.querySelector('button'); tb.classList.add('memuat'); T('auth.lupa', UI.form(f)).then(function (r) { tb.classList.remove('memuat'); f.innerHTML = '<div class="kartu mint">' + esc(r.pesan) + (r.demo_tautan ? '<br><br><b>Demo:</b> <a style="color:var(--a-biru)" href="' + esc(r.demo_tautan.replace(/^.*#/, '#')) + '">buka tautan atur ulang</a>' : '') + '</div>'; }, function (er) { tb.classList.remove('memuat'); UI.tampilGalat(f, er); }); };
+} });
+Router.daftar('reset', { judul: 'Atur ulang sandi', polos: true, render: function (ctx) {
+  ctx.el.innerHTML = kerangkaAuth('Buat kata sandi baru', 'Tautan hanya bisa dipakai sekali.', '<form class="form" id="f-reset">' + UI.isian('sandi', 'Kata sandi baru', { tipe: 'password', wajib: true, bantu: 'Minimal 8 karakter.' }) + '<button class="tombol hitam besar penuh" type="submit">Simpan sandi baru</button></form>');
+  var f = ctx.el.querySelector('#f-reset');
+  f.onsubmit = function (e) { e.preventDefault(); var tb = f.querySelector('button'); tb.classList.add('memuat'); T('auth.reset', { token: ctx.q.t, sandi: UI.form(f).sandi }).then(function (r) { UI.toast(r.pesan, 'ok'); Sesi.hapus(); location.hash = '#/masuk'; }, function (er) { tb.classList.remove('memuat'); UI.tampilGalat(f, er); }); };
+} });
+Router.daftar('verifikasi', { judul: 'Verifikasi kwitansi', polos: true, render: function (ctx) {
+  var kode = ctx.q.k || '';
+  return T('kwitansi.verify', { kode: kode }).then(function (r) {
+    ctx.el.innerHTML = '<div class="aplikasi"><div class="tengah-kanvas" style="max-width:640px;text-align:center"><div class="logo-n" style="margin:0 auto 14px">N</div><h1>Verifikasi Kwitansi</h1><p class="redup" style="margin:6px 0 22px">' + esc(r.lembaga || 'Nalar Language Academy') + '</p>' +
+      '<div class="kartu ' + (r.valid ? 'mint' : 'pink') + '" style="text-align:left"><div class="baris" style="gap:14px">' + '<div class="logo-bulat" style="background:#fff;color:' + (r.valid ? 'var(--a-hijau)' : 'var(--a-merah)') + '">' + ik(r.valid ? 'cek-bulat' : 'peringatan') + '</div><div><h2>' + (r.valid ? 'Kwitansi ASLI' : 'Tidak valid') + '</h2><p class="redup">' + esc(r.pesan) + '</p></div></div>' +
+      (r.no ? '<table class="tabel" style="margin-top:16px;background:transparent"><tr><td>Nomor</td><td class="kanan tebal">' + esc(r.no) + '</td></tr><tr><td>Atas nama</td><td class="kanan">' + esc(r.nama) + '</td></tr><tr><td>Tanggal verifikasi</td><td class="kanan">' + esc(String(r.tgl || '').slice(0, 16)) + '</td></tr><tr><td>Jumlah</td><td class="kanan tebal">' + UI.rp(r.jumlah) + '</td></tr></table>' : '') + '</div>' +
+      '<p class="redup kecil" style="margin-top:18px">Nama disamarkan untuk menjaga privasi.</p><a class="tombol" style="margin-top:14px" href="#/masuk">Ke aplikasi</a></div></div>';
+  });
+} });
+/* rute pintas dari QR lama: #kwitansi=KODE */
+if (/^#kwitansi=/.test(location.hash)) location.replace('#/verifikasi?k=' + location.hash.slice(10));
+
+/* ---------- Prefetch per peran (idle) & per niat (kursor/jari) */
+function prefetchPeran() {
+  var daftar = Sesi.admin() ? ['admin', 'admin/tagihan', 'admin/soal', 'admin/siswa'] : ['beranda', 'jalur', 'latihan', 'jadwal'];
+  Data.prefetch(daftar.reduce(function (a, id) { var d = Halaman[id]; return d && d.muat ? a.concat(d.muat({})) : a; }, []));
+}
+var niatTerakhir = {};
+['mouseover', 'touchstart', 'focusin'].forEach(function (ev) {
+  document.addEventListener(ev, function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#/"]'); if (!a || !Sesi.token) return;
+    var h = a.getAttribute('href').slice(2), i = h.indexOf('?'), jalan = i < 0 ? h : h.slice(0, i), seg = jalan.split('/'), id = null;
+    for (var n = seg.length; n > 0 && !id; n--) if (Halaman[seg.slice(0, n).join('/')]) id = seg.slice(0, n).join('/');
+    var d = Halaman[id]; if (!d || !d.muat || Date.now() - (niatTerakhir[h] || 0) < 30000) return;
+    niatTerakhir[h] = Date.now(); Data.prefetch(d.muat(parseQS(i < 0 ? '' : h.slice(i + 1)), seg.slice(id.split('/').length)), true);
+  }, { passive: true });
+});
+
+/* ---------- PWA */
+var PWA = { e: null, bisa: function () { return !!this.e; }, pasang: function () { if (!this.e) return UI.toast('Gunakan menu browser → "Tambahkan ke layar utama".'); this.e.prompt(); this.e = null; } };
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); PWA.e = e; });
+if ('serviceWorker' in navigator && !DEMO && location.protocol === 'https:') window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () { }); });
+
+/* ---------- Polling adaptif ringan: hanya saat tab terlihat */
+var aktifTerakhir = Date.now();
+['click', 'keydown', 'touchstart'].forEach(function (e) { document.addEventListener(e, function () { aktifTerakhir = Date.now(); }, { passive: true }); });
+(function polling() {
+  var jeda2 = Date.now() - aktifTerakhir > 120000 ? 180000 : 60000;
+  setTimeout(function () {
+    if (Sesi.token && document.visibilityState === 'visible' && !DEMO) API.panggil('auth.boot', {}, { diam: true }).then(function (b) { if (hashData(b) !== hashData(Sesi.boot)) { Sesi.terapkanBoot(b); Shell.perbarui(); } }).catch(function () { });
+    polling();
+  }, jeda2);
+})();
+
+/* ---------- Boot aplikasi */
+function mulaiApp() {
+  var siap = DEMO ? UI.muatSkrip('js/logika.js').then(function () { return UI.muatSkrip('js/demo.js'); }).then(function () { return Demo.siapkan(); }) : Promise.resolve();
+  siap.then(function () {
+    window.addEventListener('hashchange', function () { Router.tampilkan(); });
+    if (!Sesi.muat()) { document.querySelector('.splash') && document.querySelector('.splash').remove(); return Router.tampilkan(); }
+    var lama = Sesi.bootTersimpan();
+    if (lama) {
+      Sesi.terapkanBoot(lama); Data.pulihkanSesi(); Router.tampilkan(); document.querySelector('.splash') && document.querySelector('.splash').remove();
+      API.panggil('auth.boot', {}, { diam: true }).then(function (b) { if (hashData(b) !== hashData(lama)) { Sesi.terapkanBoot(b); Shell.perbarui(); } }).catch(function () { });
+      prefetchPeran();
+    } else {
+      API.hangatkan('boot');
+      Sesi.muatBoot().then(function () { document.querySelector('.splash') && document.querySelector('.splash').remove(); Router.tampilkan(); prefetchPeran(); }, function (e) {
+        document.querySelector('.splash') && document.querySelector('.splash').remove();
+        if (e.code === 'AUTH_REQUIRED') return;
+        document.getElementById('app').innerHTML = '<div class="aplikasi"><div class="tengah-kanvas tengah" style="max-width:560px"><div class="logo-n" style="margin:0 auto 16px">N</div><h2>Tidak dapat terhubung</h2><p class="redup" style="margin:8px 0 18px">' + esc(e.message) + '</p><button class="tombol hitam" onclick="location.reload()">Coba lagi</button></div></div>';
+      });
+    }
+  }).catch(function (e) { document.getElementById('app').innerHTML = '<p style="padding:40px">Gagal memuat aplikasi: ' + esc(e.message) + '</p>'; });
+}
+document.addEventListener('DOMContentLoaded', mulaiApp);
