@@ -156,20 +156,60 @@ var UI = (function () {
     return '<div class="vbar">' + item.map(function (x) { var v = Number(x.nilai) || 0; return '<div class="c' + (v === mx && v > 0 ? ' puncak' : '') + '" title="' + esc(x.label + ': ' + v + ' ' + (satuan || '')) + '"><i style="height:' + Math.max(6, v / mx * 100) + '%"></i><span>' + esc(x.label) + '</span></div>'; }).join('') + '</div>';
   }
 
-  /* ---------- Suara (TTS perangkat) */
-  var suaraJp = null;
-  function pilihSuara() { if (!window.speechSynthesis) return null; var v = speechSynthesis.getVoices().filter(function (x) { return /^ja/i.test(x.lang); }); suaraJp = v[0] || null; return suaraJp; }
-  if (window.speechSynthesis) { pilihSuara(); speechSynthesis.onvoiceschanged = pilihSuara; }
-  function bicara(teks, tombol, opsi) {
-    return new Promise(function (ok) {
-      if (!window.speechSynthesis) { toast('Perangkat ini belum mendukung suara. Baca transkrip di bawahnya.'); return ok(false); }
-      speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(polos(teks).replace(/[男女店員客]：|[男女]：/g, '')); u.lang = 'ja-JP'; u.rate = (opsi && opsi.rate) || 0.88; if (suaraJp || pilihSuara()) u.voice = suaraJp;
-      if (tombol) tombol.classList.add('bicara');
-      u.onend = u.onerror = function () { if (tombol) tombol.classList.remove('bicara'); ok(true); };
-      speechSynthesis.speak(u);
-      if (!suaraJp) setTimeout(function () { if (!speechSynthesis.speaking && tombol) { tombol.classList.remove('bicara'); } }, 1500);
-    });
+  /* ---------- Audio (PRD 5.15): hanya berkas audio yang lolos uji kenaturalan; suara bawaan browser TIDAK dipakai */
+  var audioAktif = null;
+  function hentikanAudio() { if (audioAktif) { try { audioAktif.pause(); } catch (e) { } audioAktif = null; } }
+  /* putar sekali dari URL (kosakata/kalimat contoh) */
+  function putar(url, tombol) {
+    hentikanAudio(); if (!url) return;
+    var a = new Audio(url); audioAktif = a;
+    if (tombol) tombol.classList.add('bicara');
+    a.onended = a.onpause = function () { if (tombol) tombol.classList.remove('bicara'); };
+    a.onerror = function () { if (tombol) tombol.classList.remove('bicara'); toast('Audio belum dapat diputar. Periksa koneksi.', 'galat'); };
+    a.play().catch(function () { if (tombol) tombol.classList.remove('bicara'); });
+  }
+  /* Pemutar soal/materi: putar–jeda, ulang dari awal, kecepatan normal/lambat, batas putar (mode ujian) */
+  function pemutarHtml(au, opsi) {
+    opsi = opsi || {};
+    return '<div class="kartu datar pemutar" data-pemutar style="text-align:left;margin-bottom:14px"><div class="audio-kartu"><button class="main" data-pm="main" aria-label="Putar atau jeda">' + ik('main') + '</button><div style="flex:1;min-width:0"><b>' + ik('headphones', 'ik-kecil') + ' ' + esc(au.judul || 'Audio') + '</b>' +
+      '<div class="bilah ungu tipis" style="margin-top:8px"><i class="prog-audio" style="width:0"></i></div>' +
+      '<div class="baris kecil" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="chip" type="button" data-pm="ulang">' + ik('ulang') + 'Ulang dari awal</button>' +
+      (opsi.lambat ? '<button class="chip" type="button" data-pm="laju" aria-pressed="false">' + ik('jam') + '<span>Kecepatan: normal</span></button>' : '') +
+      '<span class="redup info-putar"></span></div></div></div></div>';
+  }
+  function pasangPemutar(wadah, au, opsi) {
+    opsi = opsi || {};
+    var el = wadah.querySelector('[data-pemutar]'); if (!el || !au) return;
+    var tbMain = el.querySelector('[data-pm=main]'), prog = el.querySelector('.prog-audio'), info = el.querySelector('.info-putar'), tbLaju = el.querySelector('[data-pm=laju]');
+    var st = opsi.state || {}, batas = opsi.batas || 0, a = null;
+    st.n = st.n || 0; st.lambat = !!st.lambat;
+    function tulisInfo() {
+      var habis = batas && st.n >= batas;
+      info.textContent = batas ? (habis ? 'Batas putar tercapai (' + batas + '×)' : 'Bisa diputar ' + (batas - st.n) + '× lagi') : (st.n ? 'Diputar ' + st.n + '×' : '');
+      if (habis && (!a || a.paused)) { tbMain.disabled = true; el.querySelector('[data-pm=ulang]').disabled = true; }
+      if (tbLaju) tbLaju.querySelector('span').textContent = 'Kecepatan: ' + (st.lambat ? 'lambat' : 'normal');
+    }
+    function buat() {
+      hentikanAudio();
+      var pakaiLambat = st.lambat && au.url_lambat;
+      a = new Audio(pakaiLambat ? au.url_lambat : au.url); audioAktif = a;
+      a.playbackRate = st.lambat && !au.url_lambat ? 0.8 : 1; try { a.preservesPitch = true; } catch (e) { }
+      a.ontimeupdate = function () { if (a.duration) prog.style.width = (a.currentTime / a.duration * 100) + '%'; };
+      a.onplay = function () { tbMain.innerHTML = ik('jeda'); };
+      a.onpause = a.onended = function () { tbMain.innerHTML = ik('main'); tulisInfo(); if (opsi.simpan) opsi.simpan(); };
+      a.onerror = function () { toast('Audio belum dapat diputar. Periksa koneksi internet.', 'galat'); tbMain.innerHTML = ik('main'); };
+    }
+    function mulaiBaru() {
+      if (batas && st.n >= batas) { tulisInfo(); return; }
+      buat(); st.n++; a.currentTime = 0; a.play().catch(function () { }); tulisInfo(); if (opsi.simpan) opsi.simpan();
+    }
+    tbMain.onclick = function () {
+      if (a && !a.ended && a.currentTime > 0) { if (a.paused) a.play().catch(function () { }); else a.pause(); return; }
+      mulaiBaru();
+    };
+    el.querySelector('[data-pm=ulang]').onclick = mulaiBaru;
+    if (tbLaju) tbLaju.onclick = function () { st.lambat = !st.lambat; var jalan = a && !a.paused; if (a) { var t = a.currentTime; buat(); if (!au.url_lambat) a.currentTime = t; if (jalan) a.play().catch(function () { }); } tulisInfo(); if (opsi.simpan) opsi.simpan(); };
+    tulisInfo();
   }
 
   /* ---------- Berkas */
@@ -236,7 +276,7 @@ var UI = (function () {
   function statusTagihan(s, label) { var k = { lunas: 'hijau', menunggu_verifikasi: 'kuning', terlambat: 'merah', terbit: 'biru', gratis: 'ungu', batal: 'abu' }[s] || 'abu'; return '<span class="lencana ' + k + '">' + esc(label || s) + '</span>'; }
   return { esc: esc, jp: jp, polos: polos, adaJp: adaJp, tgl: tgl, tglD: tglD, tglPanjang: tglPanjang, hariIni: hariIni, rp: rp, bulanLabel: bulanLabel, jamFmt: jamFmt, persenWarna: persenWarna, WARNA_K: WARNA_K,
     toast: toast, galat: galat, modal: modal, laci: laci, yakin: yakin, pop: pop, form: form, tampilGalat: tampilGalat, isian: isian,
-    garis: garis, grafikGaris: grafikGaris, donut: donut, cincin: cincin, hbar: hbar, vbar: vbar, bicara: bicara, bacaBerkas: bacaBerkas, unduh: unduh, muatSkrip: muatSkrip,
+    garis: garis, grafikGaris: grafikGaris, donut: donut, cincin: cincin, hbar: hbar, vbar: vbar, putar: putar, hentikanAudio: hentikanAudio, pemutarHtml: pemutarHtml, pasangPemutar: pasangPemutar, bacaBerkas: bacaBerkas, unduh: unduh, muatSkrip: muatSkrip,
     maskot: maskot, ilustrasi: ilustrasi, avatar: avatar, rangka: rangka, kosong: kosong, statusTagihan: statusTagihan, tutupAtas: tutupAtas };
 })();
 var esc = UI.esc;

@@ -13,12 +13,14 @@ function perbaruiCincin(p) { HST._harian = p; var a = document.getElementById('t
 Router.daftar('onboarding', { judul: 'Pilih tujuan', peran: ['siswa'], polos: true, render: function (ctx) {
   var st = ctx.st; st.target = st.target || 'N5';
   var T5 = [['JFT', 'JFT-Basic', 'Tes berbasis komputer untuk hidup & bekerja di Jepang', 'biru', 'hp'], ['N5', 'JLPT N5', 'Dasar: hiragana, katakana, dan ungkapan sehari-hari', 'peach', 'sparkle'], ['N4', 'JLPT N4', 'Dasar lanjut: tata bahasa inti dan percakapan harian', 'lavender', 'buku'], ['N3', 'JLPT N3', 'Menengah: membaca artikel dan ucapan alami', 'lilac', 'target'], ['UMUM', 'Belajar umum', 'Tempo fleksibel untuk wisata, budaya, anime, dan rasa ingin tahu', 'mint', 'sparkle']];
+  var perluWa = !!(Sesi.me && !Sesi.me.no_wa);
   function gambar() {
     ctx.el.innerHTML = '<div class="aplikasi"><div class="tengah-kanvas"><div class="baris rata" style="border-bottom:1px solid var(--garis);padding-bottom:24px;gap:18px"><div class="baris"><div class="logo-n">N</div><div><h3>Nalar Language Academy</h3><div class="redup kecil">Jalur belajar bahasa Jepang (N0–N3)</div></div></div>' +
       '<div class="langkah"><span class="l aktif"><b>1</b>Pilih tujuan</span><hr><span class="l"><b>2</b>Tanggal ujian</span><hr><span class="l"><b>3</b>Placement test</span></div></div>' +
       '<div class="baris rata" style="margin:30px 0 24px;align-items:flex-start;gap:20px"><div><h1 style="font-size:40px">Pilih tujuanmu</h1><p class="redup" style="font-size:17px;margin-top:8px">Pilih target bahasa Jepang agar Sensei menyesuaikan pelajaran harianmu.</p></div>' +
       '<div class="tip-sensei"><div class="ava">' + UI.maskot(120) + '</div><div><b style="color:#9A4B0B;font-size:13px">Tips Sensei</b><p style="font-size:14.5px">Belum yakin? Pilih saja satu tujuan. Level bisa diganti setelah placement test.</p></div></div></div>' +
       '<div class="tujuan-grid">' + T5.map(function (t) { return '<button class="tujuan kartu ' + t[3] + (t[0] === 'UMUM' ? ' lebar' : '') + (st.target === t[0] ? ' pilih' : '') + '" data-aksi="pilih" data-t="' + t[0] + '" style="border-radius:4px"><span class="ik">' + ik(t[4]) + '</span><span class="radio">' + (st.target === t[0] ? ik('cek') : '') + '</span><h3>' + t[1] + '</h3><p>' + t[2] + '</p></button>'; }).join('') + '</div>' +
+      (perluWa ? '<div class="kartu peach baris" style="margin-top:18px;gap:14px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>Lengkapi profil</b><p class="redup kecil">Nomor WhatsApp wajib untuk pengingat tagihan dan kwitansi.</p></div><div class="isian" style="min-width:240px;margin:0"><input id="no-wa" type="tel" inputmode="tel" placeholder="0812xxxxxxx" value="' + esc(st.wa || '') + '" aria-label="Nomor WhatsApp"></div></div>' : '') +
       '<div class="bilah-bawah"><span class="chip" style="background:var(--lavender);border:0">Langkah 2</span><b style="font-size:17px">Tanggal ujian</b><input type="date" id="tgl" min="' + UI.hariIni() + '" value="' + esc(st.tgl || '') + '" ' + (st.tanpa ? 'disabled' : '') + ' style="height:48px;border-radius:999px;border:1px solid var(--garis2);padding:0 18px;font:inherit">' +
       '<label class="baris" style="gap:10px"><span class="saklar"><input type="checkbox" id="tanpa" ' + (st.tanpa ? 'checked' : '') + '><span></span></span>Belum ada tanggal ujian</label>' +
       '<span class="chip" style="background:var(--lavender);border:0;color:var(--a-ungu2);height:36px">' + ik('jam') + 'Target harian: <select id="menit" style="border:0;background:transparent;font:inherit;color:inherit;font-weight:700">' + [15, 25, 40, 60].map(function (m) { return '<option value="' + m + '"' + ((st.menit || 25) == m ? ' selected' : '') + '>' + m + ' menit/hari</option>'; }).join('') + '</select></span>' +
@@ -26,14 +28,17 @@ Router.daftar('onboarding', { judul: 'Pilih tujuan', peran: ['siswa'], polos: tr
     ctx.el.querySelector('#tanpa').onchange = function (e) { st.tanpa = e.target.checked; gambar(); };
     ctx.el.querySelector('#tgl').onchange = function (e) { st.tgl = e.target.value; };
     ctx.el.querySelector('#menit').onchange = function (e) { st.menit = e.target.value; };
+    var wa = ctx.el.querySelector('#no-wa'); if (wa) wa.oninput = function (e) { st.wa = e.target.value; };
   }
   ctx.aksi({
     pilih: function (b) { st.target = b.getAttribute('data-t'); gambar(); },
     lanjut: function (b) {
+      if (perluWa && !st.wa) { UI.toast('Isi nomor WhatsApp dulu.', 'galat'); return; }
       if (!st.tanpa && !st.tgl && st.target !== 'UMUM') { UI.toast('Isi tanggal ujian atau aktifkan "Belum ada tanggal ujian".', 'galat'); return; }
       b.classList.add('memuat');
-      T('siswa.onboarding', { target: st.target, tgl_ujian: st.tgl || '', tanpa_tgl: !!st.tanpa || !st.tgl, menit_harian: st.menit || 25 }, { sesudah: [['auth.boot', {}]], lengkap: true }).then(function (r) {
-        if (r.sesudah && r.sesudah[0].ok) Sesi.terapkanBoot(r.sesudah[0].data);
+      var pl = { target: st.target, tgl_ujian: st.tgl || '', tanpa_tgl: !!st.tanpa || !st.tgl, menit_harian: st.menit || 25 }; if (perluWa) pl.no_wa = st.wa;
+      T('siswa.onboarding', pl, { sesudah: [['auth.boot', {}]], lengkap: true }).then(function (r) {
+        if (r.sesudah && r.sesudah[0].ok) { Sesi.terapkanBoot(r.sesudah[0].data); Sesi.me = r.sesudah[0].data.me; try { localStorage.setItem('nalar_me', JSON.stringify(Sesi.me)); } catch (x) { } }
         location.hash = r.data.placement ? '#/beranda' : '#/placement';
       }, function (e) { b.classList.remove('memuat'); UI.galat(e); });
     }
@@ -41,51 +46,81 @@ Router.daftar('onboarding', { judul: 'Pilih tujuan', peran: ['siswa'], polos: tr
   gambar();
 } });
 
-/* ---------- Placement test: satu soal per layar, berhenti otomatis */
+/* ---------- Placement test: satu soal per layar; "Saya belum tahu"; berhenti per kompetensi; ulang setelah jeda */
+function sisaJamTeks(u) { return u.sisa_jam > 1 ? u.sisa_jam + ' jam' : (u.sisa_menit || 1) + ' menit'; }
 Router.daftar('placement', { judul: 'Placement test', peran: ['siswa'], polos: true, tanpaSegar: true, render: function (ctx) {
   var st = ctx.st;
   function bingkai(isi) { return '<div class="aplikasi"><div class="tengah-kanvas" style="max-width:980px">' + isi + '</div></div>'; }
-  function intro() {
-    ctx.el.innerHTML = bingkai('<div class="baris rata"><div class="baris"><div class="logo-n">N</div><h3>Placement test</h3></div><a class="tombol hantu" href="#/beranda">Nanti saja</a></div>' +
-      '<div class="grid g2" style="margin-top:28px;align-items:center"><div><h1 style="font-size:38px">Cari tahu level awalmu</h1><p class="redup" style="font-size:16px;margin:12px 0 22px">Tes dimulai dari hiragana & katakana (N0), lalu naik ke N5, N4, dan N3. Tes berhenti otomatis saat akurasi di bawah ambang. Hasilnya berupa rekomendasi kelas, bukan sertifikat JLPT/JFT.</p>' +
-      '<div class="tumpuk" style="gap:10px"><div class="rekom">' + ik('jam') + '<span>±10 soal per level · 5–15 menit</span></div><div class="rekom">' + ik('target') + '<span>Bab yang sudah dikuasai akan dilewati otomatis.</span></div><div class="rekom">' + ik('mata-coret') + '<span>Kerjakan sendiri tanpa kamus agar jalurmu tepat.</span></div></div>' +
-      '<button class="tombol hitam besar" style="margin-top:24px" data-aksi="mulai">Mulai placement test ' + ik('panah-kanan') + '</button></div><div style="border-radius:24px;overflow:hidden">' + UI.maskot() + '</div></div>');
+  function intro(info) {
+    var ul = info.ulang || { bisa: true }, sudah = info.sudah, akhir = info.riwayat && info.riwayat[0];
+    ctx.el.innerHTML = bingkai('<div class="baris rata"><div class="baris"><div class="logo-n">N</div><h3>Placement test</h3></div><a class="tombol hantu" href="#/beranda">' + (sudah ? 'Kembali' : 'Nanti saja') + '</a></div>' +
+      '<div class="grid g2" style="margin-top:28px;align-items:center"><div><h1 style="font-size:38px">' + (sudah ? 'Ulangi placement test' : 'Cari tahu level awalmu') + '</h1><p class="redup" style="font-size:16px;margin:12px 0 22px">Tes dimulai dari hiragana & katakana (N0), lalu naik ke N5, N4, dan N3. Tes berhenti otomatis saat akurasi di bawah ambang. Hasilnya berupa rekomendasi kelas, bukan sertifikat JLPT/JFT.</p>' +
+      '<div class="tumpuk" style="gap:10px"><div class="rekom">' + ik('jam') + '<span>±10 soal per level · 5–15 menit</span></div><div class="rekom">' + ik('info') + '<span>Tidak tahu jawabannya? Tekan <b>Saya belum tahu</b> — tidak mengurangi nilai, dan topiknya dimasukkan ke jalur belajarmu dari dasar. ' + (info.berhenti_setelah || 3) + '× berturut-turut di satu kompetensi menghentikan kenaikan kompetensi itu.</span></div><div class="rekom">' + ik('target') + '<span>Bab yang sudah dikuasai dilewati otomatis.</span></div><div class="rekom">' + ik('mata-coret') + '<span>Kerjakan sendiri tanpa kamus agar jalurmu tepat.</span></div></div>' +
+      (akhir ? '<div class="kartu lilac" style="margin-top:18px;padding:14px 16px"><b>Hasil terakhir: ' + esc(akhir.level) + '</b> · ' + esc(String(akhir.t).slice(0, 16)) + '<div class="redup kecil">Nilai ' + akhir.nilai + '% · ' + akhir.salah + ' salah · ' + akhir.tidak_tahu + ' belum tahu · ' + info.riwayat.length + ' percobaan</div></div>' : '') +
+      (ul.bisa ? '<button class="tombol hitam besar" style="margin-top:24px" data-aksi="mulai">' + (sudah ? 'Ulangi placement' : 'Mulai placement test') + ' ' + ik('panah-kanan') + '</button>'
+        : '<button class="tombol besar" style="margin-top:24px" disabled>' + ik('jam') + 'Ulangi placement</button><p class="redup kecil" style="margin-top:8px">Bisa diulang lagi dalam ' + sisaJamTeks(ul) + ' (jeda ' + ul.jeda_jam + ' jam antarpercobaan).</p>') +
+      '</div><div style="border-radius:24px;overflow:hidden">' + UI.maskot() + '</div></div>');
+  }
+  /* urutan tampil: soal kompetensi yang sudah berhenti (N× belum tahu berturut-turut) dilewati */
+  function hitung() {
+    var b = st.blok, bt = {}, stop = {}, batas = b.berhenti_setelah || 3, urut = [];
+    Object.keys(b.beruntun || {}).forEach(function (k) { bt[k] = b.beruntun[k]; });
+    (b.berhenti || []).forEach(function (x) { stop[x.k] = 1; });
+    b.soal.forEach(function (q, i) {
+      if (stop[q.k]) return;
+      urut.push(i);
+      var j = st.jaw[q.id]; if (j === undefined) return;
+      if (j === TT) { bt[q.k] = (bt[q.k] || 0) + 1; if (bt[q.k] >= batas) stop[q.k] = 1; } else bt[q.k] = 0;
+    });
+    return { urut: urut, stop: stop };
   }
   function soal() {
-    var b = st.blok, q = b.soal[st.i], dipilih = st.jaw[q.id], tot = b.soal.length;
-    ctx.el.innerHTML = bingkai('<div class="baris rata"><div><div class="redup kecil">Langkah ' + b.langkah + ' dari ' + b.total_langkah + ' · Level ' + b.level + '</div><h2>Soal ' + (st.i + 1) + ' dari ' + tot + '</h2></div><span class="lencana ungu polos">' + esc(LABEL_K[q.k] || q.k) + '</span></div>' +
-      '<div class="bilah" style="margin:16px 0 6px"><i style="width:' + Math.round(st.i / tot * 100) + '%"></i></div>' +
-      blokSoal(q, dipilih, false) + '<div class="baris rata" style="margin-top:22px"><button class="tombol hantu" data-aksi="mundur" ' + (st.i ? '' : 'disabled') + '>' + ik('panah-kiri') + 'Sebelumnya</button><button class="tombol hitam besar" data-aksi="maju" ' + (dipilih === undefined ? 'disabled' : '') + '>' + (st.i === tot - 1 ? 'Kirim jawaban level ini' : 'Berikutnya') + ' ' + ik('panah-kanan') + '</button></div>');
-    pasangAudio(ctx.el, q);
+    var b = st.blok, h = hitung(), pos = h.urut.indexOf(st.i); if (pos < 0) { st.i = h.urut[h.urut.length - 1]; pos = h.urut.length - 1; }
+    var q = b.soal[st.i], dipilih = st.jaw[q.id], tot = h.urut.length, akhir = pos === tot - 1;
+    ctx.el.innerHTML = bingkai('<div class="baris rata"><div><div class="redup kecil">Langkah ' + b.langkah + ' dari ' + b.total_langkah + ' · Level ' + b.level + '</div><h2>Soal ' + (pos + 1) + ' dari ' + tot + '</h2></div><span class="lencana ungu polos">' + esc(LABEL_K[q.k] || q.k) + '</span></div>' +
+      '<div class="bilah" style="margin:16px 0 6px"><i style="width:' + Math.round(pos / tot * 100) + '%"></i></div>' +
+      blokSoal(q, dipilih, false, '', { tidakTahu: true }) + '<div class="baris rata" style="margin-top:22px"><button class="tombol hantu" data-aksi="mundur" ' + (pos ? '' : 'disabled') + '>' + ik('panah-kiri') + 'Sebelumnya</button><button class="tombol hitam besar" data-aksi="maju" ' + (dipilih === undefined ? 'disabled' : '') + '>' + (akhir ? 'Kirim jawaban level ini' : 'Berikutnya') + ' ' + ik('panah-kanan') + '</button></div>');
+    st.putar = st.putar || {}; st.putar[q.id] = st.putar[q.id] || {};
+    pasangAudio(ctx.el, q, { batas: batasPutar(), state: st.putar[q.id] });
   }
   function hasil(r) {
-    ctx.el.innerHTML = bingkai('<div class="tengah"><div style="max-width:300px;margin:0 auto;border-radius:24px;overflow:hidden">' + UI.maskot() + '</div><p class="redup" style="margin-top:18px">Rekomendasi level awal</p><div class="angka-besar" style="font-size:64px">' + esc(r.level_awal) + '</div><p class="redup">Mulai dari: <b>' + esc(r.bab_awal || '-') + '</b> · ' + r.dilewati + ' bab dilewati · target ' + r.target_harian + ' unit/hari</p></div>' +
-      '<div class="grid g2" style="margin-top:26px"><div class="kartu lilac"><h3 style="margin-bottom:12px">Akurasi per level</h3>' + UI.hbar(r.per_level.map(function (x) { return { label: x.level + ' (' + x.benar + '/' + x.total + ')', nilai: x.persen }; }), r.ambang) + '</div>' +
-      '<div class="kartu lilac"><h3 style="margin-bottom:12px">Profil kemampuan awal</h3>' + UI.hbar(r.profil.map(function (x) { return { label: x.label, nilai: x.persen }; }), 80) + '</div></div>' +
-      '<p class="redup kecil tengah" style="margin-top:16px">Ini rekomendasi kelas dari aplikasi, bukan sertifikat atau skor resmi JLPT/JFT-Basic.</p><div class="baris" style="justify-content:center;margin-top:18px"><a class="tombol hitam besar" href="#/jalur">Lihat jalur belajarku ' + ik('panah-kanan') + '</a></div>');
+    ctx.el.innerHTML = bingkai('<div class="tengah"><div style="max-width:300px;margin:0 auto;border-radius:24px;overflow:hidden">' + UI.maskot() + '</div><p class="redup" style="margin-top:18px">Rekomendasi level awal</p><div class="angka-besar" style="font-size:64px">' + esc(r.level_awal) + '</div><p class="redup">Mulai dari: <b>' + esc(r.bab_awal || '-') + '</b> · ' + r.dilewati + ' bab dilewati' + (r.dari_dasar ? ' · ' + r.dari_dasar + ' bab dipelajari dari dasar' : '') + ' · target ' + r.target_harian + ' unit/hari</p></div>' +
+      '<div class="grid g3" style="margin-top:22px"><div class="stat"><div class="lbl">Benar</div><div class="nil">' + r.benar + '</div></div><div class="stat"><div class="lbl">Salah</div><div class="nil">' + r.salah + '</div></div><div class="stat"><div class="lbl">Belum tahu</div><div class="nil">' + r.tidak_tahu + '</div></div></div>' +
+      (r.berhenti && r.berhenti.length ? '<div class="kartu peach" style="margin-top:16px"><b>' + ik('info', 'ik-kecil') + ' Dipelajari dari dasar</b><p class="redup kecil" style="margin-top:4px">' + r.berhenti.map(function (x) { return esc(x.label) + ' (mulai ' + esc(x.level) + ')'; }).join(', ') + ' — kamu memilih "Saya belum tahu" beberapa kali berturut-turut, jadi topik ini masuk jalur belajarmu sebagai unit dari dasar, bukan sebagai remedial kesalahan.</p></div>' : '') +
+      '<div class="grid g2" style="margin-top:16px"><div class="kartu lilac"><h3 style="margin-bottom:12px">Akurasi per level</h3>' + UI.hbar(r.per_level.map(function (x) { return { label: x.level + ' (' + x.benar + '/' + x.total + (x.tidak_tahu ? ', ' + x.tidak_tahu + ' belum tahu' : '') + ')', nilai: x.persen }; }), r.ambang) + '</div>' +
+      '<div class="kartu lilac"><h3 style="margin-bottom:12px">Profil kemampuan awal</h3>' + UI.hbar(r.profil.map(function (x) { return { label: x.label + (x.tidak_tahu ? ' · ' + x.tidak_tahu + ' belum tahu' : ''), nilai: x.persen }; }), 80) + '</div></div>' +
+      '<p class="redup kecil tengah" style="margin-top:16px">Ini rekomendasi kelas dari aplikasi, bukan sertifikat atau skor resmi JLPT/JFT-Basic.' + (r.ulang && r.ulang.jeda_jam ? ' Placement bisa diulang setelah ' + r.ulang.jeda_jam + ' jam.' : '') + '</p><div class="baris" style="justify-content:center;margin-top:18px"><a class="tombol hitam besar" href="' + (Sesi.terkunci() ? '#/beranda' : '#/jalur') + '">' + (Sesi.terkunci() ? 'Ke dashboard' : 'Lihat jalur belajarku') + ' ' + ik('panah-kanan') + '</a></div>');
+  }
+  function lanjutDari(i) { var h = hitung(), pos = h.urut.indexOf(i); return pos >= 0 && pos < h.urut.length - 1 ? h.urut[pos + 1] : -1; }
+  function kirimBlok(b) {
+    if (b) b.classList.add('memuat');
+    T('placement.jawab', { state: st.blok.state, jawaban: st.jaw }, { sesudah: [['auth.boot', {}]], lengkap: true }).then(function (r) {
+      if (r.data.selesai) { if (r.sesudah && r.sesudah[0].ok) Sesi.terapkanBoot(r.sesudah[0].data); Data.hapusSemua(); st.blok = null; hasil(r.data); }
+      else { st.blok = r.data; st.i = 0; st.jaw = {}; UI.toast('Level sebelumnya ' + r.data.akurasi_sebelumnya + '% — lanjut ke ' + r.data.level, 'ok'); soal(); }
+    }, function (e) { if (b) b.classList.remove('memuat'); UI.galat(e); });
   }
   ctx.aksi({
-    mulai: function (b) { b.classList.add('memuat'); Q('placement.mulai', {}, { paksa: true }).then(function (r) { st.blok = r; st.i = 0; st.jaw = {}; soal(); }, function (e) { b.classList.remove('memuat'); UI.galat(e); }); },
+    mulai: function (b) { b.classList.add('memuat'); Q('placement.mulai', {}, { paksa: true }).then(function (r) { st.blok = r; st.i = 0; st.jaw = {}; st.putar = {}; soal(); }, function (e) { b.classList.remove('memuat'); UI.galat(e); }); },
     opsi: function (b) { st.jaw[st.blok.soal[st.i].id] = b.getAttribute('data-i'); soal(); },
-    mundur: function () { st.i = Math.max(0, st.i - 1); soal(); },
-    maju: function (b) {
-      if (st.i < st.blok.soal.length - 1) { st.i++; return soal(); }
-      b.classList.add('memuat');
-      T('placement.jawab', { state: st.blok.state, jawaban: st.jaw }, { sesudah: [['auth.boot', {}]], lengkap: true }).then(function (r) {
-        if (r.data.selesai) { if (r.sesudah && r.sesudah[0].ok) Sesi.terapkanBoot(r.sesudah[0].data); st.blok = null; hasil(r.data); }
-        else { st.blok = r.data; st.i = 0; st.jaw = {}; UI.toast('Level sebelumnya ' + r.data.akurasi_sebelumnya + '% — lanjut ke ' + r.data.level, 'ok'); soal(); }
-      }, function (e) { b.classList.remove('memuat'); UI.galat(e); });
-    }
+    tidaktahu: function () {
+      var q = st.blok.soal[st.i], sebelum = hitung().stop; st.jaw[q.id] = TT;
+      var sesudah = hitung().stop; if (sesudah[q.k] && !sebelum[q.k]) UI.toast('Oke. ' + (LABEL_K[q.k] || q.k) + ' akan dipelajari dari dasar — lanjut ke kompetensi lain.', 'ok');
+      var n = lanjutDari(st.i); if (n >= 0) { st.i = n; soal(); } else soal();
+    },
+    mundur: function () { var h = hitung(), pos = h.urut.indexOf(st.i); st.i = h.urut[Math.max(0, pos - 1)]; soal(); },
+    maju: function (b) { var n = lanjutDari(st.i); if (n >= 0) { st.i = n; return soal(); } kirimBlok(b); }
   });
-  if (st.blok) soal(); else intro();
+  if (st.blok) { soal(); return; }
+  return Q('placement.info', {}, { paksa: true }).then(function (info) { if (ctx.basi()) return; info.berhenti_setelah = +((Sesi.boot && Sesi.boot.setelan && Sesi.boot.setelan.BERHENTI_TIDAK_TAHU) || 3); intro(info); });
 } });
 
 /* ---------- Komponen soal bersama */
-function blokSoal(q, dipilih, umpan, opsiTambahan) {
-  var isiKosong = dipilih !== undefined && dipilih !== '' ? q.p[+dipilih] : '';
+var TT = '?';   /* jawaban "Saya belum tahu" */
+function blokSoal(q, dipilih, umpan, opsiTambahan, ao) {
+  var isiKosong = dipilih !== undefined && dipilih !== '' && dipilih !== TT ? q.p[+dipilih] : '';
   var kalimatJp = UI.adaJp(q.q);
   var h = '<div class="soal-kalimat">' + (q.bacaan ? '<div class="bacaan-kotak"><b style="font-family:var(--f-teks);font-size:13px;color:var(--ink2)">' + esc(q.bacaan.judul) + '</b><br>' + UI.jp(q.bacaan.teks) + '</div><br>' : '') +
-    (q.audio ? '<div class="kartu datar" style="text-align:left;margin-bottom:14px"><div class="audio-kartu"><button class="main" data-audio>' + ik('main') + '</button><div style="flex:1"><b>' + ik('headphones', 'ik-kecil') + ' ' + esc(q.audio.judul) + '</b><div class="bilah ungu tipis" style="margin-top:8px"><i class="prog-audio" style="width:0"></i></div></div></div></div>' : '') +
+    (q.audio ? UI.pemutarHtml(q.audio, { lambat: !!(ao && ao.lambat) }) : '') +
     '<div class="q ' + (kalimatJp ? '' : 'latin') + '">' + UI.jp(q.q, isiKosong) + '</div>' + (/（|\(\s*\)/.test(q.q) ? '<small>Pilih jawaban yang paling tepat untuk melengkapi kalimat di atas.</small>' : '') + '</div>';
   h += '<div class="opsi-grid">' + q.p.map(function (o, i) {
     var k = '', dis = '';
@@ -93,26 +128,19 @@ function blokSoal(q, dipilih, umpan, opsiTambahan) {
     else if (String(i) === String(dipilih)) k = ' pilih';
     return '<button class="opsi' + k + '" data-aksi="opsi" data-i="' + i + '"' + dis + '><span class="huruf">' + 'ABCDEF'[i] + '</span><span' + (UI.adaJp(o) ? '' : ' class="latin"') + '>' + UI.jp(o) + '</span></button>';
   }).join('') + '</div>';
+  if (ao && ao.tidakTahu) h += '<div class="baris" style="justify-content:center;margin-top:14px"><button class="tombol belum-tahu' + (dipilih === TT ? ' pilih' : '') + '" data-aksi="tidaktahu"' + (umpan ? ' disabled' : '') + ' aria-pressed="' + (dipilih === TT) + '">' + ik('info') + 'Saya belum tahu</button></div>';
   return h + (opsiTambahan || '');
 }
-function pasangAudio(el, q) {
-  var b = el.querySelector('[data-audio]'); if (!b || !q.audio) return;
-  var prog = el.querySelector('.prog-audio'), audio = null;
-  b.onclick = function () {
-    if (q.audio.url) {
-      if (!audio) { audio = new Audio(q.audio.url); audio.ontimeupdate = function () { if (audio.duration) prog.style.width = (audio.currentTime / audio.duration * 100) + '%'; }; audio.onerror = function () { audio = null; q.audio.url = ''; b.onclick(); }; }
-      if (audio.paused) audio.play(); else audio.pause(); return;
-    }
-    var mulai = Date.now(), dur = (q.audio.durasi || 15) * 1000 / 0.88, t = setInterval(function () { prog.style.width = Math.min(100, (Date.now() - mulai) / dur * 100) + '%'; }, 200);
-    UI.bicara(q.audio.tts, b).then(function () { clearInterval(t); prog.style.width = '100%'; });
-  };
-}
+function pasangAudio(el, q, opsi) { if (q && q.audio) UI.pasangPemutar(el, q.audio, opsi); }
+function transkripHtml(q) { return q && q.audio && q.audio.transkrip ? '<details class="transkrip" style="margin-top:10px"><summary class="redup" style="cursor:pointer">' + ik('dok', 'ik-kecil') + ' Lihat transkrip audio</summary><div class="kal jp" style="font-size:17px;margin-top:8px">' + UI.jp(q.audio.transkrip) + '</div></details>' : ''; }
+function batasPutar() { return Math.max(1, +((Sesi.boot && Sesi.boot.setelan && Sesi.boot.setelan.BATAS_PUTAR_UJIAN) || 1)); }
 
 /* ---------- Dashboard */
 Router.daftar('beranda', { judul: 'Dashboard', peran: ['siswa'], muat: function () { return [['dash.data', {}]]; }, render: function (ctx) {
   return Q('dash.data').then(function (d) {
     if (ctx.basi()) return;
     if (!d.onboarding) { location.replace('#/onboarding'); return; }
+    if (d.akses && d.akses.status !== 'penuh') { Sesi.setelAkses(d.akses); return berandaTerkunci(ctx, d); }
     perbaruiCincin(d.harian.persen);
     var st = ctx.st; st.lvl = st.lvl || d.level; st.tab = st.tab || 0;
     var tabs = [['Semua', '#9EC2FF'], ['Level', '#F8C896'], ['Kompetensi', '#C9B8FA'], ['Retensi', '#E4E2EF']];
@@ -148,6 +176,24 @@ Router.daftar('beranda', { judul: 'Dashboard', peran: ['siswa'], muat: function 
   });
 } });
 
+/* Dashboard saat akses terbatas (PRD 5.17): hasil placement + pratinjau jalur terkunci */
+function kartuTerkunci(akses) {
+  return '<div class="kartu kunci-banner"><div class="logo-bulat">' + ik('gembok') + '</div><div class="kunci-teks"><h3>' + esc(PESAN_KUNCI) + '</h3><p class="redup">' + (akses && akses.alasan === 'tunggakan' ? 'Ada tagihan yang lewat jatuh tempo. ' : '') + 'Placement test, tagihan, dan profil tetap terbuka. Jalur belajar, latihan, simulasi, AI Sensei, dan laporan terbuka setelah pembayaran diverifikasi.</p></div><a class="tombol hitam" href="#/tagihan">' + ik('struk') + 'Ke Tagihan</a></div>';
+}
+function kartuPlacement(pl, ulang) {
+  if (!pl) return '<div class="kartu mint"><h3>Placement test</h3><p class="redup" style="margin:6px 0 14px">Kerjakan placement test untuk mengetahui level awalmu. Terbuka walau akses penuh belum aktif.</p><a class="tombol hitam" href="#/placement">Mulai placement test</a></div>';
+  return '<div class="kartu lilac"><div class="baris rata"><h3>Hasil placement</h3><span class="lencana ungu polos">' + esc(pl.level_awal) + '</span></div><p class="redup kecil" style="margin:4px 0 12px">' + esc(String(pl.tgl).slice(0, 16)) + ' · nilai ' + (pl.nilai || 0) + '% · ' + pl.salah + ' salah · ' + pl.tidak_tahu + ' belum tahu</p>' +
+    UI.hbar(pl.kompetensi.map(function (k) { return { label: k.label + (k.berhenti ? ' · dari dasar (' + k.berhenti + ')' : ''), nilai: k.skor }; }), 80) +
+    '<div class="baris" style="margin-top:14px">' + (ulang && !ulang.bisa ? '<button class="tombol" disabled>' + ik('jam') + 'Ulangi placement</button><span class="redup kecil">Bisa diulang lagi dalam ' + sisaJamTeks(ulang) + '</span>' : '<a class="tombol" href="#/placement">' + ik('ulang') + 'Ulangi placement</a>') + '</div></div>';
+}
+function berandaTerkunci(ctx, d) {
+  ctx.el.innerHTML = '<div class="judul-hal"><h1>Dashboard</h1></div>' + kartuTerkunci(d.akses) +
+    '<div class="grid g2" style="margin-top:20px;align-items:start">' + kartuPlacement(d.placement_hasil, d.ulang_placement) +
+    '<div class="kartu"><div class="baris rata"><h3>Pratinjau jalur belajarmu</h3>' + ik('gembok') + '</div><p class="redup kecil" style="margin:4px 0 12px">Disusun dari hasil placement. Terbuka setelah pembayaran.</p><div class="tumpuk" style="gap:8px">' +
+    ((d.pratinjau || []).length ? d.pratinjau.map(function (x) { return '<div class="jadwal-i terkunci"><span class="ik" style="color:' + (UI.WARNA_K[x.komp] || '#6B7280') + '">' + ik(IKON_K[x.komp] || 'buku') + '</span><span>' + esc(x.judul) + ' <span class="redup kecil">· ' + esc(x.level) + (x.dasar ? ' · dari dasar' : '') + '</span></span><span class="j">' + ik('gembok') + '</span></div>'; }).join('') : '<p class="redup">Kerjakan placement test untuk melihat jalurmu.</p>') +
+    '</div></div></div>';
+}
+
 /* ---------- Jalur belajar */
 Router.daftar('jalur', { judul: 'Jalur belajar', peran: ['siswa', 'admin'], muat: function (q) { return [['jalur.data', q && q.level ? { level: q.level } : {}]]; }, render: function (ctx) {
   var p = ctx.q.level ? { level: ctx.q.level } : {}; if (ctx.q.id_siswa) p.id_siswa = ctx.q.id_siswa;
@@ -166,7 +212,7 @@ Router.daftar('jalur', { judul: 'Jalur belajar', peran: ['siswa', 'admin'], muat
         else if (x.st === 'dilewati') aksi = '<a class="bulat kecil lembut" href="#/bab/' + esc(x.id) + '" aria-label="Buka">' + ik('lencana') + '</a>';
         else if (x.st === 'sekarang') aksi = '<a class="tombol hitam besar" href="#/bab/' + esc(x.id) + '">Lanjut ' + ik('panah-kanan') + '</a>';
         else aksi = '<span class="redup">' + ik('gembok') + '</span>';
-        return '<div class="jalur-i ' + x.st + '"><span class="nod">' + ik(s[2]) + '</span><div class="jalur-k"><div class="tk"><div class="baris" style="gap:8px"><span class="lencana ' + s[0] + ' polos">' + s[1] + '</span>' + (x.st === 'dikuasai' && x.nilai !== '' ? '<span class="redup kecil">Nilai ' + esc(x.nilai) + '%</span>' : '') + (x.st === 'sekarang' ? '<span class="redup kecil">Tahap ' + x.tahap_ke + ' dari 6</span>' : '') + (x.jenis === 'pelengkap' ? '<span class="lencana mint polos">Pelengkap</span>' : '') + '</div>' +
+        return '<div class="jalur-i ' + x.st + '"><span class="nod">' + ik(s[2]) + '</span><div class="jalur-k"><div class="tk"><div class="baris" style="gap:8px"><span class="lencana ' + s[0] + ' polos">' + s[1] + '</span>' + (x.dasar ? '<span class="lencana peach polos" title="Dari placement: Saya belum tahu">Dari dasar</span>' : '') + (x.st === 'dikuasai' && x.nilai !== '' ? '<span class="redup kecil">Nilai ' + esc(x.nilai) + '%</span>' : '') + (x.st === 'sekarang' ? '<span class="redup kecil">Tahap ' + x.tahap_ke + ' dari 6</span>' : '') + (x.jenis === 'pelengkap' ? '<span class="lencana mint polos">Pelengkap</span>' : '') + '</div>' +
           '<h3>' + esc(x.jenis === 'pelengkap' ? x.judul : 'Bab ' + x.nomor + ': ' + x.judul) + '</h3><p>' + esc(x.deskripsi) + '</p>' + (x.st === 'sekarang' ? '<div class="baris nowrap" style="margin-top:12px"><div class="bilah"><i style="width:' + x.persen + '%"></i></div><b class="angka">' + x.persen + '%</b></div>' : '') + '</div>' + aksi + '</div></div>';
       }).join('') : UI.kosong('Tidak ada bab yang cocok.')) + '</div>' +
       '<div class="tumpuk"><div class="hitung-mundur"><div style="flex:1"><span class="chip" style="border:0">Hitung mundur ujian</span><h2 style="margin-top:14px">' + esc(d.target_label) + '</h2>' + (d.tgl_ujian ? '<div class="ungu" style="margin-top:6px">' + UI.tgl(d.tgl_ujian) + '</div><div class="ungu tebal" style="margin-top:6px">' + Math.max(0, d.sisa_hari) + ' hari lagi</div>' : '<div class="ungu" style="margin-top:6px">Tanpa tanggal ujian</div><a class="kecil" style="color:var(--a-biru);font-weight:600" href="#/jadwal">Atur tanggal</a>') + '</div>' + UI.cincin(d.persen_harian, 104, '#7C5CFA', d.persen_harian + '%', 'Harian') + '</div>' +
@@ -219,12 +265,13 @@ Router.daftar('bab', { judul: 'Belajar', peran: ['siswa', 'admin'], muat: functi
       '<div class="pil-tahap" role="tablist">' + d.tahap.map(function (t) { return '<button role="tab" data-aksi="tahap" data-t="' + t.id + '" class="' + (st.tahap === t.id ? 'aktif ' : '') + (done.indexOf(t.id) >= 0 ? 'selesai' : '') + '"><i style="background:' + WARNA_TAHAP[t.id] + '"></i>' + esc(t.label) + '</button>'; }).join('') + '</div>' +
       '<div class="materi" id="materi">' + isiTahap(d, st.tahap) + '</div></div>' +
       (st.tutupSensei ? '<button class="tombol" style="position:fixed;right:24px;bottom:96px;z-index:5" data-aksi="sembunyi">' + ik('robot') + 'AI Sensei</button>' : htmlPanelSensei('Bab ' + (b.nomor || '') + ' · ' + b.level)) + '</div>';
+    ctx.nanti(function () { pasangAudioMateri(ctx.el, d); });
     if (!st.tutupSensei) ctx.nanti(function () { ChatSensei(ctx.el.querySelector('#panel-sensei'), { id_bab: id, sapa: 'Ada yang masih membingungkan dari bab "' + b.judul + '"?' }); });
     ctx.aksi({
-      tahap: function (el) { st.tahap = el.getAttribute('data-t'); ctx.el.querySelectorAll('.pil-tahap button').forEach(function (x) { x.classList.toggle('aktif', x === el); }); ctx.el.querySelector('#materi').innerHTML = isiTahap(d, st.tahap); },
+      tahap: function (el) { UI.hentikanAudio(); st.tahap = el.getAttribute('data-t'); ctx.el.querySelectorAll('.pil-tahap button').forEach(function (x) { x.classList.toggle('aktif', x === el); }); ctx.el.querySelector('#materi').innerHTML = isiTahap(d, st.tahap); pasangAudioMateri(ctx.el, d); },
       sembunyi: function () { st.tutupSensei = !st.tutupSensei; Router.tampilkan({ diam: true, tetapGulir: true }); },
       'tanpa-video': function () { UI.toast('Video belum tersedia untuk bab ini.'); },
-      bicara: function (el) { UI.bicara(el.getAttribute('data-teks'), el.classList.contains('speaker') ? el : null); },
+      putar: function (el) { UI.putar(el.getAttribute('data-url'), el); },
       selesai: function (el) {
         el.classList.add('memuat');
         var menit = Math.max(1, Math.min(60, Math.round((Date.now() - st.mulai) / 60000))); st.mulai = Date.now();
@@ -240,26 +287,28 @@ Router.daftar('bab', { judul: 'Belajar', peran: ['siswa', 'admin'], muat: functi
     });
   });
 } });
+function pasangAudioMateri(el, d) { el.querySelectorAll('[data-audio-i]').forEach(function (w) { var a = d.isi.audio[+w.getAttribute('data-audio-i')]; if (a) UI.pasangPemutar(w, a, { state: {} }); }); }
 function contohKal(s) { var bag = String(s || '').split('='); return { jp: bag[0], id: bag.slice(1).join('=') }; }
 function isiTahap(d, t) {
   var b = d.bab, isi = d.isi, tandai = '<div class="baris" style="margin-top:22px"><button class="tombol hitam" data-aksi="selesai">' + ik('cek') + 'Tandai tahap selesai</button></div>';
   if (t === 'retensi') return '<span class="chip">Tes retensi</span><h2>Ingat lagi bab sebelumnya</h2><p class="jelas">Sebelum materi baru, jawab ' + 5 + ' soal singkat dari <b>' + esc(isi.sebelumnya ? isi.sebelumnya.judul : '-') + '</b>. Nilai di bawah ambang akan menjadwalkan ulang bab itu sebagai remedial.</p>' + (isi.sebelumnya ? '<a class="tombol hitam besar" style="margin-top:20px" href="#/kerjakan?jenis=retensi&id_bab=' + esc(isi.sebelumnya.id) + '&untuk=' + esc(b.id) + '">Mulai tes retensi ' + ik('panah-kanan') + '</a>' : '');
   if (t === 'pengantar') return '<span class="chip">Pengantar</span><h2>' + esc(b.judul) + '</h2>' + d.konten.filter(function (k) { return k.jenis !== 'video'; }).map(function (k) { return k.jenis === 'teks' ? '<p class="jelas" style="margin-bottom:12px">' + esc(k.isi) + '</p>' : '<a class="tombol" target="_blank" rel="noopener" href="' + esc(k.tautan) + '">' + ik(k.jenis === 'pdf' ? 'dok' : 'headphones') + esc(k.judul || k.jenis) + '</a>'; }).join('') + (b.acuan ? '<p class="redup kecil" style="margin-top:10px">Urutan topik mengacu pada ' + esc(b.acuan) + ' (hanya peta kurikulum). Materi ditulis sendiri oleh Nalar.</p>' : '') + tandai;
   if (t === 'kotoba') {
-    var h = '<span class="chip">' + (isi.kana.length ? 'Kana' : isi.kanji.length && !isi.kosakata.length ? 'Kanji' : 'Kotoba (Kosakata)') + '</span><h2>' + (isi.kana.length ? 'Ketuk huruf untuk mendengar bunyinya' : 'Kosakata baru') + '</h2>';
-    if (isi.kana.length) h += '<div class="kana-grid">' + isi.kana.map(function (k) { return '<button class="kana" data-aksi="bicara" data-teks="' + esc(k.c) + '"><b>' + esc(k.c) + '</b><small>' + esc(k.r) + '</small></button>'; }).join('') + '</div>';
-    if (isi.kosakata.length) h += '<div class="grid g2" style="gap:12px;margin-top:14px">' + isi.kosakata.map(function (k) { return '<div class="kartu-kata"><button class="speaker" style="position:static;flex-shrink:0;width:40px;height:40px" data-aksi="bicara" data-teks="' + esc(k.baca) + '">' + ik('speaker') + '</button><div style="flex:1;min-width:0"><div class="jp">' + esc(k.kata) + (k.kata !== k.baca ? ' <span class="redup" style="font-size:14px">' + esc(k.baca) + '</span>' : '') + '</div><div class="redup kecil">' + esc(k.romaji) + ' · ' + esc(k.jenis) + '</div></div><b style="text-align:right">' + esc(k.arti) + '</b></div>'; }).join('') + '</div>';
+    var h = '<span class="chip">' + (isi.kana.length ? 'Kana' : isi.kanji.length && !isi.kosakata.length ? 'Kanji' : 'Kotoba (Kosakata)') + '</span><h2>' + (isi.kana.length ? 'Kenali bentuk dan bunyinya' : 'Kosakata baru') + '</h2>';
+    if (isi.kana.length) h += '<div class="kana-grid">' + isi.kana.map(function (k) { return '<div class="kana"><b>' + esc(k.c) + '</b><small>' + esc(k.r) + '</small></div>'; }).join('') + '</div>';
+    if (isi.kosakata.length) h += '<div class="grid g2" style="gap:12px;margin-top:14px">' + isi.kosakata.map(function (k) { return '<div class="kartu-kata">' + (k.audio && k.audio.url ? '<button class="speaker" style="position:static;flex-shrink:0;width:40px;height:40px" data-aksi="putar" data-url="' + esc(k.audio.url) + '" aria-label="Dengarkan">' + ik('speaker') + '</button>' : '') + '<div style="flex:1;min-width:0"><div class="jp">' + esc(k.kata) + (k.kata !== k.baca ? ' <span class="redup" style="font-size:14px">' + esc(k.baca) + '</span>' : '') + '</div><div class="redup kecil">' + esc(k.romaji) + ' · ' + esc(k.jenis) + '</div></div><b style="text-align:right">' + esc(k.arti) + '</b></div>'; }).join('') + '</div>';
     if (isi.kanji.length) h += '<div class="grid g2" style="gap:12px;margin-top:14px">' + isi.kanji.map(function (k) { return '<div class="kartu-kata"><div class="jp" style="font-size:40px;width:56px;text-align:center">' + esc(k.kanji) + '</div><div style="flex:1"><b>' + esc(k.arti) + '</b><div class="redup kecil">kun: ' + esc(k.kun) + ' · on: ' + esc(k.on) + '</div><div class="kecil">' + esc(k.contoh) + '</div></div></div>'; }).join('') + '</div>';
     return h + tandai;
   }
   if (t === 'bunpou') return isi.bunpou.map(function (p, i) {
     var c = contohKal(p.contoh);
     return (i ? '<hr style="border:0;border-top:1px solid var(--garis);margin:26px 0">' : '') + '<div class="baris rata"><span class="chip" style="color:var(--a-ungu2)">Tata bahasa (Bunpou)</span><button class="tombol kecil" data-aksi="simpan" data-id="' + esc(p.id) + '">' + ik('penanda') + 'Simpan</button></div><h2 class="jp">' + UI.jp(p.pola) + '</h2><p class="jelas"><b>' + esc(p.arti) + '.</b> ' + esc(p.jelas) + '</p>' +
-      (c.jp ? '<div class="grid g2" style="margin-top:18px"><div class="contoh"><span class="lencana peach polos">Contoh</span><button class="speaker" data-aksi="bicara" data-teks="' + esc(UI.polos(c.jp)) + '" aria-label="Dengarkan">' + ik('speaker') + '</button><div class="kal">' + UI.jp(c.jp) + '</div><div class="arti">"' + esc(c.id) + '"</div></div></div>' : '');
+      (c.jp ? '<div class="grid g2" style="margin-top:18px"><div class="contoh"><span class="lencana peach polos">Contoh</span><div class="kal">' + UI.jp(c.jp) + '</div><div class="arti">"' + esc(c.id) + '"</div></div></div>' : '');
   }).join('') + tandai;
   if (t === 'kaiwa') return '<span class="chip">Kaiwa (opsional, lewat teks)</span><h2>Latihan membuat kalimat</h2><p class="jelas">Tulis satu kalimat bahasa Jepang memakai pola bab ini. AI Sensei akan mengoreksi (memakai kuota harian).</p><div class="isian" style="margin-top:14px"><textarea id="kalimat-kaiwa" rows="3" placeholder="例: わたしは がくせいです。" class="jp"></textarea></div><button class="tombol hitam" style="margin-top:12px" data-aksi="koreksi">' + ik('robot') + 'Koreksi dengan AI</button><div id="hasil-kaiwa"></div>' + tandai;
   if (t === 'choukai_dokkai') return '<span class="chip">Choukai & Dokkai</span><h2>Dengarkan dan baca</h2>' +
-    isi.audio.map(function (a) { return '<div class="contoh" style="margin-top:14px"><span class="lencana pink polos">' + ik('headphones') + ' ' + esc(a.judul) + '</span><button class="speaker" data-aksi="bicara" data-teks="' + esc(a.tts) + '" aria-label="Putar">' + ik('main') + '</button><details style="margin-top:14px"><summary class="redup" style="cursor:pointer">Lihat transkrip</summary><div class="kal" style="font-size:18px">' + UI.jp(a.transkrip) + '</div></details></div>'; }).join('') +
+    isi.audio.map(function (a, i) { return '<div class="contoh" style="margin-top:14px" data-audio-i="' + i + '">' + UI.pemutarHtml(a, { lambat: true }) + '<details style="margin-top:6px"><summary class="redup" style="cursor:pointer">Lihat transkrip</summary><div class="kal" style="font-size:18px">' + UI.jp(a.transkrip) + '</div></details></div>'; }).join('') +
+    (!isi.audio.length && isi.audio_menunggu ? '<div class="kartu datar" style="margin-top:14px">' + ik('headphones', 'ik-kecil') + ' <b>Audio choukai sedang disiapkan.</b><p class="redup kecil">Audio dibuat dari rekaman penutur asli atau suara natural berlisensi, lalu dinilai kenaturalannya sebelum terbit.</p></div>' : '') +
     isi.bacaan.map(function (r) { return '<div class="contoh" style="margin-top:14px"><span class="lencana biru polos">' + ik('dok') + ' ' + esc(r.judul) + '</span><div class="kal" style="font-size:19px;font-weight:500">' + UI.jp(r.teks) + '</div><button class="tombol kecil" data-aksi="terjemah">Tampilkan terjemahan</button><p class="terj redup" hidden style="margin-top:8px">' + esc(r.terjemahan) + '</p></div>'; }).join('') + tandai;
   if (t === 'evaluasi') return '<span class="chip">Evaluasi mandiri</span><h2>Buktikan penguasaanmu</h2><p class="jelas">Evaluasi berisi ±10 soal tanpa kunci, dengan batas waktu. Naik bab bila nilai ≥ ' + esc((Sesi.boot && Sesi.boot.setelan && Sesi.boot.setelan.AMBANG_LULUS) || 80) + '%. ' + (d.progres.nilai !== '' && d.progres.nilai !== undefined ? 'Nilai terakhir: <b>' + esc(d.progres.nilai) + '%</b>.' : '') + '</p><div class="baris" style="margin-top:20px"><a class="tombol hitam besar" href="#/kerjakan?jenis=evaluasi&id_bab=' + esc(b.id) + '">Mulai evaluasi ' + ik('panah-kanan') + '</a><a class="tombol besar" href="#/kerjakan?jenis=latihan&id_bab=' + esc(b.id) + '">Latihan dulu (ada umpan balik)</a></div>';
   if (t === 'remedial') return '<span class="chip">Remedial & review</span><h2>Perbaiki yang masih salah</h2><p class="jelas">Soal yang pernah salah dijadwalkan ulang pada hari ke-1, 3, 7, dan 14. Remedial memakai soal yang berbeda bila stok mencukupi.</p><div class="baris" style="margin-top:20px"><a class="tombol hitam besar" href="#/kerjakan?jenis=remedial">Mulai remedial</a><a class="tombol besar" href="#/kerjakan?jenis=latihan&id_bab=' + esc(b.id) + '">Latihan bab ini lagi</a></div>';
@@ -273,22 +322,23 @@ Router.daftar('kerjakan', { judul: 'Mengerjakan', peran: ['siswa', 'admin'], pol
   function tampil() {
     var S = HST._sesi, d = S.d, n = d.soal.length, umpan = d.umpan_balik, furi = HST._furigana !== false;
     var bagianKini = d.bagian ? d.bagian.filter(function (b) { return S.i >= b.mulai && S.i < b.mulai + b.jumlah; })[0] : null;
-    var q2 = d.soal[S.i], diperiksa = umpan && S.cek[q2.id], dijawab = Object.keys(S.jaw).length;
+    var q2 = d.soal[S.i], diperiksa = umpan && S.cek[q2.id], dijawab = Object.keys(S.jaw).length, tt = S.jaw[q2.id] === TT;
     ctx.el.innerHTML = '<div class="aplikasi"><div class="ujian-kanvas ' + (furi ? '' : 'tanpa-furigana') + '"><div class="ujian-kepala"><div class="logo-n">N</div><div class="t"><small>Nalar Language Academy · ' + esc(d.jenis === 'simulasi' ? 'Simulasi ujian' : (d.umpan_balik ? 'Latihan' : 'Evaluasi')) + '</small><h1>' + esc(d.judul) + (bagianKini ? ' · ' + esc(bagianKini.judul) : '') + '</h1></div>' +
       (d.batas_detik ? '<span class="timer" id="timer">' + ik('jam') + '<span>--:--</span></span>' : '') + '<button class="tombol besar" data-aksi="kirim">' + ik('cek-bulat') + (umpan ? 'Selesai' : 'Kumpulkan') + '</button><button class="bulat" data-aksi="keluar" aria-label="Keluar">' + ik('x') + '</button></div>' +
       '<div class="ujian-tubuh"><div class="tumpuk"><div class="soal-kartu"><div class="baris rata"><div class="baris"><span class="lencana biru polos">Soal ' + (S.i + 1) + ' dari ' + n + '</span><span class="lencana abu polos">' + esc(LABEL_K[q2.k] || q2.k) + '</span>' + (S.bantu[q2.id] ? '<span class="lencana kuning polos">Mode dibantu</span>' : '') + '</div><button class="chip" data-aksi="furigana" style="cursor:pointer">' + ik('terjemah') + 'Furigana: ' + (furi ? 'ON' : 'OFF') + '</button></div>' +
-      blokSoal(q2, S.jaw[q2.id], diperiksa) +
-      (diperiksa ? '<div class="umpan ' + (String(S.jaw[q2.id]) === String(q2.kunci) ? 'benar' : 'salah') + '"><b>' + (String(S.jaw[q2.id]) === String(q2.kunci) ? 'Benar! ' : 'Belum tepat. Jawaban: ' + 'ABCD'[q2.kunci] + '. ') + '</b>' + esc(q2.jelas || '') + '</div>' : '') +
+      blokSoal(q2, S.jaw[q2.id], diperiksa, '', { tidakTahu: !!d.tidak_tahu, lambat: !!d.kecepatan_lambat }) +
+      (diperiksa ? '<div class="umpan ' + (tt ? 'netral' : String(S.jaw[q2.id]) === String(q2.kunci) ? 'benar' : 'salah') + '"><b>' + (tt ? 'Tidak apa-apa. Jawabannya ' + 'ABCD'[q2.kunci] + '. ' : String(S.jaw[q2.id]) === String(q2.kunci) ? 'Benar! ' : 'Belum tepat. Jawaban: ' + 'ABCD'[q2.kunci] + '. ') + '</b>' + esc(q2.jelas || '') + (tt ? '<br><small>Tidak mengurangi nilai. Materi ini dijadwalkan untuk kamu pelajari ulang.</small>' : '') + transkripHtml(q2) + '</div>' : '') +
       (umpan && !diperiksa && S.bantu[q2.id] ? '<div class="umpan" style="background:var(--kuning-bg);color:#78350F"><b>Petunjuk:</b> ' + esc(q2.jelas || 'Perhatikan pola kalimatnya.') + '</div>' : '') + '</div>' +
       '<div class="baris rata">' + (umpan ? (diperiksa ? '<span></span>' : '<button class="tombol" style="background:var(--peach);border-color:#F8D8B6" data-aksi="bantu">' + ik('mata') + 'Lihat penjelasan dulu</button>') : '<button class="tombol" style="background:var(--peach);border-color:#F8D8B6;color:#9A4B0B" data-aksi="tanda">' + ik('bendera') + (S.tanda[q2.id] ? 'Batalkan tanda' : 'Tandai untuk ditinjau') + '</button>') +
       '<div class="baris"><button class="tombol hantu besar" data-aksi="mundur" ' + (S.i ? '' : 'disabled') + '>' + ik('panah-kiri') + 'Sebelumnya</button>' +
       (umpan && !diperiksa ? '<button class="tombol hitam besar" data-aksi="periksa" ' + (S.jaw[q2.id] === undefined ? 'disabled' : '') + '>Periksa</button>' : '<button class="tombol hitam besar" data-aksi="' + (S.i === n - 1 ? 'kirim' : 'maju') + '">' + (S.i === n - 1 ? 'Selesai' : 'Berikutnya') + ' ' + ik('panah-kanan') + '</button>') + '</div></div></div>' +
       '<div class="tumpuk"><div class="kartu"><div class="baris rata" style="margin-bottom:16px"><h3>Navigasi soal</h3><span class="redup">' + dijawab + ' / ' + n + '</span></div><div class="navigator">' +
-      d.soal.map(function (s, i) { var k = S.tanda[s.id] ? 'tanda' : S.jaw[s.id] !== undefined ? 'dijawab' : ''; return '<button class="' + k + (i === S.i ? ' kini' : '') + '" data-aksi="ke" data-i="' + i + '">' + (i + 1) + '</button>'; }).join('') + '</div>' +
-      '<div class="legenda"><span><i style="background:var(--ink);border-color:var(--ink)"></i>Dijawab</span><span><i style="background:var(--a-oranye);border-color:var(--a-oranye)"></i>Ditandai</span><span><i></i>Belum</span></div></div>' +
-      (d.bagian ? '<div class="kartu"><h3 style="margin-bottom:10px">Bagian ujian</h3>' + d.bagian.map(function (b) { return '<div class="baris rata" style="padding:6px 0"><span>' + esc(b.judul) + '</span><span class="redup kecil">' + b.jumlah + ' soal · ' + b.menit + ' mnt</span></div>'; }).join('') + '</div>' : '') +
+      d.soal.map(function (s, i) { var k = S.tanda[s.id] ? 'tanda' : S.jaw[s.id] === TT ? 'dijawab tt' : S.jaw[s.id] !== undefined ? 'dijawab' : ''; return '<button class="' + k + (i === S.i ? ' kini' : '') + '" data-aksi="ke" data-i="' + i + '">' + (i + 1) + '</button>'; }).join('') + '</div>' +
+      '<div class="legenda"><span><i style="background:var(--ink);border-color:var(--ink)"></i>Dijawab</span><span><i style="background:var(--a-oranye);border-color:var(--a-oranye)"></i>Ditandai</span><span><i></i>Belum</span>' + (d.tidak_tahu ? '<span><i class="tt"></i>Belum tahu</span>' : '') + '</div></div>' + (d.catatan ? '<div class="kartu peach"><b>' + ik('info', 'ik-kecil') + ' Catatan</b><p class="redup kecil" style="margin-top:4px">' + esc(d.catatan) + '</p></div>' : '') +
+      (d.bagian ? '<div class="kartu"><h3 style="margin-bottom:10px">Bagian ujian</h3>' + d.bagian.map(function (b) { return '<div class="baris rata" style="padding:6px 0' + (b.tersedia === false ? ';opacity:.55' : '') + '"><span>' + esc(b.judul) + '</span><span class="redup kecil">' + (b.tersedia === false ? 'belum tersedia' : b.jumlah + ' soal · ' + b.menit + ' mnt') + '</span></div>'; }).join('') + '</div>' : '') +
       (d.komposisi && umpan ? '<div class="kartu lilac"><b>Komposisi set soalmu</b><p class="redup kecil" style="margin-top:6px">' + d.komposisi.materi + ' materi · ' + d.komposisi.remedial + ' remedial · ' + d.komposisi.review + ' review — disusun dari profil kemampuanmu.</p></div>' : '') + '</div></div></div></div>';
-    pasangAudio(ctx.el, q2);
+    S.putar = S.putar || {}; S.putar[q2.id] = S.putar[q2.id] || {};
+    pasangAudio(ctx.el, q2, { batas: d.batas_putar || 0, state: S.putar[q2.id], simpan: simpanSesiAktif });
     if (d.batas_detik) {
       clearInterval(HST._timer);
       var tm = ctx.el.querySelector('#timer span'), tmEl = ctx.el.querySelector('#timer');
@@ -315,6 +365,7 @@ Router.daftar('kerjakan', { judul: 'Mengerjakan', peran: ['siswa', 'admin'], pol
   }
   ctx.aksi({
     opsi: function (el) { var S = HST._sesi, q2 = S.d.soal[S.i]; if (S.cek[q2.id]) return; S.jaw[q2.id] = el.getAttribute('data-i'); ulang(); },
+    tidaktahu: function () { var S = HST._sesi, q2 = S.d.soal[S.i]; if (S.cek[q2.id] || !S.d.tidak_tahu) return; S.jaw[q2.id] = TT; if (S.d.umpan_balik) S.cek[q2.id] = 1; ulang(); },
     periksa: function () { var S = HST._sesi; S.cek[S.d.soal[S.i].id] = 1; ulang(); },
     bantu: function () { var S = HST._sesi; S.bantu[S.d.soal[S.i].id] = 1; ulang(); },
     tanda: function () { var S = HST._sesi, id = S.d.soal[S.i].id; if (S.tanda[id]) delete S.tanda[id]; else S.tanda[id] = 1; ulang(); },
@@ -322,12 +373,12 @@ Router.daftar('kerjakan', { judul: 'Mengerjakan', peran: ['siswa', 'admin'], pol
     mundur: function () { var S = HST._sesi; S.i = Math.max(0, S.i - 1); ulang(); },
     ke: function (el) { HST._sesi.i = +el.getAttribute('data-i'); ulang(); },
     furigana: function () { HST._furigana = HST._furigana === false; tampil(); },
-    kirim: function (el) { var S = HST._sesi, kosong = S.d.soal.length - Object.keys(S.jaw).length; if (kosong > 0) UI.yakin('Kumpulkan sekarang?', kosong + ' soal belum dijawab dan akan dihitung salah.', 'Kumpulkan', 'hitam').then(function (ok) { if (ok) kumpulkan(el); }); else kumpulkan(el); },
+    kirim: function (el) { UI.hentikanAudio(); var S = HST._sesi, kosong = S.d.soal.length - Object.keys(S.jaw).length; if (kosong > 0) UI.yakin('Kumpulkan sekarang?', kosong + ' soal belum dijawab dan akan dihitung salah.', 'Kumpulkan', 'hitam').then(function (ok) { if (ok) kumpulkan(el); }); else kumpulkan(el); },
     keluar: function () { UI.yakin('Keluar dari sesi?', 'Jawabanmu tersimpan di perangkat ini. Buka lagi dari halaman yang sama untuk melanjutkan.', 'Keluar', 'hitam').then(function (ok) { if (ok) { clearInterval(HST._timer); history.length > 1 ? history.back() : (location.hash = '#/beranda'); } }); }
   });
   if (!S || S.kunci !== kunciSesi) {
     var p = { jenis: q.jenis || 'latihan' }; ['id_bab', 'bagian', 'target', 'kompetensi', 'jumlah'].forEach(function (k) { if (q[k]) p[k] = q[k]; });
-    return T('sesi.mulai', p).then(function (d) { HST._sesi = { kunci: kunciSesi, uid: Sesi.uid, d: d, jaw: {}, cek: {}, bantu: {}, tanda: {}, i: 0, mulai: Date.now() }; simpanSesiAktif(); return tampil(); });
+    return T('sesi.mulai', p).then(function (d) { HST._sesi = { kunci: kunciSesi, uid: Sesi.uid, d: d, jaw: {}, cek: {}, bantu: {}, tanda: {}, putar: {}, i: 0, mulai: Date.now() }; simpanSesiAktif(); return tampil(); });
   }
   return tampil();
 } });
@@ -340,15 +391,15 @@ Router.daftar('hasil', { judul: 'Hasil', peran: ['siswa', 'admin'], tanpaSegar: 
   ctx.el.innerHTML = '<div class="judul-hal"><h1>Hasil ' + esc(d.judul) + '</h1></div>' +
     (r.naik_bab ? '<div class="kartu mint baris" style="margin-bottom:20px;gap:14px"><div class="logo-bulat" style="background:#fff">' + ik('piala') + '</div><div style="flex:1"><h3>Selamat! Bab dikuasai 🎉</h3><p class="redup">Bab berikutnya terbuka: <b>' + esc(r.naik_bab.judul_ke || '-') + '</b></p></div>' + (r.naik_bab.ke ? '<a class="tombol hitam" href="#/bab/' + esc(r.naik_bab.ke) + '">Lanjut belajar</a>' : '') + '</div>' : '') +
     '<div class="grid g3"><div class="kartu tengah"><div style="display:grid;place-items:center">' + UI.cincin(r.nilai, 150, lulus || r.nilai >= r.ambang ? '#22C55E' : '#F59E0B', r.nilai + '%', r.benar + '/' + r.total + ' benar') + '</div><p style="margin-top:10px"><span class="lencana ' + (lulus ? 'hijau' : r.status === 'dijadwalkan ulang' ? 'kuning' : r.status === 'selesai' ? 'biru' : 'merah') + '">' + esc(r.status) + '</span> <span class="lencana abu polos">' + esc(r.mode) + '</span></p><p class="redup kecil" style="margin-top:8px">' + r.durasi_menit + ' menit · ambang ' + r.ambang + '%' + (r.lewat_waktu ? ' · melewati batas waktu' : '') + '</p></div>' +
-    '<div class="kartu"><h3 style="margin-bottom:14px">Per kompetensi</h3>' + UI.hbar(r.per_komp.map(function (k) { return { label: k.label + ' (' + k.benar + '/' + k.total + ')', nilai: k.persen }; }), r.ambang) + (r.mode === 'dibantu' ? '<p class="redup kecil" style="margin-top:12px">Jawaban mode dibantu tidak dihitung sebagai penguasaan penuh.</p>' : '') + '</div>' +
+    '<div class="kartu"><h3 style="margin-bottom:14px">Per kompetensi</h3>' + UI.hbar(r.per_komp.map(function (k) { return { label: k.label + ' (' + k.benar + '/' + k.total + (k.tidak_tahu ? ', ' + k.tidak_tahu + ' belum tahu' : '') + ')', nilai: k.persen }; }), r.ambang) + '<p class="kecil" style="margin-top:10px">' + (r.salah || 0) + ' salah' + (r.tidak_tahu ? ' · <b>' + r.tidak_tahu + ' belum tahu</b> (tidak mengurangi nilai, dijadwalkan dipelajari ulang)' : '') + '</p>' + (r.mode === 'dibantu' ? '<p class="redup kecil" style="margin-top:12px">Jawaban mode dibantu tidak dihitung sebagai penguasaan penuh.</p>' : '') + '</div>' +
     '<div class="kartu lilac tumpuk" style="gap:10px"><h3>Langkah berikutnya</h3>' + (r.remedial_selesai ? '<div class="rekom">' + ik('cek') + '<span>' + r.remedial_selesai + ' soal remedial tuntas dari jadwal SRS.</span></div>' : '') +
-    (r.benar < r.total ? '<a class="tombol hitam" href="#/kerjakan?jenis=remedial">' + ik('ulang') + 'Remedial kesalahan</a>' : '') + (d.id_bab ? '<a class="tombol" href="#/bab/' + esc(d.id_bab) + '">Kembali ke bab</a>' : '<a class="tombol" href="#/latihan">Kembali ke latihan</a>') + '<a class="tombol hantu" href="#/laporan">Lihat laporan</a></div></div>' +
+    (r.benar < r.total ? '<a class="tombol hitam" href="#/kerjakan?jenis=remedial">' + ik('ulang') + (r.salah ? 'Remedial kesalahan' : 'Pelajari ulang') + '</a>' : '') + (d.id_bab ? '<a class="tombol" href="#/bab/' + esc(d.id_bab) + '">Kembali ke bab</a>' : '<a class="tombol" href="#/latihan">Kembali ke latihan</a>') + '<a class="tombol hantu" href="#/laporan">Lihat laporan</a></div></div>' +
     (sim ? '<div class="kartu" style="margin-top:20px"><div class="baris rata"><h2>Perkiraan skor ' + esc(TARGET_L[d.target] || d.target) + '</h2><span class="lencana ' + (sim.skor.lulus ? 'hijau' : 'kuning') + '">' + esc(sim.skor.label) + '</span></div><div class="grid g3" style="margin-top:16px"><div class="stat"><div class="lbl">Skor perkiraan</div><div class="nil">' + sim.skor.skor + ' <span class="redup" style="font-size:15px">/ ' + sim.skor.maks + '</span></div></div><div class="stat"><div class="lbl">Kesiapan (3 simulasi terakhir)</div><div class="nil">' + esc(sim.kesiapan.status) + '</div></div><div class="stat"><div class="lbl">Ambang lulus</div><div class="nil">' + (sim.skor.ambang || 200) + '</div></div></div>' +
-      (sim.skor.grup.length ? '<div class="grid g3" style="margin-top:14px">' + sim.skor.grup.map(function (g) { return '<div class="kartu datar"><b>' + esc(g.label) + '</b><div class="angka" style="font-size:24px;font-weight:700;margin:6px 0">' + g.skor + ' / ' + g.maks + '</div><div class="bilah ' + (g.lulus ? 'hijau' : 'merah') + '"><i style="width:' + Math.round(g.skor / g.maks * 100) + '%"></i></div><p class="redup kecil" style="margin-top:6px">Minimal ' + g.min + '</p></div>'; }).join('') + '</div>' : '') +
-      '<div style="margin-top:14px">' + UI.hbar(sim.bagian.map(function (b) { return { label: b.id.replace(/_/g, ' ') + ' (' + b.benar + '/' + b.total + ')', nilai: b.persen }; }), 60) + '</div><p class="redup kecil" style="margin-top:12px">' + esc(sim.catatan) + '</p></div>' : '') +
+      (sim.skor.grup.length ? '<div class="grid g3" style="margin-top:14px">' + sim.skor.grup.map(function (g) { if (g.tersedia === false) return '<div class="kartu datar" style="opacity:.7"><b>' + esc(g.label) + '</b><div class="angka" style="font-size:20px;font-weight:700;margin:6px 0">Belum tersedia</div><p class="redup kecil">Audio belum lolos uji kenaturalan.</p></div>'; return '<div class="kartu datar"><b>' + esc(g.label) + '</b><div class="angka" style="font-size:24px;font-weight:700;margin:6px 0">' + g.skor + ' / ' + g.maks + '</div><div class="bilah ' + (g.lulus ? 'hijau' : 'merah') + '"><i style="width:' + Math.round(g.skor / g.maks * 100) + '%"></i></div><p class="redup kecil" style="margin-top:6px">Minimal ' + g.min + '</p></div>'; }).join('') + '</div>' : '') +
+      '<div style="margin-top:14px">' + UI.hbar(sim.bagian.filter(function (b) { return b.total; }).map(function (b) { return { label: b.id.replace(/_/g, ' ') + ' (' + b.benar + '/' + b.total + ')', nilai: b.persen }; }), 60) + '</div><p class="redup kecil" style="margin-top:12px">' + esc(sim.catatan) + (sim.skor.catatan ? ' ' + esc(sim.skor.catatan) : '') + '</p></div>' : '') +
     '<div class="kartu" style="margin-top:20px"><h2 style="margin-bottom:14px">Pembahasan</h2><div class="tumpuk" style="gap:12px">' + r.detail.map(function (x, i) {
       var q = petaSoal[x.id] || { q: '', p: [] };
-      return '<div class="kartu datar"><div class="baris rata"><b>' + (i + 1) + '. <span class="jp">' + UI.jp(q.q) + '</span></b><span class="lencana ' + (x.benar ? 'hijau' : 'merah') + '">' + (x.benar ? 'Benar' : 'Salah') + '</span></div><p class="kecil" style="margin-top:8px">Jawabanmu: <b class="jp">' + (x.j === '' ? '—' : UI.jp(q.p[+x.j])) + '</b> · Kunci: <b class="jp">' + UI.jp(q.p[+x.kunci]) + '</b></p>' + (x.jelas ? '<p class="redup kecil" style="margin-top:4px">' + esc(x.jelas) + '</p>' : '') + '</div>';
+      return '<div class="kartu datar"><div class="baris rata"><b>' + (i + 1) + '. <span class="jp">' + UI.jp(q.q) + '</span></b><span class="lencana ' + (x.benar ? 'hijau' : x.hasil === 'tidak_tahu' ? 'abu' : 'merah') + '">' + (x.benar ? 'Benar' : x.hasil === 'tidak_tahu' ? 'Belum tahu' : 'Salah') + '</span></div><p class="kecil" style="margin-top:8px">Jawabanmu: <b class="jp">' + (x.j === '' ? '—' : x.j === TT ? 'Saya belum tahu' : UI.jp(q.p[+x.j])) + '</b> · Kunci: <b class="jp">' + UI.jp(q.p[+x.kunci]) + '</b></p>' + (x.jelas ? '<p class="redup kecil" style="margin-top:4px">' + esc(x.jelas) + '</p>' : '') + (x.transkrip ? transkripHtml({ audio: { transkrip: x.transkrip } }) : '') + '</div>';
     }).join('') + '</div></div>';
 } });
 
@@ -408,6 +459,7 @@ Router.daftar('laporan', { judul: 'Laporan', peran: ['siswa', 'admin'], muat: fu
   var p = ctx.q.id_siswa ? { id_siswa: ctx.q.id_siswa } : {};
   return Q('laporan.data', p).then(function (d) {
     if (ctx.basi()) return;
+    if (d.terkunci) { ctx.el.innerHTML = '<div class="judul-hal"><h1>Laporan</h1></div>' + kartuTerkunci(d.akses) + '<div style="margin-top:20px;max-width:640px">' + kartuPlacement(d.placement, null) + '</div>'; return; }
     var st = ctx.st; st.f = st.f || { q: '', status: 'semua', jenis: '', komp: '', mode: '', dari: '', sampai: '', level: '' };
     var warnaDonut = ['#EF4444', '#F59E0B', '#7C5CFA', '#3B82F6', '#22C55E', '#8B5A2B', '#F472B6'];
     var nilai = d.nilai, naik = nilai.length > 1 ? nilai[nilai.length - 1].n - nilai[0].n : 0;
@@ -423,8 +475,8 @@ Router.daftar('laporan', { judul: 'Laporan', peran: ['siswa', 'admin'], muat: fu
     }
     function tabel() {
       var rows = baris();
-      return '<div class="tabel-wrap hp-kartu"><table class="tabel tabel-hp"><thead><tr><th>Tanggal</th><th>Bab / subbab</th><th>Jenis</th><th>Kompetensi</th><th>Nilai</th><th>Mode</th><th>Salah</th><th>Durasi</th><th>Status</th></tr></thead><tbody>' +
-        (rows.length ? rows.map(function (r) { return '<tr><td data-l="Tanggal">' + esc(r.tgl) + '</td><td class="utama-hp" data-l="Bab"><span class="potong" style="display:inline-block">' + esc(r.bab) + '</span></td><td data-l="Jenis">' + esc(r.jenis) + '</td><td data-l="Kompetensi">' + esc(r.kompetensi) + '</td><td data-l="Nilai"><span><b class="angka" style="color:' + (r.nilai >= d.ambang ? 'var(--hijau-ink)' : 'var(--merah-ink)') + '">' + r.nilai + '</b> / 100</span></td><td data-l="Mode">' + esc(r.mode) + '</td><td data-l="Salah">' + r.salah + '</td><td data-l="Durasi">' + r.durasi + ' mnt</td><td data-l="Status"><span class="lencana ' + (r.status === 'lulus' ? 'hijau' : r.status === 'belum lulus' ? 'merah' : r.status === 'dijadwalkan ulang' ? 'kuning' : 'biru') + '">' + esc(r.status) + '</span></td></tr>'; }).join('') : '<tr><td colspan="9">' + UI.kosong('Tidak ada data sesuai filter.') + '</td></tr>') + '</tbody></table></div><p class="redup kecil" style="margin-top:8px">' + rows.length + ' dari ' + d.rows.length + ' sesi</p>';
+      return '<div class="tabel-wrap hp-kartu"><table class="tabel tabel-hp"><thead><tr><th>Tanggal</th><th>Bab / subbab</th><th>Jenis</th><th>Kompetensi</th><th>Nilai</th><th>Mode</th><th>Salah</th><th>Belum tahu</th><th>Durasi</th><th>Status</th></tr></thead><tbody>' +
+        (rows.length ? rows.map(function (r) { return '<tr><td data-l="Tanggal">' + esc(r.tgl) + '</td><td class="utama-hp" data-l="Bab"><span class="potong" style="display:inline-block">' + esc(r.bab) + '</span></td><td data-l="Jenis">' + esc(r.jenis) + '</td><td data-l="Kompetensi">' + esc(r.kompetensi) + '</td><td data-l="Nilai"><span><b class="angka" style="color:' + (r.nilai >= d.ambang ? 'var(--hijau-ink)' : 'var(--merah-ink)') + '">' + r.nilai + '</b> / 100</span></td><td data-l="Mode">' + esc(r.mode) + '</td><td data-l="Salah">' + r.salah + '</td><td data-l="Belum tahu">' + (r.tidak_tahu || 0) + '</td><td data-l="Durasi">' + r.durasi + ' mnt</td><td data-l="Status"><span class="lencana ' + (r.status === 'lulus' ? 'hijau' : r.status === 'belum lulus' ? 'merah' : r.status === 'dijadwalkan ulang' ? 'kuning' : 'biru') + '">' + esc(r.status) + '</span></td></tr>'; }).join('') : '<tr><td colspan="10">' + UI.kosong('Tidak ada data sesuai filter.') + '</td></tr>') + '</tbody></table></div><p class="redup kecil" style="margin-top:8px">' + rows.length + ' dari ' + d.rows.length + ' sesi</p>';
     }
     var k = d.kesiapan;
     ctx.el.innerHTML = '<div class="judul-hal"><div><h1>Laporan Perkembangan</h1><p class="redup" style="margin-top:4px">' + ik('topi', 'ik-kecil') + ' Siswa: <b>' + esc(d.siswa.nama) + '</b> · Level ' + esc(d.siswa.level) + ' · ' + esc(d.siswa.target) + '</p></div><div class="kanan-atas no-print"><button class="tombol hitam besar" data-aksi="pdf">' + ik('dok') + 'Export PDF</button><button class="tombol besar" data-aksi="xlsx">' + ik('grafik') + 'Export Excel</button></div></div>' +
@@ -436,7 +488,8 @@ Router.daftar('laporan', { judul: 'Laporan', peran: ['siswa', 'admin'], muat: fu
       '<div class="kartu peach"><div class="baris rata"><span class="redup">Remedial</span>' + ik('peringatan') + '</div><div class="angka" style="font-size:30px;font-weight:700;margin-top:6px">' + d.remedial.aktif + ' aktif</div><span class="redup kecil">' + d.remedial.selesai + ' selesai</span></div>' +
       '<div class="kartu lilac" style="grid-column:span 2"><div class="baris rata"><h3>Kesiapan ' + esc(k.label) + '</h3><span class="lencana ' + (k.status === 'Siap' ? 'hijau' : k.status === 'Hampir' ? 'kuning' : 'abu') + '">' + esc(k.status) + '</span></div><div style="margin-top:12px">' + UI.hbar(k.bagian.map(function (b) { return { label: b.label, nilai: b.persen }; }), k.bagian[0] ? k.bagian[0].ambang : 60) + '</div><p class="redup kecil" style="margin-top:10px">' + esc(k.ket) + ' ' + esc(k.catatan) + '</p></div></div>' +
       '<div class="grid g2" style="margin-top:20px"><div class="kartu" style="background:linear-gradient(135deg,#F7F4FF,#EDE6FF)"><div class="baris" style="gap:12px"><span class="logo-bulat" style="width:46px;height:46px;background:#fff;color:var(--a-ungu2)">' + ik('sparkle') + '</span><div><span class="redup kecil" style="color:var(--a-ungu2)">Rekomendasi berikutnya</span><h3>Fokus pembelajaran</h3></div></div><ol style="margin:12px 0 16px 18px;padding:0;display:grid;gap:6px">' + d.rekomendasi.map(function (r) { return '<li class="jp" style="font-family:var(--f-teks)">' + esc(r) + '</li>'; }).join('') + '</ol>' + (Sesi.admin() ? '' : '<a class="tombol ungu penuh" href="#/kerjakan?jenis=remedial">Mulai latihan sekarang ' + ik('panah-kanan') + '</a>') + '</div>' +
-      '<div class="kartu"><h3 style="margin-bottom:12px">Kesalahan per tipe</h3>' + (d.kesalahan_tipe.length ? d.kesalahan_tipe.map(function (t) { return '<div class="baris rata" style="padding:8px 0;border-bottom:1px solid var(--garis)"><span>' + esc(t.tipe) + '</span><b class="angka">' + t.jumlah + '×</b></div>'; }).join('') : '<p class="redup">Belum ada.</p>') + '</div></div>' +
+      '<div class="kartu"><h3 style="margin-bottom:12px">Kesalahan per tipe</h3>' + (d.kesalahan_tipe.length ? d.kesalahan_tipe.map(function (t) { return '<div class="baris rata" style="padding:8px 0;border-bottom:1px solid var(--garis)"><span>' + esc(t.tipe) + '</span><b class="angka">' + t.jumlah + '×</b></div>'; }).join('') : '<p class="redup">Belum ada.</p>') +
+        '<h3 style="margin:18px 0 8px">"Saya belum tahu" per kompetensi</h3><p class="redup kecil">Dipisah dari jawaban salah: topik ini dipelajari ulang, bukan dianggap kesalahan.</p>' + ((d.tidak_tahu || []).length ? d.tidak_tahu.map(function (t) { return '<div class="baris rata" style="padding:8px 0;border-bottom:1px solid var(--garis)"><span>' + esc(t.label) + '</span><b class="angka">' + t.jumlah + '×</b></div>'; }).join('') : '<p class="redup" style="margin-top:6px">Belum ada.</p>') + '</div></div>' + (d.placement ? '<div style="margin-top:20px">' + kartuPlacement(d.placement, null) + '</div>' : '') +
       '<div style="margin-top:28px"><div class="baris rata" style="margin-bottom:12px"><h2>Riwayat evaluasi & nilai</h2><span class="redup">' + d.rows.length + ' sesi</span></div>' +
       '<div class="baris no-print" style="margin-bottom:12px"><div class="cari" style="flex:1;min-width:220px">' + ik('cari') + '<input id="f-q" placeholder="Cari bab, jenis, kompetensi…" value="' + esc(st.f.q) + '"></div><button class="tombol" data-aksi="filter-lanjut">' + ik('filter') + 'Filter</button></div>' +
       '<div class="tab-pil no-print" style="margin-bottom:14px">' + [['semua', 'Semua'], ['lulus', 'Lulus'], ['belum', 'Belum lulus'], ['ulang', 'Dijadwalkan ulang']].map(function (x) { return '<button data-aksi="status" data-s="' + x[0] + '" class="' + (st.f.status === x[0] ? 'aktif' : '') + '" style="' + (st.f.status === x[0] ? 'background:var(--a-biru);border-color:var(--a-biru)' : '') + '">' + x[1] + '</button>'; }).join('') + '</div><div id="tabel">' + tabel() + '</div></div>';
@@ -460,7 +513,7 @@ Router.daftar('laporan', { judul: 'Laporan', peran: ['siswa', 'admin'], muat: fu
         UI.muatSkrip('js/xlsx.js').then(function () {
           var rows = baris();
           var blob = XLSX_MINI.buat([
-            { nama: 'Riwayat', baris: [['Tanggal', 'Bab/Subbab', 'Level', 'Jenis', 'Kompetensi', 'Nilai', 'Mode', 'Salah', 'Durasi (menit)', 'Status']].concat(rows.map(function (r) { return [r.tgl, r.bab, r.level, r.jenis, r.kompetensi, r.nilai, r.mode, r.salah, r.durasi, r.status]; })) },
+            { nama: 'Riwayat', baris: [['Tanggal', 'Bab/Subbab', 'Level', 'Jenis', 'Kompetensi', 'Nilai', 'Mode', 'Salah', 'Belum tahu', 'Durasi (menit)', 'Status']].concat(rows.map(function (r) { return [r.tgl, r.bab, r.level, r.jenis, r.kompetensi, r.nilai, r.mode, r.salah, r.tidak_tahu || 0, r.durasi, r.status]; })) },
             { nama: 'Kompetensi', baris: [['Kompetensi', 'Skor (%)', 'Jumlah data', 'Tingkat']].concat(d.kompetensi.map(function (k) { return [k.label, k.skor, k.jumlah, k.tingkat]; })) },
             { nama: 'Kesalahan', baris: [['Tipe', 'Jumlah']].concat(d.kesalahan_tipe.map(function (t) { return [t.tipe, t.jumlah]; })) },
             { nama: 'Ringkasan', baris: [['Siswa', d.siswa.nama], ['Level', d.siswa.level], ['Target', d.siswa.target], ['Retensi rata-rata', d.retensi_rata === null ? '-' : d.retensi_rata], ['Remedial aktif', d.remedial.aktif], ['Remedial selesai', d.remedial.selesai], ['Durasi 7 hari (menit)', d.total_menit_7], ['Kesiapan', k.label + ': ' + k.status], ['Catatan', k.catatan], ['Dibuat', d.dibuat]].concat(d.rekomendasi.map(function (r, i) { return ['Rekomendasi ' + (i + 1), r]; })) }
@@ -519,10 +572,13 @@ Router.daftar('kwitansi', { judul: 'Kwitansi', peran: ['siswa', 'admin'], render
 Router.daftar('profil', { judul: 'Profil', peran: ['siswa'], render: function (ctx) {
   var me = Sesi.me || {};
   ctx.el.innerHTML = '<div class="judul-hal"><h1>Profil</h1></div><div class="grid g2"><form class="kartu form" id="f-profil"><h3>Data diri</h3>' + UI.isian('nama', 'Nama lengkap', { nilai: me.nama }) + UI.isian('email', 'Email', { nilai: me.email, atr: ' disabled' }) + UI.isian('no_wa', 'Nomor WhatsApp', { nilai: me.no_wa }) + UI.isian('kontak_wali', 'Kontak wali', { nilai: me.kontak_wali }) + '<button class="tombol hitam" type="submit">Simpan</button></form>' +
-    '<div class="tumpuk"><form class="kartu form" id="f-sandi"><h3>Ganti kata sandi</h3>' + UI.isian('sandi_lama', 'Sandi lama', { tipe: 'password' }) + UI.isian('sandi_baru', 'Sandi baru', { tipe: 'password', bantu: 'Minimal 8 karakter. Perangkat lain akan keluar otomatis.' }) + '<button class="tombol hitam" type="submit">Ganti sandi</button></form>' +
-    '<div class="kartu lilac tumpuk" style="gap:10px"><b>Lainnya</b><a class="tombol" href="#/jadwal">' + ik('kalender') + 'Target & jadwal belajar</a><a class="tombol" href="#/placement">' + ik('target') + 'Ulangi placement test</a>' + (PWA.bisa() ? '<button class="tombol" onclick="PWA.pasang()">' + ik('hp') + 'Pasang aplikasi di perangkat</button>' : '') + '<button class="tombol merah" data-aksi="keluar">' + ik('keluar') + 'Keluar</button><p class="redup kecil">Versi aplikasi ' + esc((Sesi.boot && Sesi.boot.versi) || '') + (DEMO ? ' · mode demo' : '') + '</p></div></div></div>';
-  var f1 = ctx.el.querySelector('#f-profil'), f2 = ctx.el.querySelector('#f-sandi');
+    '<div class="tumpuk"><div class="kartu form"><h3>Metode masuk</h3><div class="kontrol" style="background:var(--latar2,#F6F7FB)"><span class="ik">' + ik('kunci') + '</span><div class="tk"><b>Email & kata sandi</b><small>' + (me.punya_sandi ? 'Aktif' : 'Belum ada sandi. Tambahkan lewat "Lupa kata sandi" di halaman masuk.') + '</small></div></div>' +
+    '<div class="kontrol" style="background:var(--latar2,#F6F7FB)"><span class="ik">' + ik('profil') + '</span><div class="tk"><b>Akun Google</b><small>' + (me.google ? 'Tertaut — bisa masuk dengan "Lanjutkan dengan Google".' : 'Belum tertaut. Pakai akun Google dengan email ' + esc(me.email || '') + '.') + '</small></div></div>' + (me.google ? '' : '<div id="taut-google"></div>') + '</div>' +
+    (me.punya_sandi === false ? '' : '<form class="kartu form" id="f-sandi"><h3>Ganti kata sandi</h3>' + UI.isian('sandi_lama', 'Sandi lama', { tipe: 'password' }) + UI.isian('sandi_baru', 'Sandi baru', { tipe: 'password', bantu: 'Minimal 8 karakter. Perangkat lain akan keluar otomatis.' }) + '<button class="tombol hitam" type="submit">Ganti sandi</button></form>') +
+    '<div class="kartu lilac tumpuk" style="gap:10px"><b>Lainnya</b><a class="tombol" href="#/jadwal">' + ik('kalender') + 'Target & jadwal belajar</a><a class="tombol" href="#/placement">' + ik('target') + 'Ulangi placement test</a>' + (PWA.bisa() ? '<button class="tombol" onclick="PWA.pasang()">' + ik('hp') + 'Pasang aplikasi di perangkat</button>' : '') + '<button class="tombol merah" data-aksi="keluar">' + ik('keluar') + 'Keluar</button><p class="redup kecil">Versi aplikasi ' + esc((Sesi.boot && Sesi.boot.versi) || '') + (DEMO ? ' · mode pratinjau' : '') + '</p></div></div></div>';
+  var f1 = ctx.el.querySelector('#f-profil'), f2 = ctx.el.querySelector('#f-sandi'), tg = ctx.el.querySelector('#taut-google');
+  if (tg) ctx.nanti(function () { Google.tombol(tg, 'Tautkan akun Google', function (cred) { return T('auth.tautGoogle', { credential: cred }).then(function (r) { Sesi.me = r.me; try { localStorage.setItem('nalar_me', JSON.stringify(r.me)); } catch (x) { } UI.toast('Akun Google tertaut', 'ok'); ctx.muatUlang(); }); }); });
   f1.onsubmit = function (e) { e.preventDefault(); var tb = f1.querySelector('button'); tb.classList.add('memuat'); var d = UI.form(f1); T('auth.profil', { nama: d.nama, no_wa: d.no_wa, kontak_wali: d.kontak_wali }).then(function (r) { tb.classList.remove('memuat'); Sesi.me = r.me; try { localStorage.setItem('nalar_me', JSON.stringify(r.me)); } catch (x) { } Shell.perbarui(); UI.toast('Profil disimpan', 'ok'); }, function (er) { tb.classList.remove('memuat'); UI.tampilGalat(f1, er); }); };
-  f2.onsubmit = function (e) { e.preventDefault(); var tb = f2.querySelector('button'); tb.classList.add('memuat'); T('auth.profil', UI.form(f2)).then(function (r) { tb.classList.remove('memuat'); if (r.token) Sesi.simpanToken(r.token); f2.reset(); UI.toast('Sandi diganti', 'ok'); }, function (er) { tb.classList.remove('memuat'); UI.tampilGalat(f2, er); }); };
+  if (f2) f2.onsubmit = function (e) { e.preventDefault(); var tb = f2.querySelector('button'); tb.classList.add('memuat'); T('auth.profil', UI.form(f2)).then(function (r) { tb.classList.remove('memuat'); if (r.token) Sesi.simpanToken(r.token); f2.reset(); UI.toast('Sandi diganti', 'ok'); }, function (er) { tb.classList.remove('memuat'); UI.tampilGalat(f2, er); }); };
   ctx.aksi({ keluar: Shell.keluar });
 } });

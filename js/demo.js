@@ -5,7 +5,7 @@
  * logika asli pada tanggal mundur sehingga semua angka konsisten.
  * ===================================================================== */
 var Demo = (function () {
-  var KUNCI = 'nalar_demo_v1', VERSI_DATA = '1.0.0-d', db = { tabel: {}, props: {}, berkas: {}, versi: VERSI_DATA }, idx = {}, cacheMem = {}, geserWaktu = null;
+  var KUNCI = 'nalar_demo_v1', VERSI_DATA = '1.1.0-d', db = { tabel: {}, props: {}, berkas: {}, versi: VERSI_DATA }, idx = {}, cacheMem = {}, geserWaktu = null;
   var simpan = debounce(function () {
     try {
       Object.keys(CC.LOG).forEach(function (t) { var a = db.tabel[t]; if (a && a.length > 2500) db.tabel[t] = a.slice(-2000); });
@@ -53,6 +53,9 @@ var Demo = (function () {
       revoke: function (uid) { db.props['REV_' + uid] = String(Date.now()); }, revokedAt: function (uid) { return Number(db.props['REV_' + uid] || 0); },
       antre: function () { }, kirim: function (kanal, tujuan, subjek, pesan) { if (!geserWaktu) console.info('[DEMO ' + kanal + ' → ' + tujuan + '] ' + pesan); return { ok: true }; },
       ai: function (p, o) { return jawabDemo(p, o); },
+      /* token Google tiruan dari simulasi pemilih akun (mode pratinjau) — di server, verifikasi lewat Google tokeninfo */
+      googleToken: function (cred) { try { var b = String(cred).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '='; return String(cred).indexOf('demo.') === 0 ? JSON.parse(decodeURIComponent(escape(atob(b)))) : null; } catch (e) { return null; } },
+      urlBerkas: function (id) { var f = db.berkas[id]; return f && f.data.length < 2e6 ? 'data:' + f.mime + ';base64,' + f.data : ''; },
       simpanBerkas: function (b) { var id = 'DEMO-' + acak(10); db.berkas[id] = { nama: b.nama, mime: b.mime, data: String(b.data).replace(/^data:[^,]+,/, '') }; return id; },
       ambilBerkas: function (id) { return db.berkas[id] || null; },
       pdf: null, kuotaEmail: function () { return null; },
@@ -77,7 +80,7 @@ var Demo = (function () {
   function hariLalu(n, jam) { var d = new Date(); d.setDate(d.getDate() - n); d.setHours(jam || 19, Math.floor(Math.random() * 50), 0, 0); return d.getTime(); }
   function kerjakan(u, p, akurasi, durasiDetik, ekstra) {
     var s = aksi('sesi.mulai', u, p), ps = CC.petaSoal();
-    var jw = s.soal.map(function (q) { var k = String(ps[q.id].kunci_jawaban), n = (ps[q.id].pilihan ? JSON.parse(ps[q.id].pilihan).length : 4); return { id: q.id, j: Math.random() < akurasi ? k : String((+k + 1 + Math.floor(Math.random() * (n - 1))) % n) }; });
+    var jw = s.soal.map(function (q) { var k = String(ps[q.id].kunci_jawaban), n = (ps[q.id].pilihan ? JSON.parse(ps[q.id].pilihan).length : 4); if (Math.random() < akurasi) return { id: q.id, j: k }; return { id: q.id, j: s.tidak_tahu && Math.random() < 0.35 ? '?' : String((+k + 1 + Math.floor(Math.random() * (n - 1))) % n) }; });
     return aksi('sesi.selesai', u, Object.assign({ sesi: s.sesi, jawaban: jw, durasi: durasiDetik || 600 }, ekstra || {}));
   }
   function buktiGambar(teks) {
@@ -88,7 +91,7 @@ var Demo = (function () {
     return c.toDataURL('image/jpeg', 0.7).split(',')[1];
   }
   function bangkitkan() {
-    db = { tabel: {}, props: { SESSION_SECRET: acak(40), QR_SECRET: acak(30), GEMINI_API_KEY: 'AIza-demo-' + acak(20), GROQ_API_KEY: 'gsk_demo_' + acak(20), OPENROUTER_API_KEY: 'sk-or-demo-' + acak(20), FONNTE_TOKEN: 'demo' + acak(16) }, berkas: {}, versi: VERSI_DATA };
+    db = { tabel: {}, props: { GOOGLE_CLIENT_ID: 'demo.apps.googleusercontent.com', SESSION_SECRET: acak(40), QR_SECRET: acak(30), GEMINI_API_KEY: 'AIza-demo-' + acak(20), GROQ_API_KEY: 'gsk_demo_' + acak(20), OPENROUTER_API_KEY: 'sk-or-demo-' + acak(20), FONNTE_TOKEN: 'demo' + acak(16) }, berkas: {}, versi: VERSI_DATA };
     idx = {}; cacheMem = {};
     var seed = CC.buatSeed();
     Object.keys(CC.SKEMA).forEach(function (t) { db.tabel[t] = seed[t] || []; });
@@ -119,7 +122,8 @@ var Demo = (function () {
           else { var ev = kerjakan(budi, { jenis: 'evaluasi', id_bab: bab }, 1, 780); if (ev.status === 'lulus') { bi++; if (bi < babUrut.length) { geserWaktu += 3600e3; kerjakan(budi, { jenis: 'retensi', id_bab: bab }, 0.8, 240, { untuk_bab: babUrut[bi] }); } } }
         }
       }
-      if (h % 5 === 0) kerjakan(budi, { jenis: 'bagian', bagian: ['choukai', 'dokkai', 'moji_goi', 'situasi'][h % 4], target: 'N5' }, trend - 0.05, 480);
+      /* choukai belum punya audio lolos uji di data contoh (PRD 5.15), jadi sesinya dilewati */
+      if (h % 5 === 0) { try { kerjakan(budi, { jenis: 'bagian', bagian: ['choukai', 'dokkai', 'moji_goi', 'situasi'][h % 4], target: 'N5' }, trend - 0.05, 480); } catch (e) { } }
       if (h % 4 === 1) { try { kerjakan(budi, { jenis: 'remedial' }, 0.7, 300); } catch (e) { } }
       if (h === 11 || h === 4 || h === 2) kerjakan(budi, { jenis: 'simulasi', target: 'N5' }, h === 11 ? 0.55 : h === 4 ? 0.72 : 0.8, 4200);
     }
@@ -129,7 +133,7 @@ var Demo = (function () {
     /* Raka: JFT-Basic, baru mulai */
     geserWaktu = hariLalu(9, 20);
     aksi('siswa.onboarding', raka, { target: 'JFT', tgl_ujian: CC.u.hari(new Date(Date.now() + 70 * 864e5)), menit_harian: 25 });
-    pl = aksi('placement.mulai', raka, {}); jaw = {}; pl.soal.forEach(function (q, i) { jaw[q.id] = i % 3 ? String(ps[q.id].kunci_jawaban) : '9'; });
+    pl = aksi('placement.mulai', raka, {}); jaw = {}; pl.soal.forEach(function (q, i) { jaw[q.id] = i % 3 ? String(ps[q.id].kunci_jawaban) : (i === 3 ? '?' : '9'); });
     aksi('placement.jawab', raka, { state: pl.state, jawaban: jaw });
     for (var h2 = 8; h2 >= 1; h2 -= 2) { geserWaktu = hariLalu(h2, 20); kerjakan(raka, { jenis: 'latihan', id_bab: 'N0-01' }, 0.6 + (8 - h2) * 0.04, 480); }
     /* Sari: baru daftar, belum placement */

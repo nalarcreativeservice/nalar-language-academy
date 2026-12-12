@@ -10,7 +10,7 @@ function debounce(fn, ms) { var t; return function () { var a = arguments, s = t
 function jeda(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
 var BACA = {};
 function aksiBaca(daftar) { daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
-aksiBaca('sys.ping auth.boot dash.data jalur.data praktik.data jadwal.data laporan.data laporan.semua laporan.pdf bab.detail placement.mulai billing.mine billing.receipt billing.bukti kwitansi.verify ' +
+aksiBaca('sys.ping auth.boot auth.config placement.info admin.audio.list admin.log.list dash.data jalur.data praktik.data jadwal.data laporan.data laporan.semua laporan.pdf bab.detail placement.mulai billing.mine billing.receipt billing.bukti kwitansi.verify ' +
   'billing.list billing.pratinjau billing.antrean potongan.list pengingat.pratinjau ai.status admin.ringkas admin.kurikulum.list admin.konten.list admin.soal.list admin.data.list ' +
   'admin.pengguna.list admin.siswa.detail admin.sumber.list admin.pengaturan.get admin.notif.list admin.ai.data admin.ai.cache admin.ai.uji admin.integrasi.get admin.integrasi.uji auth.lupa');
 function ApiError(code, message, fields) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; }
@@ -38,6 +38,7 @@ var API = {
       if (!res.ok) {
         var er = res.error || {};
         if (er.code === 'AUTH_REQUIRED' && action !== 'auth.login') Sesi.berakhir(er.message);
+        if (er.code === 'akses_terkunci') Sesi.aksesDitolak(er.fields);
         throw new ApiError(er.code, er.message, er.fields);
       }
       if (!BACA[action] && action !== 'batch' && action !== 'notif.kuras') Data.setelahTulis(o.sesudah, res.sesudah);
@@ -124,7 +125,7 @@ var Data = {
               var r = hasil[i] || {};
               if (r.tokenBaru) { API.token = r.tokenBaru; Sesi.simpanToken(r.tokenBaru); }
               if (r.ok) j.ok(r.data);
-              else { if (r.error && r.error.code === 'AUTH_REQUIRED') Sesi.berakhir(r.error.message); j.gagal(new ApiError((r.error || {}).code, (r.error || {}).message)); }
+              else { if (r.error && r.error.code === 'AUTH_REQUIRED') Sesi.berakhir(r.error.message); if (r.error && r.error.code === 'akses_terkunci') Sesi.aksesDitolak(r.error.fields); j.gagal(new ApiError((r.error || {}).code, (r.error || {}).message, (r.error || {}).fields)); }
             });
           }, function (er) { paket.forEach(function (j) { j.gagal(er); }); });
       })(paket);
@@ -161,5 +162,16 @@ var Sesi = {
     Data.hapusSemua(); HST = {}; this.token = ''; this.me = null; this.boot = null; this.uid = ''; API.token = '';
   },
   berakhir: function (pesan) { if (!this.token) return; this.hapus(); if (window.UI) UI.toast(pesan || 'Sesi berakhir. Silakan masuk lagi.', 'galat'); if (window.Shell) Shell.lepas(); location.hash = '#/masuk'; },
-  admin: function () { return this.me && this.me.peran === 'admin'; }
+  admin: function () { return this.me && this.me.peran === 'admin'; },
+  /* Akses penuh / terbatas (PRD 5.17). Server tetap penentu; ini hanya untuk tampilan. */
+  terkunci: function () { var s = this.boot && this.boot.siswa; return !!(this.me && this.me.peran === 'siswa' && s && s.akses && s.akses.status !== 'penuh'); },
+  setelAkses: function (a) {
+    var s = this.boot && this.boot.siswa; if (!s || !a) return;
+    var lama = s.akses && s.akses.status; s.akses = a;
+    if (lama !== a.status && window.Shell) Shell.kunciMenu();
+  },
+  aksesDitolak: function (f) {
+    this.setelAkses({ status: 'placement_saja', alasan: (f && f.alasan) || 'belum_bayar' });
+    var self = this; clearTimeout(this._tb); this._tb = setTimeout(function () { self.muatBoot().then(function () { if (window.Shell) { Shell.perbarui(); Shell.kunciMenu(); } }).catch(function () { }); }, 300);
+  }
 };

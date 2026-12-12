@@ -523,3 +523,31 @@ input[type=range] { accent-color: var(--a-biru); width: 100%; height: 30px; }
   .aplikasi { padding: 0; } .kanvas { box-shadow: none; border-radius: 0; padding: 0; } .tubuh { display: block; }
   .kwitansi { border: 0; } .kartu { box-shadow: none; border: 1px solid #ddd; break-inside: avoid; }
 }
+
+/* ===== v1.1 — "Saya belum tahu", akses terbatas, login Google, pemutar audio ===== */
+.tombol.belum-tahu { background: #fff; border: 1.5px solid var(--garis2); color: var(--ink2); font-weight: 600; }
+.tombol.belum-tahu svg { width: 18px; height: 18px; color: var(--muted); }
+.tombol.belum-tahu:hover { background: var(--abu); color: var(--ink); }
+.tombol.belum-tahu.pilih { border: 2px solid var(--ink2); background: var(--abu); color: var(--ink); }
+.umpan.netral { background: var(--abu); color: var(--ink2); }
+.navigator .dijawab.tt { background: #fff; color: var(--ink2); border: 2px dashed var(--ink2); }
+.legenda i.tt { border: 1.5px dashed var(--ink2); background: #fff; }
+.kunci-banner { display: flex; align-items: center; gap: 16px; background: linear-gradient(135deg, #FFF6E5, var(--peach)); border: 1px solid #F8D8B6; flex-wrap: wrap; }
+.kunci-banner .logo-bulat { background: #fff; color: #9A4B0B; flex-shrink: 0; }
+.kunci-banner h3 { color: #7A3B06; }
+.menu-i.terkunci, .nav-bawah a.terkunci { opacity: .55; }
+.menu-i .gembok-m { margin-left: auto; display: inline-grid; } .menu-i .gembok-m svg { width: 16px; height: 16px; }
+.nav-bawah a { position: relative; } .nav-bawah a .gembok-m { position: absolute; top: 4px; right: calc(50% - 20px); } .nav-bawah a .gembok-m svg { width: 12px; height: 12px; }
+body.ringkas .menu-i .gembok-m { position: absolute; top: 6px; right: 14px; margin: 0; }
+.jadwal-i.terkunci { background: var(--abu); color: var(--ink2); } .jadwal-i.terkunci .j svg { color: var(--muted); width: 16px; height: 16px; }
+.wadah-google { min-height: 44px; display: flex; justify-content: center; }
+.wadah-google.memuat { opacity: .6; pointer-events: none; }
+.tombol-google { border: 1.5px solid var(--garis2); background: #fff; }
+.pemisah { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
+.pemisah::before, .pemisah::after { content: ''; flex: 1; height: 1px; background: var(--garis2); }
+.pemutar .chip { cursor: pointer; height: 32px; } .pemutar .chip:disabled { opacity: .45; cursor: not-allowed; }
+.pemutar .main:disabled { opacity: .45; cursor: not-allowed; }
+.lencana a, a.lencana { text-decoration: none; }
+details.transkrip summary { font-size: 13.5px; }
+.auth .kanan { text-align: left; }
+.kunci-banner .kunci-teks { flex: 1 1 240px; min-width: 0; } .kunci-banner > .tombol { flex-shrink: 0; }

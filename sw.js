@@ -1,7 +1,7 @@
 /* Service worker Nalar: aset statis cache-dulu + segarkan di latar; navigasi jaringan-dulu dengan cadangan offline.
  * Permintaan ke Google Apps Script TIDAK PERNAH di-cache. Naikkan VERSI setiap rilis. */
-var VERSI = 'nalar-v1.0.0';
-var ASET = ['./', './index.html', './css/style.css?v=1.0.0', './js/config.js?v=1.0.0', './js/ikon.js?v=1.0.0', './js/qr.js?v=1.0.0', './js/api.js?v=1.0.0', './js/ui.js?v=1.0.0', './js/app.js?v=1.0.0', './js/hal-siswa.js?v=1.0.0', './js/hal-admin.js?v=1.0.0', './manifest.json', './icon-192.png', './icon-512.png'];
+var VERSI = 'nalar-v1.1.0';
+var ASET = ['./', './index.html', './css/style.css?v=1.1.0', './js/config.js?v=1.1.0', './js/ikon.js?v=1.1.0', './js/qr.js?v=1.1.0', './js/api.js?v=1.1.0', './js/ui.js?v=1.1.0', './js/app.js?v=1.1.0', './js/hal-siswa.js?v=1.1.0', './js/hal-admin.js?v=1.1.0', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(VERSI).then(function (c) { return c.addAll(ASET); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (x) { return x !== VERSI; }).map(function (x) { return caches.delete(x); })); })); self.clients.claim(); });
 self.addEventListener('fetch', function (e) {
