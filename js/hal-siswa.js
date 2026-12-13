@@ -249,19 +249,23 @@ function htmlPanelSensei(judul) { return '<div class="panel-sensei" id="panel-se
 /* ---------- Halaman bab */
 var WARNA_TAHAP = { retensi: '#8A8FA3', pengantar: '#2170E4', kotoba: '#F59E0B', bunpou: '#7C5CFA', kaiwa: '#FCB8D0', choukai_dokkai: '#0058BE', evaluasi: '#22C55E', remedial: '#EF4444' };
 function videoEmbed(url) {
-  var m = String(url || '').match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); if (m) return 'https://www.youtube-nocookie.com/embed/' + m[1] + '?rel=0';
-  var d = String(url || '').match(/drive\.google\.com\/file\/d\/([\w-]+)/); if (d) return 'https://drive.google.com/file/d/' + d[1] + '/preview';
+  var s = String(url || '').trim();
+  var m = s.match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/|\/live\/)([\w-]{11})/); if (m) return 'https://www.youtube-nocookie.com/embed/' + m[1] + '?rel=0';
+  var d = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([\w-]{20,})/) || s.match(/^([\w-]{25,})$/); if (d) return 'https://drive.google.com/file/d/' + d[1] + '/preview';
   return '';
 }
+/* Hanya video yang tautannya bisa diputar; baris video tanpa tautan (mis. slot bawaan setup) diabaikan. */
+function daftarVideo(konten) { return (konten || []).filter(function (k) { return k.jenis === 'video'; }).map(function (k) { return { judul: k.judul || 'Video', emb: videoEmbed(k.tautan) }; }).filter(function (v) { return v.emb; }); }
+function iframeVideo(src, judul) { return '<iframe src="' + esc(src) + '" title="' + esc(judul || 'Video pengantar') + '" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" referrerpolicy="strict-origin-when-cross-origin" loading="lazy" allowfullscreen></iframe>'; }
 Router.daftar('bab', { judul: 'Belajar', peran: ['siswa', 'admin'], muat: function (q, param) { return param && param[0] ? [['bab.detail', { id_bab: param[0] }]] : []; }, render: function (ctx) {
   var id = ctx.param[0];
   return Q('bab.detail', { id_bab: id }).then(function (d) {
     if (ctx.basi()) return;
     var st = ctx.st[id] = ctx.st[id] || { tahap: null, mulai: Date.now() }, b = d.bab, done = d.progres.tahap || [];
     if (!st.tahap) st.tahap = (d.tahap.filter(function (t) { return done.indexOf(t.id) < 0 && t.id !== 'kaiwa'; })[0] || d.tahap[1] || d.tahap[0]).id;
-    var video = d.konten.filter(function (k) { return k.jenis === 'video'; })[0], emb = video ? videoEmbed(video.tautan) : '';
+    var vids = daftarVideo(d.konten), vi = Math.min(st.video || 0, Math.max(0, vids.length - 1)), emb = vids.length ? vids[vi].emb : '';
     ctx.el.innerHTML = '<div class="belajar"><div class="tumpuk" style="gap:0"><div class="video-kartu"><div class="kp"><span class="chip">' + (b.level === 'N0' ? 'Persiapan N0' : 'JLPT ' + esc(b.level)) + '</span><h2>' + esc(b.jenis === 'pelengkap' ? b.judul : 'Bab ' + b.nomor + ': ' + b.judul) + '</h2><span class="redup baris" style="gap:6px">' + ik('jam') + b.estimasi + ' menit</span></div>' +
-      '<div class="video">' + (emb ? '<iframe src="' + esc(emb) + '" title="Video pengantar" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" loading="lazy" allowfullscreen></iframe>' : '<button class="main" data-aksi="tanpa-video" aria-label="Putar video">' + ik('main') + '</button><div class="ket">Video pengantar belum diunggah admin. Lanjutkan dengan materi di bawah.</div>') + '</div></div>' +
+      '<div class="video">' + (emb ? iframeVideo(emb, vids[vi].judul) : '<button class="main" data-aksi="tanpa-video" aria-label="Putar video">' + ik('main') + '</button><div class="ket">Video pengantar belum diunggah admin. Lanjutkan dengan materi di bawah.</div>') + '</div>' + (vids.length > 1 ? '<div class="pil-video" role="tablist" aria-label="Pilih video">' + vids.map(function (v, i) { return '<button role="tab" data-aksi="ganti-video" data-i="' + i + '" class="' + (i === vi ? 'aktif' : '') + '">' + ik('main') + esc(v.judul) + '</button>'; }).join('') + '</div>' : '') + '</div>' +
       '<div class="pil-tahap" role="tablist">' + d.tahap.map(function (t) { return '<button role="tab" data-aksi="tahap" data-t="' + t.id + '" class="' + (st.tahap === t.id ? 'aktif ' : '') + (done.indexOf(t.id) >= 0 ? 'selesai' : '') + '"><i style="background:' + WARNA_TAHAP[t.id] + '"></i>' + esc(t.label) + '</button>'; }).join('') + '</div>' +
       '<div class="materi" id="materi">' + isiTahap(d, st.tahap) + '</div></div>' +
       (st.tutupSensei ? '<button class="tombol" style="position:fixed;right:24px;bottom:96px;z-index:5" data-aksi="sembunyi">' + ik('robot') + 'AI Sensei</button>' : htmlPanelSensei('Bab ' + (b.nomor || '') + ' · ' + b.level)) + '</div>';
@@ -271,6 +275,7 @@ Router.daftar('bab', { judul: 'Belajar', peran: ['siswa', 'admin'], muat: functi
       tahap: function (el) { UI.hentikanAudio(); st.tahap = el.getAttribute('data-t'); ctx.el.querySelectorAll('.pil-tahap button').forEach(function (x) { x.classList.toggle('aktif', x === el); }); ctx.el.querySelector('#materi').innerHTML = isiTahap(d, st.tahap); pasangAudioMateri(ctx.el, d); },
       sembunyi: function () { st.tutupSensei = !st.tutupSensei; Router.tampilkan({ diam: true, tetapGulir: true }); },
       'tanpa-video': function () { UI.toast('Video belum tersedia untuk bab ini.'); },
+      'ganti-video': function (el) { var i = +el.getAttribute('data-i'); if (!vids[i] || i === st.video) return; st.video = i; ctx.el.querySelector('.video-kartu .video').innerHTML = iframeVideo(vids[i].emb, vids[i].judul); ctx.el.querySelectorAll('.pil-video button').forEach(function (x) { x.classList.toggle('aktif', x === el); }); },
       putar: function (el) { UI.putar(el.getAttribute('data-url'), el); },
       selesai: function (el) {
         el.classList.add('memuat');
