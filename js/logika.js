@@ -7,7 +7,7 @@
  * browser, dan uji Node. Semua akses data lewat CC.env (adaptor).
  * ===================================================================== */
 var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
-CC.VERSI = '1.1.0';
+CC.VERSI = '1.2.0';
 CC.TIDAK_TAHU = '?';   /* nilai jawaban untuk tombol "Saya belum tahu" */
 CC.A = CC.A || {};
 CC._m = {};
@@ -140,7 +140,9 @@ CC.DEFAULT_SET = {
   BATAS_DAFTAR_HARIAN: '50',
   AMBANG_KENATURALAN: '4',
   BATAS_PUTAR_UJIAN: '1',
-  PAKET_SIMULASI: ''
+  PAKET_SIMULASI: '',
+  TTS_SUARA: 'ja-JP-Chirp3-HD-Kore',
+  TTS_SUARA_2: 'ja-JP-Chirp3-HD-Charon'
 };
 CC.KET_SET = {
   NAMA_LEMBAGA: 'Nama lembaga di aplikasi, pesan, dan kwitansi',
@@ -183,7 +185,10 @@ CC.KET_SET = {
   BATAS_DAFTAR_HARIAN: 'Batas pendaftaran manual per hari (menghemat kuota email verifikasi)',
   AMBANG_KENATURALAN: 'Nilai kenaturalan minimal (1-5) agar audio boleh terbit',
   BATAS_PUTAR_UJIAN: 'Berapa kali audio boleh diputar pada evaluasi bab dan simulasi ujian',
-  PAKET_SIMULASI: 'Paket soal simulasi tetap per target (JSON, dibuat otomatis saat simulasi pertama)'
+  PAKET_SIMULASI: 'Paket soal simulasi tetap per target (JSON, dibuat otomatis saat simulasi pertama)',
+  TTS_SUARA: 'Suara Google TTS utama (kosakata, contoh kalimat, kana, dan tokoh 女 di dialog)',
+  TTS_SUARA_2: 'Suara Google TTS kedua untuk dialog choukai (tokoh 男 dan pembicara kedua)',
+  TTS_TERPAKAI: 'Pemakaian karakter Google TTS bulan berjalan (diisi otomatis)'
 };
 CC.SET_PUBLIK = ['NAMA_LEMBAGA', 'AMBANG_LULUS', 'AI_KUOTA_SISWA', 'AI_MODE', 'INFO_REKENING', 'MENIT_HARIAN', 'MODE_DEMO', 'JEDA_ULANG_PLACEMENT_JAM', 'MODE_PENDAFTARAN', 'BATAS_PUTAR_UJIAN', 'BERHENTI_TIDAK_TAHU'];
 
@@ -809,6 +814,8 @@ CC.audioSiap = function (au) {
   return au.status_uji_kenaturalan === 'lulus' && CC.u.num(au.skor_kenaturalan) >= (CC.setNum('AMBANG_KENATURALAN') || 4);
 };
 CC.audioSiapId = function (id) { return !!id && CC.audioSiap(CC.petaAudio()[id]); };
+/* Audio siap berdasarkan id_referensi (contoh kalimat 'kalimat:<id pola>', kana 'kana:<huruf>') */
+CC.petaRefAudio = function () { if (!CC._m.refAudio) { var m = {}; CC.semua('Audio').forEach(function (a) { if (a.id_referensi && a.kecepatan !== 'lambat' && CC.audioSiap(a)) m[a.id_referensi] = a; }); CC._m.refAudio = m; } return CC._m.refAudio; };
 CC.soalAudioOk = function (q) { return q.id_audio ? CC.audioSiapId(q.id_audio) : q.kompetensi !== 'choukai'; };
 CC.audioKlien = function (au, transkrip) {
   var o = { id: au.id, judul: au.judul, url: CC.urlAudio(au.tautan_drive), durasi: CC.u.num(au.durasi_detik), jenis: au.jenis || '' }, ref = au.id_referensi || au.id;
@@ -1377,11 +1384,11 @@ CC.daftar('bab.detail', { roles: ['siswa', 'admin'], belajar: true, fn: function
   var isi = {
     kosakata: CC.cari('Kosakata', milik).map(function (k) { var au = CC.audioSiapId(k.id_audio) ? CC.audioKlien(CC.petaAudio()[k.id_audio], false) : null; return { id: k.id, kata: k.kata, baca: k.baca, romaji: k.romaji, arti: k.arti_id, jenis: k.jenis_kata, contoh: k.contoh_kalimat, audio: au }; }),
     kanji: CC.cari('Kanji', milik).map(function (k) { return { id: k.id, kanji: k.kanji, kun: k.kunyomi, on: k.onyomi, arti: k.arti_id, contoh: k.contoh_kata }; }),
-    bunpou: CC.cari('PolaBunpou', milik).map(function (k) { return { id: k.id, pola: k.pola, arti: k.arti_id, jelas: k.penjelasan, contoh: k.contoh_kalimat }; }),
+    bunpou: CC.cari('PolaBunpou', milik).map(function (k) { var ra = CC.petaRefAudio()['kalimat:' + k.id]; return { id: k.id, pola: k.pola, arti: k.arti_id, jelas: k.penjelasan, contoh: k.contoh_kalimat, audio: ra ? CC.audioKlien(ra, false) : null }; }),
     bacaan: CC.cari('Bacaan', milik).map(function (k) { return { id: k.id, judul: k.judul, teks: k.teks, terjemahan: k.terjemahan, jenis: k.jenis }; }),
     audio: CC.cari('Audio', function (k) { return k.id_bab === b.id && k.kecepatan !== 'lambat' && (k.jenis === 'dialog' || k.jenis === 'pengumuman' || k.jenis === 'pertanyaan' || !k.jenis) && CC.audioSiap(k); }).map(function (k) { return CC.audioKlien(k, true); }),
-    audio_menunggu: CC.cari('Audio', function (k) { return k.id_bab === b.id && k.kecepatan !== 'lambat' && !CC.audioSiap(k); }).length,
-    kana: CC.kanaBab(b.id), sebelumnya: sebelumnya
+    audio_menunggu: CC.cari('Audio', function (k) { return k.id_bab === b.id && k.kecepatan !== 'lambat' && (!k.jenis || k.jenis === 'dialog' || k.jenis === 'pengumuman' || k.jenis === 'pertanyaan') && !CC.audioSiap(k); }).length,
+    kana: CC.kanaBab(b.id).map(function (k) { var ra = CC.petaRefAudio()['kana:' + k.c]; if (ra) k.url = CC.urlAudio(ra.tautan_drive); return k; }), sebelumnya: sebelumnya
   };
   var pr = CC.ambil('Progres', uid + '|' + b.id);
   return {
@@ -2750,7 +2757,7 @@ CC.daftar('admin.sumber.simpan', { roles: ['admin'], tulis: true, fn: function (
 } });
 
 /* ---------- Pengaturan (allowlist kunci) */
-CC.SET_DICATAT = { MODE_DEMO: 1, JEDA_ULANG_PLACEMENT_JAM: 1, MODE_PENDAFTARAN: 1, AMBANG_KENATURALAN: 1, BATAS_PUTAR_UJIAN: 1, PAKET_SIMULASI: 1 };
+CC.SET_DICATAT = { MODE_DEMO: 1, JEDA_ULANG_PLACEMENT_JAM: 1, MODE_PENDAFTARAN: 1, AMBANG_KENATURALAN: 1, BATAS_PUTAR_UJIAN: 1, PAKET_SIMULASI: 1, TTS_SUARA: 1, TTS_SUARA_2: 1 };
 CC.daftar('admin.pengaturan.get', { roles: ['admin'], fn: function () {
   return Object.keys(CC.DEFAULT_SET).filter(function (k) { return k.indexOf('AI_') !== 0 && k !== 'MODE_ANAK'; }).map(function (k) { return { id: k, nilai: CC.set(k), bawaan: CC.DEFAULT_SET[k], ket: CC.KET_SET[k] || '' }; });
 } });
@@ -2766,6 +2773,7 @@ CC.daftar('admin.pengaturan.simpan', { roles: ['admin'], tulis: true, fn: functi
     if ((k === 'JEDA_ULANG_PLACEMENT_JAM' || k === 'BATAS_DAFTAR_HARIAN' || k === 'BATAS_PUTAR_UJIAN' || k === 'BERHENTI_TIDAK_TAHU') && v && !(/^\d+$/.test(v))) { f[k] = 'Isi angka bulat'; return; }
     if (k === 'AMBANG_KENATURALAN' && v && !(/^[1-5]$/.test(v))) { f[k] = 'Isi 1 sampai 5'; return; }
     if (k === 'PAKET_SIMULASI' && v) { try { JSON.parse(v); } catch (e) { f[k] = 'JSON tidak valid'; return; } }
+    if ((k === 'TTS_SUARA' || k === 'TTS_SUARA_2') && v && !CC.suaraValid(v)) { f[k] = 'Nama suara tidak valid (mis. ja-JP-Chirp3-HD-Kore)'; return; }
     var lama = String(CC.set(k));
     if (lama === v) return;
     CC.simpanSet(k, v, ctx.u.id); n++;
@@ -2801,10 +2809,10 @@ CC.daftar('admin.jalur.simpan', { roles: ['admin'], tulis: true, fn: function (c
 } });
 
 /* ---------- Integrasi WhatsApp (Fonnte) & email — token hanya di Script Properties */
-CC.RAHASIA_DASHBOARD = ['FONNTE_TOKEN', 'GOOGLE_CLIENT_ID'];
+CC.RAHASIA_DASHBOARD = ['FONNTE_TOKEN', 'GOOGLE_CLIENT_ID', 'GOOGLE_TTS_KEY'];
 CC.daftar('admin.integrasi.get', { roles: ['admin'], fn: function () {
-  var t = CC.env.rahasia.get('FONNTE_TOKEN');
-  return { fonnte: { ada: !!t, samar: CC.env.rahasia.samar(t) }, google_client_id: CC.env.rahasia.get('GOOGLE_CLIENT_ID') || '', email_sisa: CC.env.kuotaEmail ? CC.env.kuotaEmail() : null, app_url: CC.set('APP_URL'), kanal: CC.set('KANAL_NOTIF'), notif_aktif: String(CC.set('NOTIF_AKTIF')) === '1', server: !!CC.env.server };
+  var t = CC.env.rahasia.get('FONNTE_TOKEN'), tk = CC.env.rahasia.get('GOOGLE_TTS_KEY');
+  return { fonnte: { ada: !!t, samar: CC.env.rahasia.samar(t) }, google_tts: { ada: !!tk, samar: CC.env.rahasia.samar(tk) }, google_client_id: CC.env.rahasia.get('GOOGLE_CLIENT_ID') || '', email_sisa: CC.env.kuotaEmail ? CC.env.kuotaEmail() : null, app_url: CC.set('APP_URL'), kanal: CC.set('KANAL_NOTIF'), notif_aktif: String(CC.set('NOTIF_AKTIF')) === '1', server: !!CC.env.server };
 } });
 CC.daftar('admin.integrasi.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
   var n = 0;
@@ -2813,6 +2821,8 @@ CC.daftar('admin.integrasi.simpan', { roles: ['admin'], tulis: true, fn: functio
     var v = String(p.rahasia[k] || '').trim(); if (!v) return;
     if (k === 'GOOGLE_CLIENT_ID' && v !== '__HAPUS__' && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)) throw CC.tolak('Client ID harus berakhiran .apps.googleusercontent.com', { GOOGLE_CLIENT_ID: 'Format tidak valid' });
     if (k === 'GOOGLE_CLIENT_ID') CC.catat(ctx.u.id, 'pengaturan.google_client_id', '', { ke: v === '__HAPUS__' ? '(dihapus)' : v });
+    if (k === 'GOOGLE_TTS_KEY' && v !== '__HAPUS__' && !/^AIza[\w-]{30,60}$/.test(v)) throw CC.tolak('API key Google diawali "AIza" (sekitar 39 karakter). Salin dari Google Cloud → APIs & Services → Credentials.', { GOOGLE_TTS_KEY: 'Format tidak valid' });
+    if (k === 'GOOGLE_TTS_KEY') CC.catat(ctx.u.id, 'pengaturan.google_tts_key', '', { ke: v === '__HAPUS__' ? '(dihapus)' : CC.env.rahasia.samar(v) });
     if (v === '__HAPUS__') CC.env.rahasia.hapus(k); else CC.env.rahasia.set(k, v); n++;
   });
   return { disimpan: n };
@@ -2822,4 +2832,180 @@ CC.daftar('admin.integrasi.uji', { roles: ['admin'], fn: function (ctx, p) {
   if (!tujuan) throw CC.tolak(kanal === 'wa' ? 'Nomor WhatsApp tidak valid.' : 'Email tidak valid.');
   var r; try { r = CC.env.kirim(kanal, tujuan, 'Uji notifikasi ' + CC.set('NAMA_LEMBAGA'), 'Pesan uji dari ' + CC.set('NAMA_LEMBAGA') + '. Bila pesan ini sampai, pengaturan ' + (kanal === 'wa' ? 'WhatsApp' : 'email') + ' sudah benar.'); } catch (e) { r = { ok: false, galat: e.message }; }
   return r;
+} });
+
+/* ---------- Suara Google TTS (v1.2.0)
+ * Suara dibuat SEKALI di server (bukan setiap kali siswa menekan tombol), disimpan sebagai MP3 di folder AUDIO Drive,
+ * lalu tetap melewati uji kenaturalan PRD 5.15. Untuk suara TTS, uji cukup per bab: admin mendengar beberapa sampel
+ * lalu meluluskan satu bab sekaligus (admin.audio.ujiBab). API key hanya di Script Properties (GOOGLE_TTS_KEY). */
+var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
+CC.A = CC.A || {}; CC.daftar = CC.daftar || function (n, d) { CC.A[n] = d; };
+CC.SUMBER_TTS = 'tts-google';
+CC.SUARA_TTS = [
+  ['ja-JP-Chirp3-HD-Kore', 'Kore · perempuan'], ['ja-JP-Chirp3-HD-Aoede', 'Aoede · perempuan'], ['ja-JP-Chirp3-HD-Leda', 'Leda · perempuan'],
+  ['ja-JP-Chirp3-HD-Zephyr', 'Zephyr · perempuan'], ['ja-JP-Chirp3-HD-Despina', 'Despina · perempuan'],
+  ['ja-JP-Chirp3-HD-Charon', 'Charon · laki-laki'], ['ja-JP-Chirp3-HD-Puck', 'Puck · laki-laki'], ['ja-JP-Chirp3-HD-Orus', 'Orus · laki-laki'],
+  ['ja-JP-Chirp3-HD-Fenrir', 'Fenrir · laki-laki'], ['ja-JP-Chirp3-HD-Iapetus', 'Iapetus · laki-laki']
+];
+CC.TTS_GRATIS = 1000000;   /* kuota gratis Chirp 3: HD per bulan (karakter) */
+CC.TTS_MAKS_ITEM = 10;      /* per panggilan: tetap jauh di bawah batas waktu permintaan */
+CC.TTS_MAKS_SEGMEN = 16;
+CC.JENIS_CHOUKAI = { dialog: 1, pengumuman: 1, pertanyaan: 1 };
+CC.audioChoukai = function (a) { return !a.jenis || !!CC.JENIS_CHOUKAI[a.jenis]; };
+CC.adaBerkas = function (a) { return !!(a && String(a.tautan_drive || '').trim()); };
+CC.suaraValid = function (s) { s = String(s || '').trim(); return /^[a-z]{2,3}-[A-Z]{2}-[\w-]{2,60}$/.test(s) ? s : ''; };
+
+/* Teks yang dikirim ke TTS: terjemahan dibuang, kanji berfurigana diganti bacaannya (私[わたし] → わたし),
+ * spasi pemisah gaya JLPT dan tanda ～ dihapus. Bacaan dari furigana mencegah suara salah membaca kanji. */
+CC.teksTTS = function (s) {
+  s = String(s || ''); var i = s.indexOf('='); if (i >= 0) s = s.slice(0, i);
+  s = s.replace(/[㐀-鿿豈-﫿々〆〇ヵヶ0-9０-９]+\[([^\]]+)\]/g, '$1').replace(/\[[^\]]*\]/g, '');
+  return s.replace(/[～〜~]/g, '').replace(/[\s　]+/g, '').trim();
+};
+/* Transkrip dialog → segmen per pembicara. 女 = suara utama, 男 = suara kedua; pembicara lain bergantian sesuai urutan muncul. */
+CC.segmenTTS = function (t, s1, s2) {
+  var baris = String(t || '').split(/\n|　(?=[^　：:\n]{1,15}[：:])/), urut = {}, n = 0, out = [];
+  baris.forEach(function (b) {
+    var m = b.match(/^\s*([^：:\n]{1,15})[：:]([\s\S]*)$/), suara = s1, isi = b;
+    if (m) {
+      var lbl = CC.polos(m[1]).trim(); isi = m[2];
+      if (/女/.test(lbl)) suara = s1; else if (/男/.test(lbl)) suara = s2;
+      else { if (!urut.hasOwnProperty(lbl)) urut[lbl] = n++; suara = urut[lbl] % 2 ? s2 : s1; }
+    }
+    var teks = CC.teksTTS(isi); if (teks) out.push({ teks: teks, suara: suara });
+  });
+  return out;
+};
+CC.pesanTTS = function (kode, raw) {
+  var s = String(raw || '');
+  if (/API key not valid|API_KEY_INVALID/i.test(s)) return 'API key Google TTS tidak valid. Salin ulang dari Google Cloud → Credentials.';
+  if (/has not been used|is disabled|SERVICE_DISABLED|not been enabled/i.test(s)) return 'Cloud Text-to-Speech API belum diaktifkan di proyek Google Cloud. Buka APIs & Services → Library → Cloud Text-to-Speech API → Enable.';
+  if (/billing/i.test(s)) return 'Billing belum aktif di proyek Google Cloud. Text-to-Speech wajib memakai billing walaupun pemakaian masih di kuota gratis.';
+  if (/API_KEY_SERVICE_BLOCKED|blocked|referer|not authorized|PERMISSION_DENIED/i.test(s) || kode === 403) return 'API key ini tidak diizinkan memakai Text-to-Speech. Periksa pembatasan API key di Google Cloud.';
+  if (kode === 429 || /quota|RESOURCE_EXHAUSTED/i.test(s)) return 'Kuota Google TTS sedang penuh. Tunggu beberapa menit lalu lanjutkan.';
+  if (kode === 400 && /voice|name/i.test(s)) return 'Nama suara tidak dikenal Google TTS. Pilih suara lain di Pengaturan.';
+  return 'Google TTS menolak permintaan' + (kode ? ' (HTTP ' + kode + ')' : '') + (s ? ': ' + s.slice(0, 160) : '.');
+};
+CC.cekTTS = function () {
+  if (!CC.env.tts) throw CC.tolak('Pembuat suara tidak tersedia di lingkungan ini.');
+  if (CC.env.server && !CC.env.rahasia.get('GOOGLE_TTS_KEY')) throw CC.tolak('Isi API key Google TTS dulu di menu Pengaturan → Suara Google TTS.');
+};
+CC.pakaiTTS = function () { var bln = String(CC.u.waktu()).slice(0, 7), j = CC.u.json(CC.set('TTS_TERPAKAI'), {}) || {}; return { bulan: bln, karakter: j.bulan === bln ? CC.u.num(j.karakter) : 0 }; };
+CC.tambahPakaiTTS = function (n, oleh) { if (!n) return; var p = CC.pakaiTTS(); CC.simpanSet('TTS_TERPAKAI', JSON.stringify({ bulan: p.bulan, karakter: p.karakter + n }), oleh); };
+
+/* Daftar suara yang dibutuhkan satu bab: kosakata (bacaan), contoh kalimat bunpou, kana (bab N0), dan transkrip choukai.
+ * Rekaman manusia yang sudah ada tidak pernah ditimpa. */
+CC.targetTTS = function (b) {
+  var s1 = CC.suaraValid(CC.set('TTS_SUARA')) || CC.DEFAULT_SET.TTS_SUARA, s2 = CC.suaraValid(CC.set('TTS_SUARA_2')) || CC.DEFAULT_SET.TTS_SUARA_2;
+  var pa = CC.petaAudio(), ref = {}, out = [];
+  CC.semua('Audio').forEach(function (a) { if (a.id_referensi && a.sumber_audio === CC.SUMBER_TTS) ref[a.id_referensi] = a; });
+  var milik = function (r) { return r.id_bab === b.id && (r.status_validasi === 'terbit' || r.status_validasi === ''); };
+  var dorong = function (o, a) {
+    o.segmen = o.segmen.filter(function (s) { return s.teks; }); if (!o.segmen.length) return;
+    o.audio = a || null; o.manusia = !!(a && a.sumber_audio !== CC.SUMBER_TTS && CC.adaBerkas(a));
+    var st = a ? (a.status_uji_kenaturalan || 'belum') : '';
+    o.perlu = !o.manusia && (!CC.adaBerkas(a) || st === 'ditolak' || st === 'ulang');
+    o.karakter = o.segmen.reduce(function (n, s) { return n + s.teks.length; }, 0);
+    out.push(o);
+  };
+  CC.cari('Kosakata', milik).forEach(function (k) {
+    dorong({ kunci: 'kata:' + k.id, jenis: 'kosakata', judul: k.kata, transkrip: k.baca || k.kata, idKata: k.id, segmen: [{ teks: CC.teksTTS(k.baca || k.kata), suara: s1 }] }, (k.id_audio && pa[k.id_audio]) || ref[k.id] || null);
+  });
+  CC.cari('PolaBunpou', milik).forEach(function (p) {
+    var jp = String(p.contoh_kalimat || '').split('=')[0];
+    dorong({ kunci: 'kalimat:' + p.id, jenis: 'kalimat', judul: 'Contoh ' + CC.polos(p.pola), transkrip: jp, segmen: [{ teks: CC.teksTTS(jp), suara: s1 }] }, ref['kalimat:' + p.id] || null);
+  });
+  CC.kanaBab(b.id).forEach(function (k) {
+    dorong({ kunci: 'kana:' + k.c, jenis: 'kana', judul: k.c + ' (' + k.r + ')', transkrip: k.c, segmen: [{ teks: k.c, suara: s1 }] }, ref['kana:' + k.c] || null);
+  });
+  CC.cari('Audio', function (a) { return a.id_bab === b.id && a.kecepatan !== 'lambat' && CC.audioChoukai(a) && String(a.transkrip || '').trim(); }).forEach(function (a) {
+    dorong({ kunci: 'audio:' + a.id, jenis: a.jenis || 'dialog', judul: a.judul || a.id, transkrip: a.transkrip, idAudio: a.id, segmen: CC.segmenTTS(a.transkrip, s1, s2) }, a);
+  });
+  return out;
+};
+CC.statusTTS = function (o) { return o.manusia ? 'rekaman' : !CC.adaBerkas(o.audio) ? 'kosong' : (o.audio.status_uji_kenaturalan || 'belum'); };
+
+CC.daftar('admin.tts.info', { roles: ['admin'], fn: function (ctx, p) {
+  var kunci = CC.env.rahasia.get('GOOGLE_TTS_KEY');
+  var res = { aktif: !CC.env.server || !!kunci, server: !!CC.env.server, suara: CC.set('TTS_SUARA'), suara_2: CC.set('TTS_SUARA_2'), pilihan: CC.SUARA_TTS, pakai: CC.pakaiTTS(), gratis: CC.TTS_GRATIS, ambang: CC.setNum('AMBANG_KENATURALAN') || 4 };
+  res.daftar_bab = CC.bab().map(function (b) { return { id: b.id, level: b.level, nomor: b.nomor_bab, judul: b.judul_bab }; });
+  if (p.id_bab) {
+    var b = CC.petaBab()[p.id_bab]; if (!b) throw CC.tolak('Bab tidak ditemukan.');
+    var t = CC.targetTTS(b), r = { perlu: 0, belum: 0, lulus: 0, ditolak: 0, rekaman: 0, karakter_perlu: 0 };
+    res.item = t.map(function (o) {
+      var st = CC.statusTTS(o); if (o.perlu) { r.perlu++; r.karakter_perlu += o.karakter; } else if (r.hasOwnProperty(st)) r[st]++;
+      return { kunci: o.kunci, jenis: o.jenis, judul: o.judul, transkrip: o.transkrip, status: st, perlu: o.perlu, url: CC.adaBerkas(o.audio) && !o.perlu ? CC.urlAudio(o.audio.tautan_drive) : '', suara: o.audio ? o.audio.pengisi_suara || '' : '', karakter: o.karakter };
+    });
+    res.bab = { id: b.id, level: b.level, judul: b.judul_bab }; res.ringkas = r;
+  }
+  return res;
+} });
+CC.daftar('admin.tts.coba', { roles: ['admin'], fn: function (ctx, p) {
+  CC.cekTTS();
+  var suara = CC.suaraValid(p.suara) || CC.suaraValid(CC.set('TTS_SUARA')) || CC.DEFAULT_SET.TTS_SUARA;
+  var r = CC.env.tts([[{ teks: 'こんにちは。ナラルにほんごがっこうへ、ようこそ。いっしょに、がんばりましょう。', suara: suara }]])[0];
+  if (!r || !r.ok) throw CC.tolak(CC.pesanTTS(r && r.kode, r && r.galat));
+  return { url: 'data:' + (r.mime || 'audio/mpeg') + ';base64,' + r.data, suara: suara };
+} });
+CC.daftar('admin.tts.buat', { roles: ['admin'], kunciSendiri: true, fn: function (ctx, p) {
+  CC.cekTTS();
+  var b = CC.petaBab()[p.id_bab]; if (!b) throw CC.tolak('Bab tidak ditemukan.');
+  if (p.paksa) CC.tulis(function () {   /* buat ulang semua suara TTS bab ini (mis. setelah ganti suara); rekaman manusia tidak tersentuh */
+    var n = 0; CC.targetTTS(b).forEach(function (o) { if (o.audio && !o.manusia && o.audio.sumber_audio === CC.SUMBER_TTS && CC.adaBerkas(o.audio)) { CC.ubah('Audio', o.audio.id, { status_uji_kenaturalan: 'ulang', skor_kenaturalan: '' }); n++; } });
+    if (n) CC.catat(ctx.u.id, 'tts.ulang', b.id, { jumlah: n });
+  });
+  var perlu = CC.targetTTS(b).filter(function (o) { return o.perlu; }), batch = [], seg = 0;
+  for (var i = 0; i < perlu.length && batch.length < CC.TTS_MAKS_ITEM; i++) {
+    if (batch.length && seg + perlu[i].segmen.length > CC.TTS_MAKS_SEGMEN) break;
+    batch.push(perlu[i]); seg += perlu[i].segmen.length;
+  }
+  if (!batch.length) return { dibuat: 0, karakter: 0, gagal: [], sisa: 0, pesan: 'Semua suara bab ini sudah dibuat.' };
+  /* panggilan jaringan & penyimpanan Drive di luar lock */
+  var hasil = CC.env.tts(batch.map(function (o) { return o.segmen; })), siap = [], gagal = [];
+  hasil.forEach(function (r, i) {
+    var o = batch[i];
+    if (!r || !r.ok) { gagal.push({ judul: o.judul, galat: CC.pesanTTS(r && r.kode, r && r.galat) }); return; }
+    var mime = r.mime || 'audio/mpeg', ext = mime === 'audio/wav' ? '.wav' : '.mp3';
+    var idB = CC.env.simpanBerkas({ folder: 'AUDIO', nama: (b.id + '_' + o.kunci.replace(/[^\w-]+/g, '-') + '_tts').slice(0, 80) + ext, mime: mime, data: r.data });
+    siap.push({ o: o, tautan: CC.env.urlBerkas ? CC.env.urlBerkas(idB) : 'https://drive.google.com/file/d/' + idB + '/view' });
+  });
+  if (!siap.length) throw CC.tolak(gagal[0].galat);
+  var tulis = CC.tulis(function () {
+    var n = 0, kar = 0;
+    siap.forEach(function (x) {
+      var o = x.o, suara = o.segmen.map(function (s) { return s.suara.replace(/^.*-/, ''); }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(' & ');
+      var patch = { tautan_drive: x.tautan, sumber_audio: CC.SUMBER_TTS, pengisi_suara: 'Google ' + suara, jenis_suara: 'tts', kecepatan: 'normal', status_validasi: 'terbit', status_uji_kenaturalan: 'belum', skor_kenaturalan: '', skor_kejelasan: '', skor_kecepatan: '', penguji: '', catatan_uji: '', tgl_uji: '' };
+      var lama = o.idAudio ? CC.ambil('Audio', o.idAudio) : o.audio ? CC.ambil('Audio', o.audio.id) : null;
+      if (lama && lama.sumber_audio !== CC.SUMBER_TTS && CC.adaBerkas(lama)) return;   /* sementara itu admin mengunggah rekaman manusia */
+      if (lama) {
+        CC.ubah('Audio', lama.id, patch);
+        if (o.idKata) { var kt = CC.ambil('Kosakata', o.idKata); if (kt && kt.id_audio !== lama.id) CC.ubah('Kosakata', o.idKata, { id_audio: lama.id }); }
+      } else {
+        var id = CC.id('AU'); patch.id_bab = b.id; patch.level = b.level; patch.jenis = o.jenis; patch.judul = o.judul; patch.transkrip = o.transkrip; patch.id_referensi = o.idKata || o.kunci;
+        CC.simpanBaris('Audio', id, patch);
+        if (o.idKata) CC.ubah('Kosakata', o.idKata, { id_audio: id });
+      }
+      n++; kar += o.karakter;
+    });
+    CC.tambahPakaiTTS(kar, ctx.u.id);
+    CC.catat(ctx.u.id, 'tts.buat', b.id, { dibuat: n, karakter: kar, gagal: gagal.length });
+    return { n: n, kar: kar };
+  });
+  var sisa = Math.max(0, perlu.length - batch.length);
+  return { dibuat: tulis.n, karakter: tulis.kar, gagal: gagal, sisa: sisa, pesan: tulis.n + ' suara dibuat' + (gagal.length ? ', ' + gagal.length + ' gagal' : '') + '.' };
+} });
+/* Uji per bab untuk suara TTS: satu penilaian berlaku untuk semua audio bab yang menunggu uji. */
+CC.daftar('admin.audio.ujiBab', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var b = CC.petaBab()[p.id_bab]; if (!b) throw CC.tolak('Bab tidak ditemukan.');
+  var rows = CC.cari('Audio', function (a) { return a.id_bab === b.id && CC.adaBerkas(a) && (!a.status_uji_kenaturalan || a.status_uji_kenaturalan === 'belum'); });
+  if (!rows.length) throw CC.tolak('Tidak ada audio bab ini yang menunggu uji.');
+  var minimal = Math.min(3, rows.length);
+  if (CC.u.num(p.didengar) < minimal) throw CC.tolak('Dengarkan minimal ' + minimal + ' sampel dulu sebelum meluluskan bab ini.');
+  var sk = function (v, nama) { var n = CC.u.num(v, NaN); if (!(n >= 1 && n <= 5)) throw CC.tolak('Nilai ' + nama.replace('skor_', '') + ' harus 1 sampai 5.', { [nama]: '1–5' }); return Math.round(n); };
+  var nat = sk(p.skor_kenaturalan, 'skor_kenaturalan'), jel = sk(p.skor_kejelasan, 'skor_kejelasan'), kec = sk(p.skor_kecepatan, 'skor_kecepatan');
+  var penguji = CC.u.teks(p.penguji, 80); if (!penguji) throw CC.tolak('Tulis nama penguji (penutur asli atau pengajar mahir).', { penguji: 'Wajib diisi' });
+  var ambang = CC.setNum('AMBANG_KENATURALAN') || 4, lulus = nat >= ambang, catatan = CC.u.teks('[uji per bab, ' + CC.u.num(p.didengar) + ' sampel] ' + (p.catatan || ''), 500), tgl = CC.u.waktu();
+  rows.forEach(function (a) { CC.ubah('Audio', a.id, { status_uji_kenaturalan: lulus ? 'lulus' : 'ditolak', skor_kenaturalan: nat, skor_kejelasan: jel, skor_kecepatan: kec, penguji: penguji, catatan_uji: catatan, tgl_uji: tgl }); });
+  CC.catat(ctx.u.id, 'audio.uji_bab', b.id, { jumlah: rows.length, skor: nat, lulus: lulus, didengar: CC.u.num(p.didengar) });
+  return { diuji: rows.length, lulus: lulus, ambang: ambang, pesan: lulus ? rows.length + ' audio bab ini lulus uji dan langsung terdengar oleh siswa.' : 'Nilai kenaturalan di bawah ' + ambang + '. ' + rows.length + ' audio ditolak; ganti suara di Pengaturan lalu buat ulang.' };
 } });

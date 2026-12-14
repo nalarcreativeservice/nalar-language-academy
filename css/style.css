@@ -557,3 +557,18 @@ details.transkrip summary { font-size: 13.5px; }
 .pil-video button { min-height: 38px; padding: 6px 14px; border-radius: var(--r-pil); border: 1px solid rgba(0,0,0,.08); background: rgba(255,255,255,.7); display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; cursor: pointer; max-width: 100%; text-align: left; }
 .pil-video button svg { width: 14px; height: 14px; flex-shrink: 0; }
 .pil-video button.aktif { background: #fff; border-color: var(--a-biru, #2170E4); color: var(--a-biru, #2170E4); }
+
+/* v1.2.0: kana berbunyi (suara Google TTS yang lulus uji) dan panel suara admin */
+div.kana { cursor: default; } div.kana:hover { background: #fff; } div.kana:active { transform: none; }
+button.kana { font: inherit; color: inherit; width: 100%; position: relative; }
+button.kana::after { content: ''; position: absolute; top: 8px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--a-biru, #2170E4); opacity: .55; }
+button.kana.bicara, button.kana:focus-visible { background: var(--lavender); outline: 2px solid var(--a-biru, #2170E4); outline-offset: 1px; }
+.tts-ringkas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.tts-ringkas span { background: var(--abu, #F3F4F6); border-radius: 999px; padding: 5px 12px; font-size: 13px; }
+.tts-ringkas b { font-variant-numeric: tabular-nums; }
+.tts-sampel { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--garis); }
+.tts-sampel .tk { flex: 1; min-width: 0; } .tts-sampel .tk .jp { font-size: 17px; overflow-wrap: anywhere; }
+.tts-sampel .sudah { color: var(--hijau-ink); font-weight: 700; font-size: 13px; white-space: nowrap; }
+.tts-meter { height: 8px; border-radius: 99px; background: var(--abu, #F3F4F6); overflow: hidden; margin-top: 6px; max-width: 360px; }
+.tts-meter i { display: block; height: 100%; background: var(--a-biru, #2170E4); }
+#tts-bab { width: 100%; }

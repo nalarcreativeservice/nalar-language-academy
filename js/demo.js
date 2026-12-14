@@ -5,7 +5,7 @@
  * logika asli pada tanggal mundur sehingga semua angka konsisten.
  * ===================================================================== */
 var Demo = (function () {
-  var KUNCI = 'nalar_demo_v1', VERSI_DATA = '1.1.0-d', db = { tabel: {}, props: {}, berkas: {}, versi: VERSI_DATA }, idx = {}, cacheMem = {}, geserWaktu = null;
+  var KUNCI = 'nalar_demo_v1', VERSI_DATA = '1.2.0-d', db = { tabel: {}, props: {}, berkas: {}, versi: VERSI_DATA }, idx = {}, cacheMem = {}, geserWaktu = null;
   var simpan = debounce(function () {
     try {
       Object.keys(CC.LOG).forEach(function (t) { var a = db.tabel[t]; if (a && a.length > 2500) db.tabel[t] = a.slice(-2000); });
@@ -21,7 +21,16 @@ var Demo = (function () {
     tail: function (t, n) { return DB.all(t).slice(-n); }
   };
   function acak(n) { var h = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Array(n), s = ''; crypto.getRandomValues(a); for (var i = 0; i < n; i++) s += h[a[i] % h.length]; return s; }
-  function jawabDemo(p, o) {
+  /* Nada WAV 8 kHz 8-bit: satu bunyi pendek per segmen (dialog dua tokoh = dua nada berbeda) */
+function nadaDemo(n) {
+  var sr = 8000, per = 0.14, jeda = 0.06, total = Math.max(1, n) * (per + jeda), len = Math.round(sr * total), b = new Uint8Array(44 + len), dv = new DataView(b.buffer);
+  var tulis = function (o, t) { for (var i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+  tulis(0, 'RIFF'); dv.setUint32(4, 36 + len, true); tulis(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, sr, true); dv.setUint32(28, sr, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); tulis(36, 'data'); dv.setUint32(40, len, true);
+  for (var i = 0; i < len; i++) { var t = i / sr, k = Math.floor(t / (per + jeda)), d = t - k * (per + jeda), f = k % 2 ? 523 : 659; b[44 + i] = d < per ? 128 + Math.round(40 * Math.sin(2 * Math.PI * f * t) * Math.sin(Math.PI * d / per)) : 128; }
+  var bin = ''; for (var j = 0; j < b.length; j++) bin += String.fromCharCode(b[j]); return btoa(bin);
+}
+function jawabDemo(p, o) {
     var pr = String(o.prompt || '');
     if (/satu kata/.test(pr)) return 'siap';
     if (/"nilai":0-100/.test(pr)) {
@@ -58,6 +67,8 @@ var Demo = (function () {
       urlBerkas: function (id) { var f = db.berkas[id]; return f && f.data.length < 2e6 ? 'data:' + f.mime + ';base64,' + f.data : ''; },
       simpanBerkas: function (b) { var id = 'DEMO-' + acak(10); db.berkas[id] = { nama: b.nama, mime: b.mime, data: String(b.data).replace(/^data:[^,]+,/, '') }; return id; },
       ambilBerkas: function (id) { return db.berkas[id] || null; },
+      /* mode pratinjau tidak memanggil Google: setiap suara diganti nada pendek (WAV mungil) agar alur buat → dengar → uji bisa dicoba */
+      tts: function (jobs) { return jobs.map(function (seg) { return { ok: true, mime: 'audio/wav', data: nadaDemo(seg.length) }; }); },
       pdf: null, kuotaEmail: function () { return null; },
       log: function (s) { console.warn(s); }
     };

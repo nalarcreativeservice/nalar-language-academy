@@ -176,17 +176,21 @@ function durasiAudio(file) { return new Promise(function (ok) { try { var u = UR
 function halAudio(ctx, kepala) {
   return Q('admin.audio.list', {}).then(function (d) {
     if (ctx.basi()) return;
-    var st = ctx.st; st.f = st.f || '';
-    var rows = d.rows.filter(function (a) { return !st.f || a.uji === st.f || (st.f === 'siap' && a.siap); }), r = d.ringkas;
+    var st = ctx.st; st.f = st.f || ''; st.bf = st.bf || '';
+    var babAda = d.rows.map(function (a) { return a.id_bab; }).filter(function (v, i, x) { return v && x.indexOf(v) === i; }).sort();
+    if (st.bf && babAda.indexOf(st.bf) < 0) st.bf = '';
+    var rows = d.rows.filter(function (a) { return (!st.f || a.uji === st.f || (st.f === 'siap' && a.siap)) && (!st.bf || a.id_bab === st.bf); }), r = d.ringkas;
     ctx.el.innerHTML = kepala +
       '<div class="grid g4" style="margin-bottom:16px"><div class="stat"><div class="lbl">Audio</div><div class="nil">' + r.total + '</div></div><div class="stat"><div class="lbl">Siap dipakai</div><div class="nil">' + r.siap + '</div></div><div class="stat"><div class="lbl">Belum diuji</div><div class="nil">' + r.belum + '</div></div><div class="stat"><div class="lbl">Soal choukai menunggu audio</div><div class="nil">' + d.choukai_menunggu + '</div></div></div>' +
-      '<div class="kartu lilac" style="margin-bottom:16px"><b>' + ik('headphones', 'ik-kecil') + ' Standar audio natural</b><p class="redup kecil" style="margin-top:4px">Prioritas rekaman penutur asli; suara sintetis neural/generatif hanya bila lisensinya mengizinkan penggunaan komersial. Dialog minimal dua suara, kecepatan wajar per level, bahasa lisan natural. Audio dibuat di luar aplikasi, diunggah ke Drive, lalu dinilai penutur asli atau pengajar mahir (1–5). Hanya nilai kenaturalan ≥ ' + d.ambang + ' yang terbit; soal choukai tanpa audio lolos tidak muncul ke siswa. Suara bawaan browser tidak dipakai.</p></div>' +
-      '<div class="baris rata" style="margin-bottom:12px"><div class="tab-pil">' + [['', 'Semua'], ['belum', 'Belum diuji'], ['siap', 'Siap'], ['ditolak', 'Ditolak']].map(function (x) { return '<button data-aksi="saring" data-f="' + x[0] + '" class="' + (st.f === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join('') + '</div><button class="tombol hitam" data-aksi="baru">' + ik('tambah') + 'Tambah audio</button></div>' +
+      '<div class="kartu lilac" style="margin-bottom:16px"><b>' + ik('headphones', 'ik-kecil') + ' Standar audio natural</b><p class="redup kecil" style="margin-top:4px">Rekaman penutur asli selalu diutamakan dan tidak pernah ditimpa. Suara Google TTS (Chirp 3: HD) dibuat per bab di bawah, disimpan di Drive, lalu dinilai sekali per bab. Rekaman unggahan dinilai per audio (1–5). Hanya nilai kenaturalan ≥ ' + d.ambang + ' yang terdengar oleh siswa; soal choukai tanpa audio lolos tidak muncul. Suara bawaan browser tidak dipakai.</p></div><div id="tts-panel"></div>' +
+      '<div class="baris rata" style="margin-bottom:12px;gap:10px;flex-wrap:wrap"><div class="tab-pil">' + [['', 'Semua'], ['belum', 'Belum diuji'], ['siap', 'Siap'], ['ditolak', 'Ditolak']].map(function (x) { return '<button data-aksi="saring" data-f="' + x[0] + '" class="' + (st.f === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join('') + '</div><div class="baris" style="gap:8px;flex-wrap:wrap"><select id="saring-bab" aria-label="Saring per bab" style="min-height:40px;border-radius:12px;padding:0 12px;border:1px solid var(--garis2);background:#fff;max-width:100%"><option value="">Semua bab (' + d.rows.length + ')</option>' + babAda.map(function (v) { return '<option value="' + esc(v) + '"' + (v === st.bf ? ' selected' : '') + '>' + esc(v) + ' (' + d.rows.filter(function (a) { return a.id_bab === v; }).length + ')</option>'; }).join('') + '</select><button class="tombol hitam" data-aksi="baru">' + ik('tambah') + 'Tambah audio</button></div></div>' +
       '<div class="tabel-wrap hp-kartu"><table class="tabel tabel-hp"><thead><tr><th>Audio</th><th>Sumber</th><th>Status uji</th><th>Dipakai</th><th>Aksi</th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (a) {
         return '<tr><td class="utama-hp" data-l="Audio"><b>' + esc(a.judul) + '</b><br><span class="redup kecil">' + esc(a.level + ' · ' + (a.jenis || '-') + ' · ' + (a.kecepatan || 'normal') + (a.id_bab ? ' · ' + a.id_bab : '')) + '</span></td><td data-l="Sumber"><span class="kecil">' + esc(a.sumber || '-') + (a.pengisi ? '<br><span class="redup">' + esc(a.pengisi) + (a.jenis_suara ? ' · ' + esc(a.jenis_suara) : '') + '</span>' : '') + '</span></td><td data-l="Status">' + lencanaUji(a) + (a.penguji ? '<br><span class="redup kecil">' + esc(a.penguji) + '</span>' : '') + '</td><td data-l="Dipakai"><span class="kecil">' + a.soal + ' soal · ' + a.kosakata + ' kata</span></td>' +
           '<td data-l="Aksi"><div class="baris" style="gap:6px;flex-wrap:wrap">' + (a.url ? '<button class="tombol kecil" data-aksi="putar" data-url="' + esc(a.url) + '">' + ik('main') + 'Putar</button>' : '') + '<label class="tombol kecil" style="cursor:pointer">' + ik('unggah') + 'Unggah<input type="file" accept="audio/*" data-unggah="' + esc(a.id) + '" hidden></label><button class="tombol kecil ' + (a.tautan ? 'hitam' : '') + '" data-aksi="uji" data-id="' + esc(a.id) + '"' + (a.tautan ? '' : ' disabled') + '>' + ik('cek') + 'Uji</button><button class="tombol kecil hantu" data-aksi="ubah" data-id="' + esc(a.id) + '">' + ik('pena') + '</button></div></td></tr>';
       }).join('') : '<tr><td colspan="5">' + UI.kosong('Belum ada audio pada filter ini.', 'headphones') + '</td></tr>') + '</tbody></table></div>';
+    var tts = panelTTS(ctx, ctx.el.querySelector('#tts-panel')), sb = ctx.el.querySelector('#saring-bab');
+    if (sb) sb.onchange = function () { st.bf = sb.value; Router.tampilkan({ diam: true }); };
     function cari(id) { return d.rows.filter(function (a) { return a.id === id; })[0]; }
     function formAudio(a) {
       a = a || { level: 'N5', jenis: 'dialog', kecepatan: 'normal' };
@@ -222,9 +226,86 @@ function halAudio(ctx, kepala) {
       baru: function () { formAudio(); },
       ubah: function (b) { formAudio(cari(b.getAttribute('data-id'))); },
       uji: function (b) { formUji(cari(b.getAttribute('data-id'))); },
-      putar: function (b) { UI.putar(b.getAttribute('data-url'), b); }
+      putar: function (b) { UI.putar(b.getAttribute('data-url'), b); },
+      'tts-buat': function (b) { tts.buat(false, b); }, 'tts-ulang': function (b) { tts.ulang(b); }, 'tts-dengar': function (b) { tts.dengar(b); }, 'tts-lulus': function (b) { tts.lulus(b); }
     });
   });
+}
+/* Panel suara Google TTS per bab: buat (bertahap, beberapa panggilan) → dengar sampel → luluskan satu bab */
+var JENIS_TTS = { kosakata: 'Kata', kalimat: 'Contoh kalimat', kana: 'Kana', dialog: 'Dialog', pengumuman: 'Pengumuman', pertanyaan: 'Pertanyaan' };
+function panelTTS(ctx, wadah) {
+  var st = ctx.st.tts = ctx.st.tts || { bab: '', didengar: {} }, data = null;
+  function angka(n) { return Number(n || 0).toLocaleString('id-ID'); }
+  function sampel(item) {
+    var tunggu = item.filter(function (x) { return x.status === 'belum' && x.url; }), pilih = [], jenis = {};
+    tunggu.forEach(function (x) { if (!jenis[x.jenis] && pilih.length < 8) { jenis[x.jenis] = 1; pilih.push(x); } });
+    tunggu.forEach(function (x) { if (pilih.length < 8 && pilih.indexOf(x) < 0) pilih.push(x); });
+    return { tunggu: tunggu, pilih: pilih };
+  }
+  function didengar() { return data && data.item ? data.item.filter(function (x) { return x.status === 'belum' && st.didengar[x.kunci]; }).length : 0; }
+  function gambar() {
+    var d = data, pk = d.pakai, persen = Math.min(100, pk.karakter / d.gratis * 100);
+    var opsi = '<option value="">Pilih bab…</option>' + ['N0', 'N5', 'N4', 'N3'].map(function (lv) { var bs = d.daftar_bab.filter(function (b) { return b.level === lv; }); return bs.length ? '<optgroup label="' + lv + '">' + bs.map(function (b) { return '<option value="' + esc(b.id) + '"' + (b.id === st.bab ? ' selected' : '') + '>' + esc(b.id + ' · ' + b.judul) + '</option>'; }).join('') + '</optgroup>' : ''; }).join('');
+    var h = '<div class="kartu" style="margin-bottom:16px"><div class="baris rata" style="align-items:flex-start;gap:10px;flex-wrap:wrap"><div style="flex:1 1 280px;min-width:0"><h3>' + ik('headphones', 'ik-kecil') + ' Suara Google TTS per bab</h3><p class="redup kecil" style="margin-top:4px">Suara dibuat sekali di server dan disimpan di Drive. Dengarkan beberapa sampel, lalu nilai satu bab sekaligus.</p></div>' +
+      (d.aktif ? '<span class="lencana hijau">' + (d.server ? 'Aktif · ' : 'Pratinjau · ') + esc(namaSuara(d.suara) + ' & ' + namaSuara(d.suara_2)) + '</span>' : '<a class="lencana kuning" href="#/admin/pengaturan">API key belum diisi → Pengaturan</a>') + '</div>' +
+      '<p class="kecil" style="margin-top:10px">Pemakaian bulan ini: <b>' + angka(pk.karakter) + '</b> dari ' + angka(d.gratis) + ' karakter gratis' + (d.server ? '' : ' <span class="redup">(mode pratinjau: suara diganti nada, Google tidak dipanggil)</span>') + '</p><div class="tts-meter"><i style="width:' + persen.toFixed(1) + '%"></i></div>' +
+      '<div class="isian" style="margin-top:14px"><label for="tts-bab">Bab</label><select id="tts-bab">' + opsi + '</select></div>';
+    if (d.bab) {
+      var r = d.ringkas, s = sampel(d.item), dg = didengar(), minimal = Math.min(3, s.tunggu.length);
+      h += '<div class="tts-ringkas"><span>Perlu dibuat <b>' + r.perlu + '</b>' + (r.perlu ? ' · ±' + angka(r.karakter_perlu) + ' karakter' : '') + '</span><span>Menunggu uji <b>' + r.belum + '</b></span><span>Lulus <b>' + r.lulus + '</b></span>' + (r.rekaman ? '<span>Rekaman manusia <b>' + r.rekaman + '</b></span>' : '') + '</div>' +
+        (d.item.length ? '' : '<p class="redup kecil" style="margin-top:10px">Bab ini belum punya kosakata, contoh kalimat, kana, atau transkrip choukai.</p>') +
+        '<div class="baris" style="margin-top:12px;flex-wrap:wrap;gap:8px"><button class="tombol hitam" data-aksi="tts-buat"' + (!d.aktif || !r.perlu ? ' disabled' : '') + '>' + ik('tambah') + 'Buat suara (' + r.perlu + ')</button>' + (r.belum + r.lulus > 0 ? '<button class="tombol hantu" data-aksi="tts-ulang"' + (!d.aktif ? ' disabled' : '') + '>' + ik('segarkan') + 'Buat ulang semua</button>' : '') + '</div><div id="tts-progres" class="kecil redup" style="margin-top:8px" aria-live="polite"></div>';
+      if (s.tunggu.length) {
+        h += '<h4 style="margin-top:18px">Dengarkan sampel <span class="redup kecil" id="tts-dg">· ' + dg + ' didengar, minimal ' + minimal + '</span></h4><div>' + s.pilih.map(function (x) {
+          return '<div class="tts-sampel"><button class="tombol kecil" data-aksi="tts-dengar" data-k="' + esc(x.kunci) + '" data-url="' + esc(x.url) + '" aria-label="Putar ' + esc(x.judul) + '">' + ik('main') + '</button><div class="tk"><div class="jp">' + UI.jp(x.transkrip) + '</div><span class="redup kecil">' + esc((JENIS_TTS[x.jenis] || x.jenis) + ' · ' + x.judul + (x.suara ? ' · ' + x.suara : '')) + '</span></div>' + (st.didengar[x.kunci] ? '<span class="sudah">✓ didengar</span>' : '') + '</div>';
+        }).join('') + '</div>' +
+          '<div class="form" id="ftts-uji" style="margin-top:14px"><div class="grid g3">' + ['skor_kenaturalan|Kenaturalan', 'skor_kejelasan|Kejelasan', 'skor_kecepatan|Kecepatan'].map(function (x) { var f = x.split('|'); return UI.isian(f[0], f[1], { pilihan: [['', 'Pilih'], ['5', '5 — sangat natural'], ['4', '4 — natural'], ['3', '3 — cukup'], ['2', '2 — kaku'], ['1', '1 — seperti robot']] }); }).join('') + '</div>' +
+          UI.isian('penguji', 'Penguji (penutur asli / pengajar mahir)', { nilai: st.penguji || '' }) + UI.isian('catatan', 'Catatan (opsional)', { tipe: 'textarea', baris: 2 }) +
+          '<button class="tombol hitam" data-aksi="tts-lulus"' + (dg < minimal ? ' disabled' : '') + '>' + ik('cek') + 'Nilai semua audio bab ini (' + s.tunggu.length + ')</button><p class="redup kecil" style="margin-top:6px">Nilai kenaturalan ≥ ' + d.ambang + ' meluluskan semua ' + s.tunggu.length + ' audio sekaligus; di bawahnya semua ditolak lalu bisa dibuat ulang dengan suara lain.</p></div>';
+      }
+      h += '<details style="margin-top:14px"><summary class="redup kecil" style="cursor:pointer">Semua item bab ini (' + d.item.length + ')</summary>' + d.item.map(function (x) { return '<div class="baris rata kecil" style="padding:6px 0;border-bottom:1px solid var(--garis);gap:10px"><span style="flex:1;min-width:0"><span class="jp">' + UI.jp(x.transkrip) + '</span> <span class="redup">· ' + esc(JENIS_TTS[x.jenis] || x.jenis) + '</span></span><span class="lencana ' + ({ lulus: 'hijau', belum: 'kuning', rekaman: 'hijau' }[x.status] || '') + '">' + esc({ kosong: 'perlu dibuat', belum: 'menunggu uji', lulus: 'lulus', ditolak: 'ditolak', ulang: 'dibuat ulang', rekaman: 'rekaman' }[x.status] || x.status) + '</span></div>'; }).join('') + '</details>';
+    }
+    wadah.innerHTML = h + '</div>'; wadah.setAttribute('data-bab', d.bab ? d.bab.id : '');
+    var sel = wadah.querySelector('#tts-bab'); sel.onchange = function () { st.bab = sel.value; st.didengar = {}; muat(); };
+  }
+  function muat() {
+    if (!wadah) return;
+    if (!data) wadah.innerHTML = '<div class="kartu" style="margin-bottom:16px"><p class="redup kecil">Memuat panel suara…</p></div>';
+    return Q('admin.tts.info', st.bab ? { id_bab: st.bab } : {}, { paksa: true }).then(function (d) { if (ctx.basi()) return; data = d; gambar(); }, function (e) { wadah.innerHTML = '<div class="kartu" style="margin-bottom:16px"><p class="galat">' + esc(e.message) + '</p></div>'; });
+  }
+  function buat(paksa, b) {
+    var total = 0, gagal = [], prog = wadah.querySelector('#tts-progres');
+    wadah.querySelectorAll('[data-aksi^="tts-"]').forEach(function (x) { x.disabled = true; }); b.classList.add('memuat');
+    function langkah(pertama) {
+      return T('admin.tts.buat', { id_bab: st.bab, paksa: !!(pertama && paksa) }, { batasMs: 120000 }).then(function (r) {
+        total += r.dibuat; gagal = gagal.concat(r.gagal || []);
+        if (prog) prog.textContent = total + ' suara dibuat' + (r.sisa ? ' · ' + r.sisa + ' lagi, jangan tutup halaman…' : '.');
+        if (r.sisa > 0 && r.dibuat > 0 && !ctx.basi()) return langkah(false);
+      });
+    }
+    langkah(true).then(function () {
+      st.didengar = {};
+      UI.toast(total + ' suara dibuat' + (gagal.length ? '. ' + gagal.length + ' gagal: ' + gagal[0].galat : '. Dengarkan sampelnya, lalu beri nilai.'), gagal.length ? 'galat' : 'ok');
+      ctx.muatUlang();
+    }, function (e) { UI.galat(e); if (total) ctx.muatUlang(); else muat(); });
+  }
+  muat();
+  return {
+    buat: buat,
+    ulang: function (b) { UI.yakin('Buat ulang semua suara TTS bab ini?', 'Dipakai setelah mengganti suara di Pengaturan. Semua suara TTS bab ini dibuat lagi dan wajib diuji ulang; rekaman manusia tidak tersentuh.', 'Buat ulang', 'hitam').then(function (ok) { if (ok) buat(true, b); }); },
+    dengar: function (b) {
+      var k = b.getAttribute('data-k'); UI.putar(b.getAttribute('data-url'), b); if (st.didengar[k]) return;
+      st.didengar[k] = 1;
+      var row = b.closest('.tts-sampel'); if (row && !row.querySelector('.sudah')) row.insertAdjacentHTML('beforeend', '<span class="sudah">✓ didengar</span>');
+      var dg = didengar(), s = sampel(data.item), minimal = Math.min(3, s.tunggu.length), el = wadah.querySelector('#tts-dg'), tb = wadah.querySelector('[data-aksi="tts-lulus"]');
+      if (el) el.textContent = '· ' + dg + ' didengar, minimal ' + minimal; if (tb) tb.disabled = dg < minimal;
+    },
+    lulus: function (b) {
+      var f = UI.form(wadah.querySelector('#ftts-uji')); f.id_bab = st.bab; f.didengar = didengar(); st.penguji = f.penguji;
+      b.classList.add('memuat');
+      T('admin.audio.ujiBab', f).then(function (r) { UI.toast(r.pesan, r.lulus ? 'ok' : 'galat'); st.didengar = {}; ctx.muatUlang(); }, function (e) { b.classList.remove('memuat'); UI.tampilGalat(wadah.querySelector('#ftts-uji'), e); });
+    }
+  };
 }
 Router.daftar('admin/materi', { judul: 'Materi & impor', peran: ['admin'], kerangka: 'tabel', muat: function (q) { var t = (q && q.tab) || 'Kosakata'; return t === 'impor' ? [] : t === 'audio' ? [['admin.audio.list', {}]] : t === 'SumberKonten' ? [['admin.sumber.list', {}]] : [['admin.data.list', { tabel: t, level: (q && q.level) || '', status: (q && q.status) || '', q: '' }]]; }, render: function (ctx) {
   var tab = ctx.q.tab || 'Kosakata', kepala = judulAdmin('Materi & Impor', 'Data materi orisinal. Bahan berhak cipta (Minna, Soumatome) hanya dicatat sebagai peta kurikulum.') + '<div class="tab-pil" style="margin-bottom:16px">' + TABEL_M.map(function (t) { return '<a href="#/admin/materi?tab=' + t[0] + '" class="' + (t[0] === tab ? 'aktif' : '') + '">' + t[1] + '</a>'; }).join('') + '</div>';
@@ -417,11 +498,15 @@ function lencanaAkses(u) {
   return '<span class="lencana ' + w + ' polos">' + lbl + '</span>' + (u.akses_manual ? ' <span class="lencana abu polos" title="Diubah manual admin">manual</span>' : '') + (demo && r !== 'penuh' ? ' <span class="lencana ungu polos" title="Mode Demo membuka semua fitur">demo: terbuka</span>' : '') + (u.email_terverifikasi === false ? ' <span class="lencana merah polos">email belum verifikasi</span>' : '');
 }
 /* ---------- Pengaturan, integrasi & migrasi */
-var GRUP_SET = [['Akses & pendaftaran', ['MODE_DEMO', 'JEDA_ULANG_PLACEMENT_JAM', 'MODE_PENDAFTARAN', 'BATAS_DAFTAR_HARIAN', 'BERHENTI_TIDAK_TAHU']], ['Umum', ['NAMA_LEMBAGA', 'APP_URL']], ['Kelulusan & personalisasi', ['AMBANG_LULUS', 'AMBANG_PLACEMENT', 'AMBANG_RETENSI', 'KOMPOSISI_SOAL', 'NAIK_BENAR', 'TURUN_SALAH', 'NO_ULANG_HARI', 'SRS_INTERVAL', 'TARGET_HARIAN', 'MENIT_HARIAN', 'JAM_BELAJAR', 'JUMLAH_SOAL_LATIHAN', 'JUMLAH_SOAL_EVALUASI', 'JUMLAH_SOAL_RETENSI']], ['Tagihan & notifikasi', ['HARGA_BULANAN', 'TGL_JATUH_TEMPO', 'INFO_REKENING', 'KANAL_NOTIF', 'NOTIF_AKTIF']], ['Audio', ['AMBANG_KENATURALAN', 'BATAS_PUTAR_UJIAN']], ['Ujian (JSON)', ['AMBANG_UJIAN', 'STRUKTUR_SIMULASI', 'PAKET_SIMULASI']]];
-var PILIHAN_SET = { MODE_PENDAFTARAN: [['terbuka', 'Terbuka — siswa boleh daftar sendiri'], ['undangan', 'Undangan — hanya akun buatan admin']] };
+var GRUP_SET = [['Akses & pendaftaran', ['MODE_DEMO', 'JEDA_ULANG_PLACEMENT_JAM', 'MODE_PENDAFTARAN', 'BATAS_DAFTAR_HARIAN', 'BERHENTI_TIDAK_TAHU']], ['Umum', ['NAMA_LEMBAGA', 'APP_URL']], ['Kelulusan & personalisasi', ['AMBANG_LULUS', 'AMBANG_PLACEMENT', 'AMBANG_RETENSI', 'KOMPOSISI_SOAL', 'NAIK_BENAR', 'TURUN_SALAH', 'NO_ULANG_HARI', 'SRS_INTERVAL', 'TARGET_HARIAN', 'MENIT_HARIAN', 'JAM_BELAJAR', 'JUMLAH_SOAL_LATIHAN', 'JUMLAH_SOAL_EVALUASI', 'JUMLAH_SOAL_RETENSI']], ['Tagihan & notifikasi', ['HARGA_BULANAN', 'TGL_JATUH_TEMPO', 'INFO_REKENING', 'KANAL_NOTIF', 'NOTIF_AKTIF']], ['Audio', ['AMBANG_KENATURALAN', 'BATAS_PUTAR_UJIAN', 'TTS_SUARA', 'TTS_SUARA_2']], ['Ujian (JSON)', ['AMBANG_UJIAN', 'STRUKTUR_SIMULASI', 'PAKET_SIMULASI']]];
+/* suara Chirp 3: HD bahasa Jepang (sama dengan CC.SUARA_TTS di logika server) */
+var SUARA_TTS = [['ja-JP-Chirp3-HD-Kore', 'Kore · perempuan'], ['ja-JP-Chirp3-HD-Aoede', 'Aoede · perempuan'], ['ja-JP-Chirp3-HD-Leda', 'Leda · perempuan'], ['ja-JP-Chirp3-HD-Zephyr', 'Zephyr · perempuan'], ['ja-JP-Chirp3-HD-Despina', 'Despina · perempuan'],
+  ['ja-JP-Chirp3-HD-Charon', 'Charon · laki-laki'], ['ja-JP-Chirp3-HD-Puck', 'Puck · laki-laki'], ['ja-JP-Chirp3-HD-Orus', 'Orus · laki-laki'], ['ja-JP-Chirp3-HD-Fenrir', 'Fenrir · laki-laki'], ['ja-JP-Chirp3-HD-Iapetus', 'Iapetus · laki-laki']];
+function namaSuara(id) { var x = SUARA_TTS.filter(function (s) { return s[0] === id; })[0]; return x ? x[1].split(' · ')[0] : String(id || '').replace(/^.*-/, ''); }
+var PILIHAN_SET = { MODE_PENDAFTARAN: [['terbuka', 'Terbuka — siswa boleh daftar sendiri'], ['undangan', 'Undangan — hanya akun buatan admin']], TTS_SUARA: SUARA_TTS, TTS_SUARA_2: SUARA_TTS };
 function isianSet(k, s) {
   if (k === 'MODE_DEMO') { var on = String(s.nilai) !== 'nonaktif'; return '<div class="isian" style="grid-column:1/-1"><label>Mode Demo</label><label class="kontrol" style="background:' + (on ? 'var(--mint)' : 'var(--abu)') + ';cursor:pointer"><span class="saklar"><input type="checkbox" data-saklar="MODE_DEMO"' + (on ? ' checked' : '') + '><span></span></span><div class="tk"><b>' + (on ? 'Aktif — semua siswa berakses penuh tanpa pembayaran' : 'Nonaktif — akses mengikuti pembayaran') + '</b><small>' + esc(s.ket || '') + '</small></div></label><input type="hidden" name="MODE_DEMO" value="' + (on ? 'aktif' : 'nonaktif') + '"></div>'; }
-  if (PILIHAN_SET[k]) return UI.isian(k, k.replace(/_/g, ' ').toLowerCase(), { nilai: s.nilai, pilihan: PILIHAN_SET[k], bantu: s.ket });
+  if (PILIHAN_SET[k]) { var pil = PILIHAN_SET[k]; if (s.nilai && !pil.some(function (x) { return x[0] === s.nilai; })) pil = pil.concat([[s.nilai, s.nilai]]); return UI.isian(k, k === 'TTS_SUARA' ? 'Suara TTS utama' : k === 'TTS_SUARA_2' ? 'Suara TTS kedua (dialog)' : k.replace(/_/g, ' ').toLowerCase(), { nilai: s.nilai, pilihan: pil, bantu: s.ket }); }
   return UI.isian(k, k.replace(/_/g, ' ').toLowerCase(), { nilai: s.nilai, bantu: s.ket + (s.diubah ? '' : '') });
 }
 Router.daftar('admin/pengaturan', { judul: 'Pengaturan', peran: ['admin'], muat: function () { return [['admin.pengaturan.get', {}], ['admin.integrasi.get', {}]]; }, render: function (ctx) {
@@ -434,7 +519,8 @@ Router.daftar('admin/pengaturan', { judul: 'Pengaturan', peran: ['admin'], muat:
       '<div class="kontrol" style="background:#fff"><span class="ik">' + ik('surat') + '</span><div class="tk"><b>Email (MailApp)</b><small>Sisa kuota hari ini: ' + (ig.email_sisa === null ? 'mode demo' : ig.email_sisa) + ' penerima. Akun gmail.com: 100/hari; Workspace: 1.500/hari.</small></div></div>' +
       '<div class="grid g2">' + UI.isian('kanal', 'Kirim uji ke', { pilihan: [['wa', 'WhatsApp'], ['email', 'Email']] }) + UI.isian('tujuan', 'Nomor/email tujuan') + '</div><button class="tombol" type="button" data-aksi="uji">' + ik('kirim') + 'Kirim pesan uji</button></div>' +
       '<div class="kartu form" id="fgoo"><h3>Login dengan Google</h3><div class="kontrol" style="background:var(--abu)"><span class="ik">' + ik('profil') + '</span><div class="tk"><b>' + (ig.google_client_id ? 'Aktif' : 'Belum aktif') + '</b><small>' + (ig.google_client_id ? esc(ig.google_client_id) : 'Isi OAuth Client ID (jenis Web application) dari Google Cloud Console.') + '</small></div></div>' + UI.isian('GOOGLE_CLIENT_ID', 'Google Client ID', { ph: '1234-abc.apps.googleusercontent.com', atr: ' autocomplete="off" spellcheck="false"', bantu: 'Daftarkan alamat GitHub Pages Anda (tanpa /nama-repo) di Authorized JavaScript origins. Disimpan di Script Properties.' }) + '<div class="baris"><button class="tombol hitam" type="button" data-aksi="simpan-google">Simpan Client ID</button>' + (ig.google_client_id ? '<button class="tombol hantu" type="button" data-aksi="hapus-google">Nonaktifkan</button>' : '') + '</div></div>' +
-      '<div class="kartu" id="klog"><div class="baris rata"><h3>Log aktivitas</h3><button class="tombol kecil" type="button" data-aksi="muat-log">' + ik('segarkan') + 'Muat</button></div><p class="redup kecil" style="margin-top:6px">Perubahan Mode Demo, akses siswa, uji audio, dan login Google.</p><div id="isi-log"></div></div>' +
+      '<div class="kartu form" id="ftts"><h3>Suara Google TTS</h3><div class="kontrol" style="background:var(--abu)"><span class="ik">' + ik('headphones') + '</span><div class="tk"><b>' + (ig.google_tts && ig.google_tts.ada ? 'Aktif' : DEMO ? 'Mode pratinjau (suara diganti nada)' : 'Belum aktif') + '</b><small>' + (ig.google_tts && ig.google_tts.ada ? 'API key: ' + esc(ig.google_tts.samar) : 'Isi API key Google Cloud dengan Cloud Text-to-Speech API dan billing aktif.') + '</small></div></div>' + UI.isian('GOOGLE_TTS_KEY', 'API key baru', { tipe: 'password', ph: 'AIza… (kosongkan bila tidak berubah)', atr: ' autocomplete="off" spellcheck="false"', bantu: 'Batasi key hanya untuk Cloud Text-to-Speech API. Disimpan di Script Properties dan tidak pernah dikirim ke browser.' }) + '<div class="baris" style="flex-wrap:wrap;gap:8px"><button class="tombol hitam" type="button" data-aksi="simpan-tts">Simpan API key</button><button class="tombol" type="button" data-aksi="coba-tts">' + ik('main') + 'Coba suara</button>' + (ig.google_tts && ig.google_tts.ada ? '<button class="tombol hantu" type="button" data-aksi="hapus-tts">Hapus</button>' : '') + '</div><p class="redup kecil">Pilih suara di kartu Audio, lalu buat suara per bab di <a href="#/admin/materi?tab=audio">Materi → Audio & uji</a>.</p></div>' +
+      '<div class="kartu" id="klog"><div class="baris rata"><h3>Log aktivitas</h3><button class="tombol kecil" type="button" data-aksi="muat-log">' + ik('segarkan') + 'Muat</button></div><p class="redup kecil" style="margin-top:6px">Perubahan Mode Demo, akses siswa, uji audio, suara TTS, dan login Google.</p><div id="isi-log"></div></div>' +
       '<div class="kartu form" id="fmig"><h3>Migrasi dari spreadsheet lama</h3><p class="redup kecil">Spreadsheet lama hanya dibaca, tidak diubah. Data dicocokkan berdasarkan nama kolom dan id/email; aman diulang (delta sync sebelum cutover). Harus di akun Google yang sama.</p>' + UI.isian('sumber', 'URL atau ID spreadsheet lama') + '<div class="isian"><label>Tabel</label><div class="baris" style="gap:6px 14px">' + ['Pengguna', 'Kurikulum', 'Kosakata', 'Kanji', 'PolaBunpou', 'BankSoal', 'Tagihan', 'Pembayaran', 'Progres', 'ProfilKemampuan', 'JalurBelajar', 'Ujian'].map(function (t) { return '<label class="cek kecil"><input type="checkbox" name="tabel" value="' + t + '" data-multi="1"> ' + t + '</label>'; }).join('') + '</div></div><div class="baris"><button class="tombol" type="button" data-aksi="pindai-mig">' + ik('cari') + 'Pindai</button><button class="tombol hitam" type="button" data-aksi="jalan-mig">Jalankan migrasi</button></div><div id="hmig"></div></div>' +
       '<div class="kartu"><h3>Tentang</h3><p class="redup kecil" style="margin-top:6px">Backend v' + esc((Sesi.boot && Sesi.boot.versi) || '-') + (DEMO ? ' · mode demo (data di browser)' : ' · respons terakhir ' + API.lastMs + ' ms') + '. Setelah mengedit Google Sheets secara langsung, jalankan fungsi <code>bersihkanCache</code> di editor Apps Script atau tunggu ≤ 1 jam.</p></div></div></div>';
     var f = ctx.el.querySelector('#fset');
@@ -445,6 +531,9 @@ Router.daftar('admin/pengaturan', { judul: 'Pengaturan', peran: ['admin'], muat:
     ctx.aksi({
       'simpan-google': function (b) { var v = (ctx.el.querySelector('[name=GOOGLE_CLIENT_ID]') || {}).value; if (!v) return UI.toast('Isi Client ID dulu.'); b.classList.add('memuat'); T('admin.integrasi.simpan', { rahasia: { GOOGLE_CLIENT_ID: v.trim() } }).then(function () { try { localStorage.removeItem('nalar_gcfg'); } catch (e) { } UI.toast('Login Google aktif', 'ok'); ctx.muatUlang(); }, function (e) { b.classList.remove('memuat'); UI.galat(e); }); },
       'hapus-google': function (b) { UI.yakin('Nonaktifkan login Google?', 'Tombol Google disembunyikan. Akun yang sudah tertaut tetap bisa masuk dengan sandi atau lupa sandi.', 'Nonaktifkan', 'merah').then(function (ok) { if (ok) T('admin.integrasi.simpan', { rahasia: { GOOGLE_CLIENT_ID: '__HAPUS__' } }).then(function () { try { localStorage.removeItem('nalar_gcfg'); } catch (e) { } ctx.muatUlang(); }, UI.galat); }); },
+      'simpan-tts': function (b) { var v = (ctx.el.querySelector('[name=GOOGLE_TTS_KEY]') || {}).value; if (!v) return UI.toast('Isi API key dulu.'); b.classList.add('memuat'); T('admin.integrasi.simpan', { rahasia: { GOOGLE_TTS_KEY: v.trim() } }).then(function () { UI.toast('API key Google TTS disimpan', 'ok'); ctx.muatUlang(); }, function (e) { b.classList.remove('memuat'); UI.galat(e); }); },
+      'hapus-tts': function (b) { UI.yakin('Hapus API key Google TTS?', 'Suara yang sudah dibuat tetap bisa diputar. Pembuatan suara baru berhenti sampai key diisi lagi.', 'Hapus', 'merah').then(function (ok) { if (ok) T('admin.integrasi.simpan', { rahasia: { GOOGLE_TTS_KEY: '__HAPUS__' } }).then(function () { ctx.muatUlang(); }, UI.galat); }); },
+      'coba-tts': function (b) { var sel = ctx.el.querySelector('#fset [name=TTS_SUARA]'); b.classList.add('memuat'); T('admin.tts.coba', { suara: sel ? sel.value : '' }).then(function (r) { b.classList.remove('memuat'); UI.putar(r.url, b); UI.toast('Memutar contoh suara ' + namaSuara(r.suara)); }, function (e) { b.classList.remove('memuat'); UI.galat(e); }); },
       'muat-log': function (b) { b.classList.add('memuat'); Q('admin.log.list', {}, { paksa: true }).then(function (rows) { b.classList.remove('memuat'); ctx.el.querySelector('#isi-log').innerHTML = rows.length ? '<div style="max-height:320px;overflow:auto;margin-top:10px">' + rows.slice(0, 80).map(function (r) { return '<div class="baris rata kecil" style="padding:7px 0;border-bottom:1px solid var(--garis);gap:10px;align-items:flex-start"><span style="flex:1;min-width:0"><b>' + esc(r.aksi) + '</b> · ' + esc(r.oleh || '-') + (r.target ? ' → ' + esc(r.target) : '') + '<br><span class="redup">' + esc(typeof r.detail === 'object' ? JSON.stringify(r.detail) : r.detail) + '</span></span><span class="redup">' + esc(String(r.waktu).slice(5, 16)) + '</span></div>'; }).join('') + '</div>' : '<p class="redup" style="margin-top:8px">Belum ada catatan.</p>'; }, function (e) { b.classList.remove('memuat'); UI.galat(e); }); },
       'simpan-token': function (b) { var v = fi.querySelector('[name=FONNTE_TOKEN]').value; if (!v) return UI.toast('Isi token dulu.'); b.classList.add('memuat'); T('admin.integrasi.simpan', { rahasia: { FONNTE_TOKEN: v } }).then(function () { UI.toast('Token disimpan di Script Properties', 'ok'); ctx.muatUlang(); }, function (e) { b.classList.remove('memuat'); UI.galat(e); }); },
       uji: function (b) { var v = UI.form(fi); b.classList.add('memuat'); Q('admin.integrasi.uji', { kanal: v.kanal, tujuan: v.tujuan }, { paksa: true }).then(function (r) { b.classList.remove('memuat'); UI.toast(r.ok ? 'Pesan uji terkirim' : 'Gagal: ' + r.galat, r.ok ? 'ok' : 'galat'); }, function (e) { b.classList.remove('memuat'); UI.galat(e); }); },
