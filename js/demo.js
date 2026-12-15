@@ -5,7 +5,7 @@
  * logika asli pada tanggal mundur sehingga semua angka konsisten.
  * ===================================================================== */
 var Demo = (function () {
-  var KUNCI = 'nalar_demo_v1', VERSI_DATA = '1.2.0-d', db = { tabel: {}, props: {}, berkas: {}, versi: VERSI_DATA }, idx = {}, cacheMem = {}, geserWaktu = null;
+  var KUNCI = 'nalar_demo_v1', VERSI_DATA = '1.3.0-d', db = { tabel: {}, props: {}, berkas: {}, versi: VERSI_DATA }, idx = {}, cacheMem = {}, geserWaktu = null;
   var simpan = debounce(function () {
     try {
       Object.keys(CC.LOG).forEach(function (t) { var a = db.tabel[t]; if (a && a.length > 2500) db.tabel[t] = a.slice(-2000); });
@@ -117,10 +117,9 @@ function jawabDemo(p, o) {
     geserWaktu = hariLalu(28, 18);
     aksi('siswa.onboarding', budi, { target: 'N5', tgl_ujian: tglUjian, menit_harian: 30, jam_belajar: '19:00' });
     var pl = aksi('placement.mulai', budi, {}); ps = CC.petaSoal();
-    var jaw = {}; pl.soal.forEach(function (q) { jaw[q.id] = String(ps[q.id].kunci_jawaban); });
-    var r = aksi('placement.jawab', budi, { state: pl.state, jawaban: jaw }); jaw = {};
-    r.soal.forEach(function (q, i) { jaw[q.id] = i < 3 ? String(ps[q.id].kunci_jawaban) : '9'; });
-    aksi('placement.jawab', budi, { state: r.state, jawaban: jaw });
+    /* v1.3.0: placement mulai dari N5; Budi pemula → level awal N5 */
+    var jaw = {}; pl.soal.forEach(function (q, i) { jaw[q.id] = i < 3 ? String(ps[q.id].kunci_jawaban) : '9'; });
+    aksi('placement.jawab', budi, { state: pl.state, jawaban: jaw });
     var babUrut = ['N5-01', 'N5-02', 'N5-03'], bi = 0, gagalSekali = {};
     for (var h = 27; h >= 1; h--) {
       if (h % 7 === 3) continue;
@@ -146,7 +145,7 @@ function jawabDemo(p, o) {
     aksi('siswa.onboarding', raka, { target: 'JFT', tgl_ujian: CC.u.hari(new Date(Date.now() + 70 * 864e5)), menit_harian: 25 });
     pl = aksi('placement.mulai', raka, {}); jaw = {}; pl.soal.forEach(function (q, i) { jaw[q.id] = i % 3 ? String(ps[q.id].kunci_jawaban) : (i === 3 ? '?' : '9'); });
     aksi('placement.jawab', raka, { state: pl.state, jawaban: jaw });
-    for (var h2 = 8; h2 >= 1; h2 -= 2) { geserWaktu = hariLalu(h2, 20); kerjakan(raka, { jenis: 'latihan', id_bab: 'N0-01' }, 0.6 + (8 - h2) * 0.04, 480); }
+    for (var h2 = 8; h2 >= 1; h2 -= 2) { geserWaktu = hariLalu(h2, 20); kerjakan(raka, { jenis: 'latihan', id_bab: 'N5-01' }, 0.6 + (8 - h2) * 0.04, 480); }
     /* Sari: baru daftar, belum placement */
     geserWaktu = hariLalu(2, 16); aksi('siswa.onboarding', sari, { target: 'N4', tanpa_tgl: true });
     geserWaktu = null;

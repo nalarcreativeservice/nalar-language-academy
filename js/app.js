@@ -108,7 +108,7 @@ var Shell = {
     var sub = admin ? '' : (b.siswa ? UI.tglPanjang() + (b.siswa.target_harian ? ', <b>' + b.siswa.target_harian + ' pelajaran hari ini</b>' : '') : UI.tglPanjang());
     k.innerHTML = '<div class="salam">' + (admin ? '<div class="logo-n">N</div><div><h1 style="font-size:24px">Nalar Language Academy</h1><div class="sub"><span class="lencana ungu polos">Admin Console</span>' + (DEMO ? ' <span class="lencana abu polos">Mode pratinjau</span>' : '') + (b.setelan && b.setelan.MODE_DEMO !== 'nonaktif' ? ' <a class="lencana kuning polos" href="#/admin/pengaturan" title="Semua siswa berakses penuh tanpa pembayaran">Mode Demo aktif</a>' : '') + '</div></div>'
       : '<div class="logo-bulat">' + ik('topi') + '</div><div style="min-width:0"><h1>Halo, ' + esc(nama) + '</h1><div class="sub">' + sub + (DEMO ? ' <span class="lencana abu polos">Pratinjau</span>' : '') + (Sesi.terkunci() ? ' <a class="lencana kuning polos" href="#/tagihan">' + ik('gembok', 'ik-kecil') + ' Akses terbatas</a>' : '') + '</div></div>') + '</div>' +
-      '<div class="aksi"><button class="pil-bahasa" id="tb-bahasa"><span class="bendera"></span>Bahasa Jepang (N0–N3)' + ik('bawah') + '</button>' +
+      '<div class="aksi"><button class="pil-bahasa" id="tb-bahasa"><span class="bendera"></span>Bahasa Jepang (N5–N3)' + ik('bawah') + '</button>' +
       '<button class="tombol besar sembunyi-hp" id="tb-segar" style="height:50px">' + ik('segarkan') + 'Refresh data</button>' +
       '<button class="tombol besar sembunyi-hp" id="tb-ekspor" style="height:50px">' + ik('unduh') + 'Export</button>' +
       '<button class="bulat hitam" id="tb-tambah" aria-label="Aksi cepat">' + ik('tambah') + '</button><button class="bulat sembunyi-hp" id="tb-grid" aria-label="Semua menu">' + ik('grid9') + '</button>' +
@@ -125,7 +125,7 @@ var Shell = {
     document.getElementById('tb-tambah').onclick = function (e) { Shell.aksiCepat(e.currentTarget); };
     document.getElementById('tb-grid').onclick = function (e) { Shell.semuaMenu(e.currentTarget); };
     document.getElementById('tb-avatar').onclick = function (e) { Shell.menuAkun(e.currentTarget); };
-    document.getElementById('tb-bahasa').onclick = function (e) { UI.pop(e.currentTarget, '<button>' + ik('cek') + 'Bahasa Jepang (N0–N3)</button><button disabled style="opacity:.55">' + ik('jam') + 'Bahasa Inggris · segera</button><button disabled style="opacity:.55">' + ik('jam') + 'Bahasa Korea · segera</button><button disabled style="opacity:.55">' + ik('jam') + 'Bahasa Mandarin · segera</button>'); };
+    document.getElementById('tb-bahasa').onclick = function (e) { UI.pop(e.currentTarget, '<button>' + ik('cek') + 'Bahasa Jepang (N5–N3)</button><button disabled style="opacity:.55">' + ik('jam') + 'Bahasa Inggris · segera</button><button disabled style="opacity:.55">' + ik('jam') + 'Bahasa Korea · segera</button><button disabled style="opacity:.55">' + ik('jam') + 'Bahasa Mandarin · segera</button>'); };
   },
   aksiCepat: function (a) {
     var h = Sesi.admin() ? [['#/admin/soal?baru=1', 'tambah', 'Tambah soal'], ['#/admin/tagihan?tab=terbit', 'uang', 'Terbitkan tagihan'], ['#/admin/siswa?baru=1', 'pengguna', 'Tambah pengguna'], ['#/admin/materi?tab=impor', 'impor', 'Impor CSV']]
@@ -158,7 +158,7 @@ var Shell = {
 
 /* ---------- Masuk, daftar, lupa & atur ulang sandi, verifikasi kwitansi publik */
 function kerangkaAuth(judul, sub, isiKanan) {
-  return '<div class="aplikasi"><div class="auth"><div class="kiri"><div class="baris"><div class="logo-n">N</div><div><h2>Nalar Language Academy</h2><div class="redup kecil">Bimbel privat bahasa Jepang N0–N3 · JFT-Basic & JLPT</div></div></div>' +
+  return '<div class="aplikasi"><div class="auth"><div class="kiri"><div class="baris"><div class="logo-n">N</div><div><h2>Nalar Language Academy</h2><div class="redup kecil">Bimbel privat bahasa Jepang N5–N3 · JFT-Basic & JLPT</div></div></div>' +
     '<div class="maskot-besar" style="border-radius:24px;overflow:hidden">' + UI.maskot() + '</div>' +
     '<div class="tumpuk" style="gap:10px"><div class="rekom">' + ik('target') + '<span>Jalur dan soal disusun sesuai kemampuanmu, naik bab hanya setelah benar-benar menguasai.</span></div><div class="rekom">' + ik('ulang') + '<span>Kesalahan dicatat, diberi remedial, lalu diuji ulang dengan spaced repetition.</span></div><div class="rekom">' + ik('robot') + '<span>AI Sensei siap menjelaskan materi kapan saja.</span></div></div></div>' +
     '<div class="kanan"><div><h1 style="font-size:32px">' + judul + '</h1><p class="redup" style="margin-top:6px;font-size:15px">' + sub + '</p></div>' + isiKanan + '</div></div></div>';

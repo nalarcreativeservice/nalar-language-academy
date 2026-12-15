@@ -7,7 +7,7 @@
  * browser, dan uji Node. Semua akses data lewat CC.env (adaptor).
  * ===================================================================== */
 var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
-CC.VERSI = '1.2.0';
+CC.VERSI = '1.3.0';
 CC.TIDAK_TAHU = '?';   /* nilai jawaban untuk tombol "Saya belum tahu" */
 CC.A = CC.A || {};
 CC._m = {};
@@ -18,7 +18,9 @@ CC.tolak = function (message, fields) { return CC.galat('VALIDATION', message, f
 
 CC.KOMPETENSI = ['hiragana', 'katakana', 'kotoba', 'bunpou', 'kanji', 'dokkai', 'choukai', 'situasi'];
 CC.LABEL_KOMP = { hiragana: 'Hiragana', katakana: 'Katakana', kotoba: 'Kotoba', bunpou: 'Bunpou', kanji: 'Kanji', dokkai: 'Dokkai', choukai: 'Choukai', situasi: 'Situasi' };
-CC.LEVEL = ['N0', 'N5', 'N4', 'N3'];
+/* v1.3.0: level N0 dihapus — siswa mulai dari N5. Data N0 lama tetap di spreadsheet tetapi tidak dipakai. */
+CC.LEVEL = ['N5', 'N4', 'N3'];
+CC.lv = function (l) { return CC.LEVEL.indexOf(l) >= 0 ? l : CC.LEVEL[0]; };
 CC.TARGET = { JFT: 'JFT-Basic', N5: 'JLPT N5', N4: 'JLPT N4', N3: 'JLPT N3', UMUM: 'Belajar umum' };
 CC.LEVEL_TARGET = { JFT: 'N4', N5: 'N5', N4: 'N4', N3: 'N3', UMUM: 'N3' };
 CC.BOBOT = {
@@ -45,9 +47,9 @@ CC.SKEMA = {
   Kosakata: ['id', 'level', 'id_bab', 'kata', 'baca', 'romaji', 'arti_id', 'jenis_kata', 'tema', 'contoh_kalimat', 'status_validasi', 'id_sumber', 'id_audio'],
   Kanji: ['id', 'level', 'id_bab', 'kanji', 'kunyomi', 'onyomi', 'arti_id', 'contoh_kata', 'status_validasi', 'id_sumber'],
   PolaBunpou: ['id', 'level', 'id_bab', 'pola', 'arti_id', 'penjelasan', 'contoh_kalimat', 'status_validasi', 'id_sumber'],
-  Bacaan: ['id', 'level', 'id_bab', 'jenis', 'judul', 'teks', 'terjemahan', 'status_validasi', 'id_sumber'],
+  Bacaan: ['id', 'level', 'id_bab', 'jenis', 'judul', 'teks', 'terjemahan', 'status_validasi', 'id_sumber', 'gambar'],
   Audio: ['id', 'level', 'id_bab', 'jenis', 'judul', 'tautan_drive', 'transkrip', 'durasi_detik', 'sumber_audio', 'status_validasi', 'id_referensi', 'kecepatan', 'pengisi_suara', 'jenis_suara', 'status_uji_kenaturalan', 'skor_kenaturalan', 'skor_kejelasan', 'skor_kecepatan', 'penguji', 'catatan_uji', 'tgl_uji'],
-  BankSoal: ['id', 'tahap', 'level', 'id_bab', 'tag_ujian', 'bagian_ujian', 'tingkat_kesulitan', 'id_referensi', 'id_audio', 'id_bacaan', 'sumber', 'status', 'tipe', 'pertanyaan', 'pilihan', 'kunci_jawaban', 'kompetensi', 'penjelasan', 'dibuat_oleh', 'tgl_dibuat', 'catatan_validasi'],
+  BankSoal: ['id', 'tahap', 'level', 'id_bab', 'tag_ujian', 'bagian_ujian', 'tingkat_kesulitan', 'id_referensi', 'id_audio', 'id_bacaan', 'sumber', 'status', 'tipe', 'pertanyaan', 'pilihan', 'kunci_jawaban', 'kompetensi', 'penjelasan', 'dibuat_oleh', 'tgl_dibuat', 'catatan_validasi', 'format', 'gambar'],
   SumberKonten: ['id', 'judul', 'penerbit_atau_penulis', 'jenis', 'status_lisensi', 'boleh_dipakai_untuk', 'catatan'],
   ProfilKemampuan: ['id', 'id_siswa', 'kompetensi', 'skor', 'jumlah_data', 'tingkat', 'beruntun_benar', 'beruntun_salah', 'tgl_update'],
   JalurBelajar: ['id', 'id_siswa', 'target_ujian', 'tgl_ujian', 'level_saat_ini', 'level_awal', 'urutan_unit', 'dilewati', 'target_harian', 'menit_harian', 'jam_belajar', 'soal_terakhir', 'ditimpa_admin', 'tgl_placement', 'tgl_update', 'level_kompetensi', 'riwayat_placement'],
@@ -631,59 +633,27 @@ CC.buatSeed = function () {
       kompetensi: o.kompetensi, penjelasan: o.penjelasan || '', dibuat_oleh: 'seed', tgl_dibuat: now, catatan_validasi: ''
     }));
   }
-  var romajiAll = S.kanaDasar.concat(S.dakuten.romaji);
-  ['hira', 'kata'].forEach(function (jenis) {
-    var komp = jenis === 'hira' ? 'hiragana' : 'katakana', bab = jenis === 'hira' ? 'N0-01' : 'N0-03';
-    var huruf = S[jenis].split('');
-    huruf.forEach(function (h, i) {
-      var r = S.kanaDasar[i], babH = jenis === 'hira' ? (i < 15 ? 'N0-01' : 'N0-02') : bab;
-      var p = pilihan(r, S.kanaDasar);
-      tambah({ level: 'N0', id_bab: babH, kompetensi: komp, bagian: 'moji_goi', tingkat: i < 15 ? 1 : 2, q: 'Bagaimana cara membaca「' + h + '」?', pilihan: p.pilihan, kunci: p.kunci, penjelasan: h + ' dibaca "' + r + '".' });
-      if (i % 2 === 0) { var p2 = pilihan(h, huruf); tambah({ level: 'N0', id_bab: babH, kompetensi: komp, bagian: 'moji_goi', tingkat: i < 15 ? 1 : 2, q: 'Pilih ' + (jenis === 'hira' ? 'hiragana' : 'katakana') + ' untuk bunyi "' + r + '".', pilihan: p2.pilihan, kunci: p2.kunci, penjelasan: '"' + r + '" ditulis ' + h + '.' }); }
-    });
-    S.dakuten[jenis].split('').forEach(function (h, i) {
-      if (i % 2) return;
-      var r = S.dakuten.romaji[i], p = pilihan(r, romajiAll);
-      tambah({ level: 'N0', id_bab: jenis === 'hira' ? 'N0-02' : 'N0-03', kompetensi: komp, bagian: 'moji_goi', tingkat: 3, q: 'Bagaimana cara membaca「' + h + '」?', pilihan: p.pilihan, kunci: p.kunci, penjelasan: 'Tanda ゛/゜ mengubah bunyi: ' + h + ' = "' + r + '".' });
-    });
-  });
-  S.yoon.hira.forEach(function (h, i) { if (i % 2) return; var p = pilihan(S.yoon.romaji[i], S.yoon.romaji); tambah({ level: 'N0', id_bab: 'N0-02', kompetensi: 'hiragana', bagian: 'moji_goi', tingkat: 3, q: 'Bagaimana cara membaca「' + h + '」?', pilihan: p.pilihan, kunci: p.kunci, penjelasan: 'Huruf kecil ゃ/ゅ/ょ menggabungkan bunyi: ' + h + ' = "' + S.yoon.romaji[i] + '".' }); });
-
-  var arti = hasil.Kosakata.map(function (k) { return k.arti_id; });
-  hasil.Kosakata.forEach(function (k, i) {
-    var lv = k.level, bab = k.id_bab, t = lv === 'N0' ? 1 : (/0[1-3]$/.test(bab) ? 2 : 3);
-    var tanya = k.kata === k.baca ? k.kata : k.kata + '[' + k.baca + ']';
-    var p = pilihan(k.arti_id, arti);
-    tambah({ level: lv, id_bab: bab, kompetensi: 'kotoba', bagian: bab === 'N5-SI' ? 'situasi' : 'moji_goi', tag: bab === 'N5-SI' ? 'JFT' : 'umum', tingkat: t, ref: k.id, q: 'Apa arti「' + tanya + '」?', pilihan: p.pilihan, kunci: p.kunci, penjelasan: k.kata + ' (' + k.romaji + ') = ' + k.arti_id + '.' });
-    if (i % 2 === 0 && lv !== 'N0') {
-      var sejenis = hasil.Kosakata.filter(function (x) { return x.jenis_kata === k.jenis_kata && x.level !== 'N0'; }).map(function (x) { return x.kata === x.baca ? x.kata : x.kata + '[' + x.baca + ']'; });
-      var p2 = pilihan(tanya, sejenis);
-      tambah({ level: lv, id_bab: bab, kompetensi: 'kotoba', bagian: 'moji_goi', tingkat: t + 1, ref: k.id, q: 'Bahasa Jepang untuk "' + k.arti_id + '" adalah …', pilihan: p2.pilihan, kunci: p2.kunci, penjelasan: '"' + k.arti_id + '" = ' + k.kata + ' (' + k.baca + ').' });
-    }
-  });
-  var artiKanji = hasil.Kanji.map(function (k) { return k.arti_id; });
-  var bacaContoh = hasil.Kanji.map(function (k) { var m = k.contoh_kata.match(/\((.+)\)/); return m ? m[1] : ''; }).filter(String);
-  hasil.Kanji.forEach(function (k) {
-    var p = pilihan(k.arti_id, artiKanji);
-    tambah({ level: 'N5', id_bab: k.id_bab, kompetensi: 'kanji', bagian: 'moji_goi', tag: 'JLPT', tingkat: k.id_bab === 'N5-K1' ? 2 : 3, ref: k.id, q: 'Apa arti kanji「' + k.kanji + '」?', pilihan: p.pilihan, kunci: p.kunci, penjelasan: k.kanji + ' = ' + k.arti_id + ' (kun: ' + k.kunyomi + ', on: ' + k.onyomi + ').' });
-    var m = k.contoh_kata.match(/^(.+)\((.+)\)$/);
-    if (m) { var p2 = pilihan(m[2], bacaContoh); tambah({ level: 'N5', id_bab: k.id_bab, kompetensi: 'kanji', bagian: 'moji_goi', tag: 'JLPT', tingkat: k.id_bab === 'N5-K1' ? 3 : 4, ref: k.id, q: 'Bagaimana cara membaca「' + m[1] + '」?', pilihan: p2.pilihan, kunci: p2.kunci, penjelasan: m[1] + ' dibaca ' + m[2] + '.' }); }
-  });
+  /* v1.3.0: soal moji-goi, kanji, situasi, dan dokkai informasi dibuat oleh CC.kontenV13 (Logika_Konten) */
+  var v13 = CC.kontenV13();
   S.soal.forEach(function (s) {
-    var f = s.split('|');
+    var f = s.split('|'); if (CC.K13.diganti[f[0]]) return;
     var ac = acakOpsi(f[6].split(';'), +f[7]);
     tambah({ id: f[0], level: f[1], id_bab: f[2], kompetensi: f[3], tingkat: +f[4], q: f[5], pilihan: ac.pilihan, kunci: ac.kunci, penjelasan: f[8], ref: f[9], bagian: f[3] === 'kotoba' ? 'moji_goi' : (f[3] === 'situasi' ? 'situasi' : 'bunpou'), tag: f[3] === 'situasi' ? 'JFT' : 'JLPT' });
   });
   S.soalRef.forEach(function (s) {
-    var f = s.split('|'), ac2 = acakOpsi(f[7].split(';'), +f[8]);
+    var f = s.split('|'), pb = CC.K13.pilihanBaru[f[0]], ac2 = acakOpsi((pb ? pb[1] : f[7]).split(';'), +f[8]);
     tambah({ id: f[0], level: f[1], id_bab: f[2], kompetensi: f[3], tingkat: +f[4], bacaan: f[3] === 'dokkai' ? f[5] : '', audio: f[3] === 'choukai' ? f[5] : '', ref: f[5], q: f[6], pilihan: ac2.pilihan, kunci: ac2.kunci, penjelasan: f[9], bagian: f[3], tag: 'umum' });
   });
   /* contoh soal buatan AI yang menunggu validasi admin */
   tambah({ id: 'AI-0001', level: 'N5', id_bab: 'N5-06', kompetensi: 'bunpou', bagian: 'bunpou', tingkat: 3, sumber: 'AI', status: 'menunggu_validasi', q: '毎晩[まいばん] 日本語[にほんご]の 本[ほん]（　）読[よ]みます。', pilihan: ['を', 'に', 'で', 'へ'], kunci: '0', penjelasan: 'Objek langsung ditandai を.' });
   tambah({ id: 'AI-0002', level: 'N5', id_bab: 'N5-05', kompetensi: 'bunpou', bagian: 'bunpou', tingkat: 2, sumber: 'AI', status: 'menunggu_validasi', q: '母[はは]（　）デパートへ 行[い]きました。', pilihan: ['と', 'を', 'が', 'の'], kunci: '0', penjelasan: 'と = bersama.' });
-  tambah({ id: 'AI-0003', level: 'N5', id_bab: 'N5-K1', kompetensi: 'kanji', bagian: 'moji_goi', tingkat: 2, sumber: 'AI', status: 'draf', q: 'Bagaimana cara membaca「千円」?', pilihan: ['せんえん', 'せいえん', 'ちえん', 'せんねん'], kunci: '0', penjelasan: '千円 = せんえん.' });
-  hasil.BankSoal = soal;
+  tambah({ id: 'AI-0003', level: 'N5', id_bab: 'N5-K1', kompetensi: 'kanji', bagian: 'moji_goi', tingkat: 2, sumber: 'AI', status: 'draf', q: CC.K13.ai3, pilihan: ['せんえん', 'せいえん', 'ちえん', 'せんねん'], kunci: '0', penjelasan: '千円 = せんえん.' });
+  soal.forEach(function (q) { if (q.id === 'AI-0003') q.format = 'baca'; });
+  hasil.BankSoal = soal.concat(v13.BankSoal);
+  hasil.Bacaan = hasil.Bacaan.concat(v13.Bacaan);
 
+  /* v1.3.0: level N0 tidak dipakai lagi — instalasi baru tidak membuat bab, kosakata, maupun soal N0 */
+  Object.keys(hasil).forEach(function (t) { if (Array.isArray(hasil[t])) hasil[t] = hasil[t].filter(function (r) { return r.level !== 'N0' && !/^N0-/.test(String(t === 'Kurikulum' ? r.id : (r.id_bab || ''))); }); });
   hasil.Pengaturan = Object.keys(CC.DEFAULT_SET).map(function (k) { return CC.lengkapi('Pengaturan', { id: k, nilai: CC.DEFAULT_SET[k], keterangan: CC.KET_SET[k] || '' }); });
   return hasil;
 };
@@ -785,7 +755,6 @@ CC.TAHAP = [
   { id: 'evaluasi', label: 'Evaluasi' }, { id: 'remedial', label: 'Remedial' }
 ];
 CC.BLOK_PLACEMENT = {
-  N0: { hiragana: 5, katakana: 5 },
   N5: { kotoba: 3, bunpou: 3, kanji: 2, dokkai: 1, choukai: 1 },
   N4: { kotoba: 2, bunpou: 4, kanji: 2, dokkai: 1, choukai: 1 },
   N3: { kotoba: 2, bunpou: 5, kanji: 1, dokkai: 1, choukai: 1 }
@@ -800,13 +769,13 @@ CC.SESI_UJIAN = { evaluasi: 1, retensi: 1, simulasi: 1 };
 /* ---------- Pembaca data (memo per permintaan) */
 CC.bab = function () {
   if (!CC._m.bab) {
-    var li = { N0: 0, N5: 1, N4: 2, N3: 3 };
-    CC._m.bab = CC.semua('Kurikulum').slice().sort(function (a, b) { return (li[a.level] - li[b.level]) || (CC.u.num(a.urutan) - CC.u.num(b.urutan)); });
+    var li = { N5: 1, N4: 2, N3: 3 };
+    CC._m.bab = CC.semua('Kurikulum').filter(function (b) { return !!li[b.level]; }).sort(function (a, b) { return (li[a.level] - li[b.level]) || (CC.u.num(a.urutan) - CC.u.num(b.urutan)); });
   }
   return CC._m.bab;
 };
 CC.petaBab = function () { if (!CC._m.petaBab) CC._m.petaBab = CC.peta(CC.bab()); return CC._m.petaBab; };
-CC.soalTerbit = function () { if (!CC._m.soal) CC._m.soal = CC.semua('BankSoal').filter(function (q) { return q.status === 'terbit' && CC.soalAudioOk(q); }); return CC._m.soal; };
+CC.soalTerbit = function () { if (!CC._m.soal) CC._m.soal = CC.semua('BankSoal').filter(function (q) { return q.status === 'terbit' && CC.LEVEL.indexOf(q.level) >= 0 && CC.soalAudioOk(q); }); return CC._m.soal; };
 /* Audio (PRD 5.15): hanya audio bertautan Drive yang lolos uji kenaturalan yang boleh dipakai; tanpa suara browser */
 CC.petaAudio = function () { if (!CC._m.audio) CC._m.audio = CC.peta(CC.semua('Audio')); return CC._m.audio; };
 CC.audioSiap = function (au) {
@@ -880,8 +849,10 @@ CC.urlAudio = function (t) {
 };
 CC.polos = function (s) { return String(s || '').replace(/\[[^\]]*\]/g, ''); };
 CC.soalKlien = function (q, kunci) {
-  var o = { id: q.id, q: q.pertanyaan, p: CC.u.json(q.pilihan, []), k: q.kompetensi, t: CC.u.num(q.tingkat_kesulitan, 1), b: q.bagian_ujian, tipe: q.tipe || 'pg' };
-  if (q.id_bacaan) { var bc = CC.ambil('Bacaan', q.id_bacaan); if (bc) o.bacaan = { judul: bc.judul, teks: bc.teks }; }
+  var o = { id: q.id, q: q.pertanyaan, p: CC.u.json(q.pilihan, []), k: q.kompetensi, t: CC.u.num(q.tingkat_kesulitan, 1), b: q.bagian_ujian, tipe: q.tipe || 'pg', lv: q.level };
+  /* v1.3.0: petunjuk もんだい berbahasa Jepang + gambar soal */
+  if (CC.petunjukSoal) { o.pt = CC.petunjukSoal(q); o.f = o.pt.f; var gs = CC.gambarSoal(q.gambar); if (gs) o.g = gs; }
+  if (q.id_bacaan) { var bc = CC.ambil('Bacaan', q.id_bacaan); if (bc) { o.bacaan = { judul: bc.judul, teks: bc.teks }; var gb = CC.gambarSoal && CC.gambarSoal(bc.gambar); if (gb) o.bacaan.g = gb; } }
   if (q.id_audio) { var au = CC.petaAudio()[q.id_audio]; if (au && CC.audioSiap(au)) o.audio = CC.audioKlien(au, kunci); }
   if (kunci) { o.kunci = String(q.kunci_jawaban); o.jelas = q.penjelasan || ''; }
   return o;
@@ -890,7 +861,7 @@ CC.soalKlien = function (q, kunci) {
 /* ---------- Jalur belajar */
 CC.skorKomp = function (profil, k) { var p = profil[k]; return p && p.jumlah > 0 ? p.skor : 50; };
 CC.susunJalur = function (jalur, profil) {
-  var target = jalur.target_ujian || 'UMUM', idxT = CC.levelIdx(CC.LEVEL_TARGET[target] || 'N3'), idxA = CC.levelIdx(jalur.level_awal || 'N0');
+  var target = jalur.target_ujian || 'UMUM', idxT = CC.levelIdx(CC.LEVEL_TARGET[target] || 'N3'), idxA = CC.levelIdx(CC.lv(jalur.level_awal));
   var bobot = CC.BOBOT[target] || CC.BOBOT.UMUM, urutan = [], lewat = (jalur.lewat || []).slice();
   CC.LEVEL.forEach(function (lv, li) {
     if (li > idxT) return;
@@ -912,7 +883,7 @@ CC.susunJalur = function (jalur, profil) {
 CC.babDasar = function (jalur, b) {
   if (!jalur || !b) return false;
   var lk = CC.u.json(jalur.level_kompetensi, {}), l = lk[b.kompetensi_utama];
-  return !!l && CC.levelIdx(b.level) >= CC.levelIdx(l) && CC.levelIdx(b.level) < CC.levelIdx(jalur.level_awal || 'N0');
+  return !!l && CC.levelIdx(b.level) >= CC.levelIdx(l) && CC.levelIdx(b.level) < CC.levelIdx(CC.lv(jalur.level_awal));
 };
 /* Status tiap bab untuk siswa: dikuasai, ulang, dilewati, sekarang, terkunci, segera */
 CC.statusJalur = function (uid, jalur, progres) {
@@ -945,7 +916,7 @@ CC.perbaruiJalur = function (uid, patch) {
   var sisa = st.daftar.filter(function (x) { return x.st !== 'dikuasai' && x.st !== 'dilewati'; }).length;
   var cur = st.sekarang ? CC.petaBab()[st.sekarang] : null;
   var baris = {
-    id_siswa: uid, target_ujian: j.target_ujian || 'UMUM', tgl_ujian: j.tgl_ujian || '', level_saat_ini: cur ? cur.level : (j.level_awal || 'N0'), level_awal: j.level_awal || '',
+    id_siswa: uid, target_ujian: j.target_ujian || 'UMUM', tgl_ujian: j.tgl_ujian || '', level_saat_ini: cur ? cur.level : CC.lv(j.level_awal), level_awal: j.level_awal || '',
     urutan_unit: JSON.stringify(j.urutan), dilewati: JSON.stringify(j.lewat), target_harian: CC.hitungTargetHarian(j, sisa), menit_harian: j.menit_harian || CC.set('MENIT_HARIAN'),
     jam_belajar: j.jam_belajar || CC.set('JAM_BELAJAR'), soal_terakhir: JSON.stringify(j.terakhir || {}), ditimpa_admin: j.ditimpa_admin || '0', tgl_placement: j.tgl_placement || '', tgl_update: CC.u.waktu(),
     level_kompetensi: j.level_kompetensi || '', riwayat_placement: j.riwayat_placement || ''
@@ -1014,9 +985,9 @@ CC.daftar('placement.info', { roles: ['siswa', 'admin'], fn: function (ctx) {
 CC.daftar('placement.mulai', { roles: ['siswa', 'admin'], fn: function (ctx) {
   var u = ctx.u.id === 'darurat' ? CC.uDarurat() : CC.ambil('Pengguna', ctx.u.id), ul = CC.infoUlangPlacement(u);
   if (!ul.bisa) throw CC.galat('JEDA', 'Placement bisa diulang lagi dalam ' + (ul.sisa_jam > 1 ? ul.sisa_jam + ' jam' : ul.sisa_menit + ' menit') + '.', { sisa_jam: ul.sisa_jam });
-  var blok = CC.blokPlacement('N0', { kecuali: CC.soalPlacementLama(ctx.u.id) });
+  var blok = CC.blokPlacement(CC.LEVEL[0], { kecuali: CC.soalPlacementLama(ctx.u.id) });
   var st = { u: ctx.u.id, l: 0, q: blok.map(function (q) { return q.id; }), h: {}, a: [], m: CC.env.now().getTime(), t: {}, s: {} };
-  return { state: CC.tanda(st), level: 'N0', langkah: 1, total_langkah: CC.LEVEL.length, berhenti_setelah: CC.setNum('BERHENTI_TIDAK_TAHU') || 3, beruntun: {}, berhenti: [], soal: blok.map(function (q) { return CC.soalKlien(q, false); }) };
+  return { state: CC.tanda(st), level: CC.LEVEL[0], langkah: 1, total_langkah: CC.LEVEL.length, berhenti_setelah: CC.setNum('BERHENTI_TIDAK_TAHU') || 3, beruntun: {}, berhenti: [], soal: blok.map(function (q) { return CC.soalKlien(q, false); }) };
 } });
 CC.daftar('placement.jawab', { roles: ['siswa', 'admin'], tulis: true, fn: function (ctx, p) {
   var st = CC.bacaTanda(p.state); if (!st || st.u !== ctx.u.id) throw CC.tolak('Sesi placement tidak valid. Mulai ulang.');
@@ -1051,14 +1022,14 @@ CC.daftar('placement.jawab', { roles: ['siswa', 'admin'], tulis: true, fn: funct
   CC.KOMP_INTI_PLACEMENT.forEach(function (k) { if (st.s[k] !== undefined && st.s[k] < CC.levelIdx(levelAwal)) levelAwal = CC.LEVEL[st.s[k]]; });
   var uid = ctx.u.id, komp = {};
   Object.keys(st.h).forEach(function (l) { Object.keys(st.h[l].k).forEach(function (k) { var x = komp[k] = komp[k] || [0, 0, 0], y = st.h[l].k[k]; x[0] += y[0]; x[1] += y[1]; x[2] += y[2] || 0; }); });
-  var tingkatAwal = { N0: 1, N5: 2, N4: 3, N3: 4 }[levelAwal] || 1, now = CC.u.waktu(), levelKomp = {};
+  /* tingkat awal: pemula yang belum lulus blok N5 mulai dari tingkat 1 */
+  var tingkatAwal = acc < ambang && st.l === 0 ? 1 : ({ N5: 2, N4: 3, N3: 4 }[levelAwal] || 1), now = CC.u.waktu(), levelKomp = {};
   Object.keys(st.s).forEach(function (k) { levelKomp[k] = CC.LEVEL[st.s[k]]; });
   Object.keys(komp).forEach(function (k) {
-    var tk = st.s[k] !== undefined ? Math.max(1, Math.min(tingkatAwal, ({ N0: 1, N5: 2, N4: 3, N3: 4 })[CC.LEVEL[st.s[k]]] || 1)) : tingkatAwal;
+    var tk = st.s[k] !== undefined ? Math.max(1, Math.min(tingkatAwal, st.s[k] + 1)) : tingkatAwal;
     CC.simpanBaris('ProfilKemampuan', uid + '|' + k, { id_siswa: uid, kompetensi: k, skor: Math.round(komp[k][0] / komp[k][1] * 100), jumlah_data: komp[k][1], tingkat: tk, beruntun_benar: 0, beruntun_salah: 0, tgl_update: now });
   });
   var lewat = [];
-  if (levelAwal === 'N0') CC.bab().forEach(function (b) { var x = komp[b.kompetensi_utama]; if (b.level === 'N0' && x && x[1] >= 4 && x[0] === x[1] && b.kompetensi_utama !== 'kotoba') lewat.push(b.id); });
   var total = st.a.length, benar = st.a.filter(function (x) { return x[2] === 1; }).length, nTT = st.a.filter(function (x) { return x[2] === 2; }).length, nilai = total ? Math.round(benar / total * 100) : 0;
   var jLama = CC.jalurSiswa(uid), riw = CC.riwayatPlacement(jLama);
   riw.push({ t: now, l: levelAwal, n: nilai, tt: nTT, s: total - benar - nTT, q: total, ids: st.a.map(function (x) { return x[0]; }) });
@@ -1097,10 +1068,10 @@ CC.pilihDari = function (pool, n, profil, sudah, terakhir, batasHari) {
   return hasil;
 };
 CC.rencanaSoal = function (uid, o) {
-  var jalur = CC.jalurSiswa(uid) || { target_ujian: 'UMUM', level_saat_ini: 'N0', terakhir: {}, lewat: [] };
+  var jalur = CC.jalurSiswa(uid) || { target_ujian: 'UMUM', level_saat_ini: CC.LEVEL[0], terakhir: {}, lewat: [] };
   var profil = CC.profil(uid), progres = CC.progresSiswa(uid), semua = CC.soalTerbit(), ps = CC.petaSoal(), hari = CC.u.hari();
   var n = o.jumlah || CC.setNum('JUMLAH_SOAL_LATIHAN'), sudah = {}, terakhir = jalur.terakhir || {}, batas = CC.setNum('NO_ULANG_HARI');
-  var lvl = o.level || jalur.level_saat_ini || 'N0', komp = o.komp || null;
+  var lvl = CC.lv(o.level || jalur.level_saat_ini), komp = o.komp || null;
   var cocokKomp = function (q) { return !komp || komp.indexOf(q.kompetensi) >= 0; };
   var log = CC.logSiswa(uid).filter(function (r) { return r.status !== 'selesai'; }).sort(function (a, b) { return String(a.tgl_ulang_berikutnya).localeCompare(String(b.tgl_ulang_berikutnya)); });
   var remedialPool = log.map(function (r) { return ps[r.id_soal]; }).filter(function (q) { return q && q.status === 'terbit' && cocokKomp(q); });
@@ -1144,7 +1115,7 @@ CC.paketSimulasi = function (target, simpan) {
   str.bagian.forEach(function (bg) {
     var ids = (pk.bagian[bg.id] || []).slice(), ada = ids.filter(function (id) { return terbit[id]; }).length;
     if (ada < bg.soal) {
-      var c = CC.soalTerbit().filter(function (q) { return bg.komp.indexOf(q.kompetensi) >= 0 && CC.levelIdx(q.level) <= idxT && CC.levelIdx(q.level) >= 1 && !dipakai[q.id] && (target !== 'JFT' || q.tag_ujian !== 'JLPT' || q.kompetensi !== 'kanji'); });
+      var c = CC.soalTerbit().filter(function (q) { return bg.komp.indexOf(q.kompetensi) >= 0 && CC.levelIdx(q.level) <= idxT && !dipakai[q.id] && (target !== 'JFT' || q.tag_ujian !== 'JLPT' || q.kompetensi !== 'kanji'); });
       c.sort(function (x, y) { return ((x.level === lvT ? 0 : 1) - (y.level === lvT ? 0 : 1)) || String(CC.u.hash(target + '|' + x.id)).localeCompare(String(CC.u.hash(target + '|' + y.id))); });
       var tambah = c.slice(0, bg.soal - ada);
       if (tambah.length) { tambah.forEach(function (q) { ids.push(q.id); dipakai[q.id] = 1; }); ubah = true; }
@@ -1191,8 +1162,8 @@ CC.daftar('sesi.mulai', { roles: ['siswa', 'admin'], belajar: true, tulis: true,
     if (jenis === 'evaluasi') batas = Math.max(5, hasil.soal.length) * 90;
   } else if (jenis === 'bagian') {
     var bg = CC.BAGIAN_PRAKTIK.filter(function (x) { return x.id === p.bagian; })[0]; if (!bg) throw CC.tolak('Bagian ujian tidak dikenal.');
-    var tg = String(p.target || '').toUpperCase(), jl = CC.jalurSiswa(uid), cur = jl ? (jl.level_saat_ini || 'N0') : 'N0';
-    var lvl = (tg === 'N5' || tg === 'N4' || tg === 'N3') ? tg : ((cur === 'N0' && bg.id !== 'moji_goi') ? 'N5' : cur);
+    var tg = String(p.target || '').toUpperCase(), jl = CC.jalurSiswa(uid), cur = CC.lv(jl ? jl.level_saat_ini : '');
+    var lvl = (tg === 'N5' || tg === 'N4' || tg === 'N3') ? tg : cur;
     if (tg === 'JFT' && CC.levelIdx(lvl) > CC.levelIdx('N4')) lvl = 'N4';
     hasil = CC.rencanaSoal(uid, { komp: bg.komp, level: lvl, jumlah: p.jumlah || CC.setNum('JUMLAH_SOAL_LATIHAN'), mode: 'campur' });
     judul = 'Latihan ' + bg.judul;
@@ -1371,7 +1342,7 @@ CC.kanaBab = function (id) {
   return out;
 };
 CC.tahapBab = function (b, isi) {
-  var ada = { retensi: !!isi.sebelumnya, pengantar: true, kotoba: isi.kosakata.length > 0 || isi.kana.length > 0 || isi.kanji.length > 0, bunpou: isi.bunpou.length > 0, kaiwa: b.level !== 'N0' && b.jenis_bab !== 'pelengkap', choukai_dokkai: isi.audio.length > 0 || isi.bacaan.length > 0, evaluasi: true, remedial: true };
+  var ada = { retensi: !!isi.sebelumnya, pengantar: true, kotoba: isi.kosakata.length > 0 || isi.kana.length > 0 || isi.kanji.length > 0, bunpou: isi.bunpou.length > 0, kaiwa: b.jenis_bab !== 'pelengkap', choukai_dokkai: isi.audio.length > 0 || isi.bacaan.length > 0, evaluasi: true, remedial: true };
   return CC.TAHAP.filter(function (t) { return ada[t.id]; });
 };
 CC.daftar('bab.detail', { roles: ['siswa', 'admin'], belajar: true, fn: function (ctx, p) {
@@ -1623,7 +1594,7 @@ CC.daftar('auth.boot', { roles: ['siswa', 'admin'], fn: function (ctx) {
     var j = CC.jalurSiswa(u.id), tg = CC.cari('Tagihan', function (t) { return t.id_siswa === u.id && (t.status === 'terbit' || t.status === 'menunggu_verifikasi'); });
     var telat = tg.filter(function (t) { return t.status === 'terbit' && t.jatuh_tempo && t.jatuh_tempo < hari; }).length;
     var due = CC.logSiswa(u.id).filter(function (r) { return r.status !== 'selesai' && r.tgl_ulang_berikutnya <= hari; }).length;
-    out.siswa = { akses: CC.aksesSiswa(u), ulang_placement: CC.infoUlangPlacement(u), lengkapi_profil: !u.no_wa, onboarding: !!j && !!u.no_wa, placement: !!(j && j.tgl_placement), level: j ? j.level_saat_ini : 'N0', target: j ? j.target_ujian : '', target_label: j ? CC.TARGET[j.target_ujian] : '', target_harian: j ? CC.u.num(j.target_harian) : 0, tagihan_aktif: tg.filter(function (t) { return t.status === 'terbit'; }).length, tagihan_terlambat: telat, review_hari_ini: due };
+    out.siswa = { akses: CC.aksesSiswa(u), ulang_placement: CC.infoUlangPlacement(u), lengkapi_profil: !u.no_wa, onboarding: !!j && !!u.no_wa, placement: !!(j && j.tgl_placement), level: CC.lv(j ? j.level_saat_ini : ''), target: j ? j.target_ujian : '', target_label: j ? CC.TARGET[j.target_ujian] : '', target_harian: j ? CC.u.num(j.target_harian) : 0, tagihan_aktif: tg.filter(function (t) { return t.status === 'terbit'; }).length, tagihan_terlambat: telat, review_hari_ini: due };
     if (telat) out.notif.push({ jenis: 'bahaya', judul: telat + ' tagihan terlambat', teks: 'Segera lakukan pembayaran dan unggah bukti.', href: '#/tagihan' });
     if (due) out.notif.push({ jenis: 'info', judul: due + ' soal siap direview', teks: 'Jadwal spaced repetition hari ini.', href: '#/latihan' });
     if (j && !j.tgl_placement) out.notif.push({ jenis: 'info', judul: 'Placement test belum dikerjakan', teks: 'Kerjakan agar jalur belajar sesuai kemampuan.', href: '#/placement' });
@@ -1834,7 +1805,7 @@ CC.STRATEGI = {
   choukai: 'Dengarkan dialog dua kali: pertama inti, kedua detail angka dan tempat.',
   situasi: 'Latih ungkapan konbini, stasiun, dan klinik dengan bermain peran.'
 };
-CC.KOMP_LEVEL = { N0: ['hiragana', 'katakana', 'kotoba'], N5: ['kotoba', 'bunpou', 'kanji', 'choukai', 'dokkai', 'situasi'], N4: ['kotoba', 'bunpou', 'kanji', 'choukai', 'dokkai', 'situasi'], N3: ['kotoba', 'bunpou', 'kanji', 'choukai', 'dokkai'] };
+CC.KOMP_LEVEL = { N5: ['kotoba', 'bunpou', 'kanji', 'choukai', 'dokkai', 'situasi'], N4: ['kotoba', 'bunpou', 'kanji', 'choukai', 'dokkai', 'situasi'], N3: ['kotoba', 'bunpou', 'kanji', 'choukai', 'dokkai'] };
 CC.HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
 CC.rencanaMingguan = function (level, target, profil, menitHarian) {
@@ -1861,7 +1832,7 @@ CC.jadwalHariIni = function (uid, j, stJ, log, progres) {
     var k = Object.keys(hit).sort(function (a, b) { return hit[b] - hit[a]; })[0];
     tambah('Remedial ' + (CC.LABEL_KOMP[k] || k), 'target', '#/kerjakan?jenis=remedial&kompetensi=' + k, 15);
   }
-  if (item.length < 3) tambah('Latihan ' + (cur && cur.level === 'N0' ? 'kana' : 'kanji') + ' 10 soal', 'pen', '#/kerjakan?jenis=bagian&bagian=moji_goi', 10);
+  if (item.length < 3) tambah('Latihan kanji 10 soal', 'pen', '#/kerjakan?jenis=bagian&bagian=moji_goi', 10);
   return item;
 };
 
@@ -1869,12 +1840,12 @@ CC.daftar('dash.data', { roles: ['siswa', 'admin'], fn: function (ctx, p) {
   var uid = CC.siswaId(ctx, p), j = CC.jalurSiswa(uid);
   if (!j) return { onboarding: false, akses: CC.aksesSiswa(uid) };
   var progres = CC.progresSiswa(uid), stJ = CC.statusJalur(uid, j, progres), profil = CC.profil(uid), s = CC.statSiswa(uid), log = CC.logSiswa(uid), pb = CC.petaBab();
-  var level = j.level_saat_ini || 'N0', perLevel = {};
+  var level = CC.lv(j.level_saat_ini), perLevel = {};
   stJ.daftar.forEach(function (x) { var o = perLevel[x.b.level] = perLevel[x.b.level] || { total: 0, tuntas: 0 }; o.total++; if (x.st === 'dikuasai' || x.st === 'dilewati') o.tuntas++; });
   function garis(fn) { var g = s.riwayat.filter(fn).slice(-8).map(function (r) { return r.n; }); return g.length > 1 ? g : [40, 55, 50, 62, 70]; }
   var lv = perLevel[level] || { total: 0, tuntas: 0 };
   var komps = Object.keys(profil).filter(function (k) { return profil[k].jumlah > 0; }).sort(function (a, b) { return profil[a].skor - profil[b].skor; });
-  var lemah = komps[0] || (level === 'N0' ? 'hiragana' : 'kotoba'), kuat = komps[komps.length - 1];
+  var lemah = komps[0] || 'kotoba', kuat = komps[komps.length - 1];
   var retensi = Object.keys(progres).map(function (k) { return progres[k].nilai_retensi; }).filter(function (v) { return v !== '' && v !== undefined; }).map(Number);
   var kartu = [
     { judul: 'Penguasaan ' + level, label: lv.tuntas + '/' + lv.total + ' bab', persen: lv.total ? Math.round(lv.tuntas / lv.total * 100) : 0, garis: garis(function (r) { return r.j === 'evaluasi' || r.j === 'latihan'; }), strategi: stJ.sekarang ? 'Selesaikan ' + pb[stJ.sekarang].judul_bab + ' sampai evaluasi ≥ ' + CC.set('AMBANG_LULUS') + '%.' : 'Semua bab level ini tuntas.', warna: 'peach' },
@@ -2258,7 +2229,7 @@ CC.daftar('admin.ai.uji', { roles: ['admin'], fn: function (ctx, p) {
 CC.daftar('admin.ai.buatSoal', { roles: ['admin'], kunciSendiri: true, fn: function (ctx, p) {
   var level = CC.LEVEL.indexOf(p.level) >= 0 ? p.level : 'N5', komp = CC.KOMPETENSI.indexOf(p.kompetensi) >= 0 ? p.kompetensi : 'bunpou', n = Math.max(1, Math.min(10, CC.u.num(p.jumlah, 5))), tk = Math.max(1, Math.min(5, CC.u.num(p.tingkat, 2)));
   var hasil = CC.panggilAI('buat_soal', { sistem: 'Kamu penulis soal bahasa Jepang orisinal untuk pelajar Indonesia. Jangan menyalin soal dari buku atau ujian resmi.', json: true, maks: 1800,
-    prompt: 'Buat ' + n + ' soal pilihan ganda ORISINAL kompetensi ' + komp + ' level JLPT ' + level + ' tingkat kesulitan ' + tk + ' dari 5. Untuk furigana pakai format 漢字[かんじ]. Balas HANYA JSON array: [{"pertanyaan":"...","pilihan":["A","B","C","D"],"kunci":0,"penjelasan":"bahasa Indonesia, maks 25 kata"}]' });
+    prompt: 'Buat ' + n + ' soal pilihan ganda ORISINAL kompetensi ' + komp + ' level JLPT ' + level + ' tingkat kesulitan ' + tk + ' dari 5. Gaya soal ujian JLPT: kalimat soal dan pilihan jawaban SELURUHNYA berbahasa Jepang (jangan menulis "Apa arti…" atau perintah berbahasa Indonesia; petunjuk もんだい ditambahkan aplikasi). Untuk cara baca/penulisan, tandai kata sasaran dengan __kata__ (garis bawah); untuk isian pakai （　）. Untuk furigana pakai format 漢字[かんじ], tetapi jangan beri furigana pada kata sasaran. Balas HANYA JSON array: [{"pertanyaan":"...","pilihan":["A","B","C","D"],"kunci":0,"penjelasan":"bahasa Indonesia, maks 25 kata"}]' });
   if (!hasil.ok) { CC.tulis(function () { CC.catatAI('buat_soal', ctx.u.id, hasil, { fallback: hasil.alasan }); }); throw CC.tolak(hasil.alasan === 'tanpa_ai' ? 'Mode tanpa AI aktif.' : 'Penyedia AI tidak tersedia: ' + ((hasil.log[0] || {}).g || hasil.alasan)); }
   var arr = CC.ambilJson(hasil.teks); if (!arr || !arr.length) arr = [];
   var bersih = arr.filter(function (x) { return x && x.pertanyaan && x.pilihan && x.pilihan.length === 4 && CC.u.num(x.kunci, -1) >= 0 && CC.u.num(x.kunci) < 4; }).slice(0, n);
@@ -2548,7 +2519,7 @@ CC.daftar('admin.ringkas', { roles: ['admin'], fn: function () {
   var grup = {}; CC.cari('Pembayaran', function (x) { return x.status_verifikasi === 'menunggu'; }).forEach(function (x) { grup[x.grup_bayar] = 1; });
   var soal = CC.semua('BankSoal'), perLevel = {};
   soal.forEach(function (q) { if (q.status !== 'terbit') return; perLevel[q.level] = (perLevel[q.level] || 0) + 1; });
-  var g = CC.globalHari(), lvl = {}; CC.semua('JalurBelajar').forEach(function (j) { lvl[j.level_saat_ini || 'N0'] = (lvl[j.level_saat_ini || 'N0'] || 0) + 1; });
+  var g = CC.globalHari(), lvl = {}; CC.semua('JalurBelajar').forEach(function (j) { var l = CC.lv(j.level_saat_ini); lvl[l] = (lvl[l] || 0) + 1; });
   return {
     siswa: { total: siswa.length, aktif: siswa.filter(function (u) { return u.status === 'aktif'; }).length, aktif7: aktif7, per_level: lvl },
     keuangan: { lunas_bulan_ini: lunasBulan, tunggakan: tunggakan, terlambat: nTelat, verifikasi: Object.keys(grup).length },
@@ -2586,7 +2557,7 @@ CC.daftar('admin.konten.simpan', { roles: ['admin'], tulis: true, fn: function (
 CC.daftar('admin.konten.hapus', { roles: ['admin'], tulis: true, fn: function (ctx, p) { var k = CC.ambil('Konten', p.id); if (!k) throw CC.tolak('Tidak ditemukan.'); CC.ubah('Konten', p.id, { id_bab: 'ARSIP-' + k.id_bab }); return { ok: true }; } });
 
 /* ---------- Bank soal */
-CC.soalAdmin = function (q, petaBab) { return { id: q.id, level: q.level, id_bab: q.id_bab, bab: q.id_bab && petaBab[q.id_bab] ? petaBab[q.id_bab].judul_bab : '', kompetensi: q.kompetensi, bagian: q.bagian_ujian, tag: q.tag_ujian, tingkat: CC.u.num(q.tingkat_kesulitan, 1), sumber: q.sumber, status: q.status, pertanyaan: q.pertanyaan, pilihan: CC.u.json(q.pilihan, []), kunci: String(q.kunci_jawaban), penjelasan: q.penjelasan, id_audio: q.id_audio, id_bacaan: q.id_bacaan, id_referensi: q.id_referensi, catatan: q.catatan_validasi, dibuat_oleh: q.dibuat_oleh, tgl: q.tgl_dibuat }; };
+CC.soalAdmin = function (q, petaBab) { return { id: q.id, level: q.level, id_bab: q.id_bab, bab: q.id_bab && petaBab[q.id_bab] ? petaBab[q.id_bab].judul_bab : '', kompetensi: q.kompetensi, bagian: q.bagian_ujian, tag: q.tag_ujian, tingkat: CC.u.num(q.tingkat_kesulitan, 1), sumber: q.sumber, status: q.status, pertanyaan: q.pertanyaan, pilihan: CC.u.json(q.pilihan, []), kunci: String(q.kunci_jawaban), penjelasan: q.penjelasan, id_audio: q.id_audio, id_bacaan: q.id_bacaan, id_referensi: q.id_referensi, catatan: q.catatan_validasi, dibuat_oleh: q.dibuat_oleh, tgl: q.tgl_dibuat, format: q.format || '', format_auto: CC.formatSoal ? CC.formatSoal(q) : '', gambar: q.gambar || '', g: CC.gambarSoal ? CC.gambarSoal(q.gambar) : null }; };
 CC.daftar('admin.soal.list', { roles: ['admin'], fn: function (ctx, p) {
   var pb = CC.petaBab(), semua = CC.semua('BankSoal'), hit = { draf: 0, menunggu_validasi: 0, terbit: 0, ditolak: 0 }, q = String(p.q || '').toLowerCase();
   semua.forEach(function (x) { if (hit[x.status] !== undefined) hit[x.status]++; });
@@ -2610,12 +2581,13 @@ CC.validasiSoal = function (p) {
   if (!CC.u.teks(p.pertanyaan)) f.pertanyaan = 'Wajib diisi';
   if (pil.length < 2) f.pilihan = 'Minimal 2 pilihan';
   var k = CC.u.num(p.kunci, -1); if (k < 0 || k >= pil.length) f.kunci = 'Pilih kunci jawaban';
+  if (p.gambar && CC.gambarSoal && !CC.gambarSoal(p.gambar)) f.gambar = 'Gunakan tautan Google Drive, tautan https, atau img/soal/nama.svg';
   if (Object.keys(f).length) throw CC.tolak('Periksa isian soal.', f);
   return pil;
 };
 CC.daftar('admin.soal.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
   var pil = CC.validasiSoal(p), ada = p.id ? CC.ambil('BankSoal', p.id) : null;
-  var o = { tahap: p.kompetensi, level: p.level, id_bab: CC.u.teks(p.id_bab, 20), tag_ujian: CC.u.teks(p.tag, 30) || 'umum', bagian_ujian: CC.u.teks(p.bagian, 30) || (p.kompetensi === 'kotoba' || p.kompetensi === 'kanji' || p.kompetensi === 'hiragana' || p.kompetensi === 'katakana' ? 'moji_goi' : p.kompetensi), tingkat_kesulitan: Math.max(1, Math.min(5, CC.u.num(p.tingkat, 2))), id_audio: CC.u.teks(p.id_audio, 20), id_bacaan: CC.u.teks(p.id_bacaan, 20), tipe: 'pg', pertanyaan: CC.u.teks(p.pertanyaan, 600), pilihan: JSON.stringify(pil), kunci_jawaban: String(CC.u.num(p.kunci)), kompetensi: p.kompetensi, penjelasan: CC.u.teks(p.penjelasan, 600) };
+  var o = { tahap: p.kompetensi, level: p.level, id_bab: CC.u.teks(p.id_bab, 20), tag_ujian: CC.u.teks(p.tag, 30) || 'umum', bagian_ujian: CC.u.teks(p.bagian, 30) || (p.kompetensi === 'kotoba' || p.kompetensi === 'kanji' || p.kompetensi === 'hiragana' || p.kompetensi === 'katakana' ? 'moji_goi' : p.kompetensi), tingkat_kesulitan: Math.max(1, Math.min(5, CC.u.num(p.tingkat, 2))), id_audio: CC.u.teks(p.id_audio, 20), id_bacaan: CC.u.teks(p.id_bacaan, 20), tipe: 'pg', pertanyaan: CC.u.teks(p.pertanyaan, 600), pilihan: JSON.stringify(pil), kunci_jawaban: String(CC.u.num(p.kunci)), kompetensi: p.kompetensi, penjelasan: CC.u.teks(p.penjelasan, 600), format: CC.FORMAT_SOAL && CC.FORMAT_SOAL[p.format] ? p.format : '', gambar: CC.u.teks(p.gambar, 700) };
   if (ada) { if (ada.sumber === 'AI' && ada.status !== 'terbit') o.status = 'menunggu_validasi'; CC.ubah('BankSoal', p.id, o); return { id: p.id }; }
   o.id = CC.id('Q'); o.sumber = 'manual'; o.status = p.status === 'terbit' ? 'terbit' : 'draf'; o.dibuat_oleh = ctx.u.id; o.tgl_dibuat = CC.u.waktu();
   CC.tambah('BankSoal', o); return { id: o.id };
@@ -2694,6 +2666,16 @@ CC.daftar('admin.audio.unggah', { roles: ['admin'], kunciSendiri: true, fn: func
   });
 } });
 
+/* Gambar soal / bacaan (v1.3.0): disimpan di Drive folder Materi/Gambar, dapat dilihat siapa saja yang punya tautan */
+CC.daftar('admin.gambar.unggah', { roles: ['admin'], kunciSendiri: true, fn: function (ctx, p) {
+  var b = p.berkas || {}, mime = String(b.mime || '');
+  if (!/^image\/(png|jpeg|jpg|webp|gif|svg\+xml)$/.test(mime)) throw CC.tolak('Format gambar harus PNG, JPG, WEBP, GIF, atau SVG.');
+  if (String(b.data || '').length > 4e6) throw CC.tolak('Gambar maksimal ±3 MB. Kecilkan dulu ukurannya.');
+  var idBerkas = CC.env.simpanBerkas({ folder: 'GAMBAR', nama: ('soal_' + CC.u.hari() + '_' + (b.nama || 'gambar')).slice(0, 90), mime: mime, data: b.data });
+  var tautan = 'https://drive.google.com/thumbnail?id=' + idBerkas + '&sz=w1000';
+  return CC.tulis(function () { CC.catat(ctx.u.id, 'gambar.unggah', idBerkas, { nama: CC.u.teks(b.nama, 80) }); return { id: idBerkas, tautan: tautan, pesan: 'Gambar tersimpan di Drive. Tautan sudah diisikan ke kolom gambar.' }; });
+} });
+
 /* ---------- Impor CSV: pindai dulu (dryRun), data masuk berstatus menunggu */
 CC.parseCsv = function (teks) {
   var rows = [], row = [], sel = '', kutip = false, s = String(teks || '').replace(/^﻿/, '');
@@ -2722,7 +2704,7 @@ CC.daftar('admin.impor', { roles: ['admin'], tulis: true, fn: function (ctx, p) 
   rows.slice(1).forEach(function (r, i) {
     var o = {}; head.forEach(function (h, j) { if (kolomSah.indexOf(h) >= 0 && h !== 'id') o[h] = CC.u.teks(r[j], 4000); });
     var kosong = d.wajib.filter(function (k) { return !o[k]; });
-    if (o.level && CC.LEVEL.indexOf(String(o.level).toUpperCase()) < 0) kosong.push('level (N0/N5/N4/N3)'); else if (o.level) o.level = String(o.level).toUpperCase();
+    if (o.level && CC.LEVEL.indexOf(String(o.level).toUpperCase()) < 0) kosong.push('level (N5/N4/N3)'); else if (o.level) o.level = String(o.level).toUpperCase();
     if (t === 'BankSoal') {
       var pil = String(o.pilihan || '').split('|').map(function (x) { return x.trim(); }).filter(String);
       var kj = String(o.kunci_jawaban || '').trim().toUpperCase(), ki = /^[A-D]$/.test(kj) ? kj.charCodeAt(0) - 65 : CC.u.num(kj, -1);
@@ -3008,4 +2990,522 @@ CC.daftar('admin.audio.ujiBab', { roles: ['admin'], tulis: true, fn: function (c
   rows.forEach(function (a) { CC.ubah('Audio', a.id, { status_uji_kenaturalan: lulus ? 'lulus' : 'ditolak', skor_kenaturalan: nat, skor_kejelasan: jel, skor_kecepatan: kec, penguji: penguji, catatan_uji: catatan, tgl_uji: tgl }); });
   CC.catat(ctx.u.id, 'audio.uji_bab', b.id, { jumlah: rows.length, skor: nat, lulus: lulus, didengar: CC.u.num(p.didengar) });
   return { diuji: rows.length, lulus: lulus, ambang: ambang, pesan: lulus ? rows.length + ' audio bab ini lulus uji dan langsung terdengar oleh siswa.' : 'Nilai kenaturalan di bawah ' + ambang + '. ' + rows.length + ' audio ditolak; ganti suara di Pengaturan lalu buat ulang.' };
+} });
+
+/* =====================================================================
+ * Konten soal v1.3.0 — format ala JLPT, petunjuk berbahasa Jepang, gambar soal,
+ * soal moji-goi tanpa "Apa arti", dokkai & situasi bergambar, serta pembaruan
+ * konten untuk spreadsheet yang sudah berjalan (setup / tombol admin).
+ * Data di sini disimpan di CC.K13 (bukan CC.SEED) agar urutan berkas di
+ * editor Apps Script tidak berpengaruh.
+ * ===================================================================== */
+var CC = (typeof CC !== 'undefined' && CC) ? CC : {}; CC.A = CC.A || {}; CC.daftar = CC.daftar || function (n, d) { CC.A[n] = d; };
+
+CC.VERSI_KONTEN = '1.3.0';
+
+/* ---------- Format soal & petunjuk (もんだい) */
+CC.FORMAT_SOAL = {
+  baca: 'Cara baca (もんだい 読み)', tulis: 'Penulisan (もんだい 表記)', konteks: 'Isian konteks (もんだい 文脈)', gambar: 'Soal bergambar',
+  arti: 'Kesamaan arti (もんだい 言い換え)', bunpou: 'Tata bahasa (文法)', urut: 'Susun kalimat ★ (並べ替え)', dokkai: 'Bacaan (読解)',
+  info: 'Cari informasi: jadwal/pengumuman (情報検索)', situasi: 'Situasi di Jepang (場面)', choukai: 'Choukai (聴解)', umum: 'Umum'
+};
+CC.LABEL_FORMAT = { baca: '読[よ]み', tulis: '表記[ひょうき]', konteks: '文脈[ぶんみゃく]', gambar: '絵[え]', arti: '言[い]い換[か]え', bunpou: '文法[ぶんぽう]', urut: '並[なら]べ替[か]え', dokkai: '読解[どっかい]', info: '情報[じょうほう]', situasi: '場面[ばめん]', choukai: '聴解[ちょうかい]', umum: 'もんだい' };
+/* Tiga ragam bahasa petunjuk: n5 (hiragana, berspasi), n4 (kanji dasar + furigana), n3 (gaya ujian ～なさい). */
+CC.PETUNJUK = (function () {
+  var p5 = '1・2・3・4から いちばん いい ものを ひとつ えらんで ください。', p4 = '1・2・3・4から いちばん いい ものを 一[ひと]つ えらんで ください。', p3 = '1・2・3・4から一[ひと]つ選[えら]びなさい。';
+  var g = '__　　__';
+  return {
+    baca: { n5: g + 'の ことばは ひらがなで どう かきますか。' + p5, n4: g + 'の 言葉[ことば]は ひらがなで どう 書[か]きますか。' + p4, n3: g + 'の言葉[ことば]の読[よ]み方[かた]として最[もっと]もよいものを、' + p3, id: 'Bagaimana kata bergaris bawah ditulis dengan hiragana (cara bacanya)?' },
+    tulis: { n5: g + 'の ことばは どう かきますか。' + p5, n4: g + 'の 言葉[ことば]は どう 書[か]きますか。' + p4, n3: g + 'の言葉[ことば]を漢字[かんじ]で書[か]くとき、最[もっと]もよいものを、' + p3, id: 'Bagaimana kata bergaris bawah ditulis dengan kanji atau katakana?' },
+    konteks: { n5: '（　）に なにを いれますか。' + p5, n4: '（　）に 何[なに]を 入[い]れますか。' + p4, n3: '（　）に入[い]れるのに最[もっと]もよいものを、' + p3, id: 'Kata apa yang paling tepat untuk mengisi （　）?' },
+    gambar: { n5: 'えを みて、こたえて ください。' + p5, n4: '絵[え]を 見[み]て、答[こた]えて ください。' + p4, n3: '絵[え]を見[み]て、最[もっと]もよいものを、' + p3, id: 'Lihat gambarnya, lalu pilih jawaban yang paling tepat.' },
+    arti: { n5: g + 'の ぶんと だいたい おなじ いみの ぶんが あります。' + p5, n4: g + 'の 文[ぶん]と だいたい 同[おな]じ 意味[いみ]の 文[ぶん]が あります。' + p4, n3: g + 'に意味[いみ]が最[もっと]も近[ちか]いものを、' + p3, id: 'Pilih kalimat yang artinya paling mirip dengan bagian bergaris bawah.' },
+    bunpou: { n5: '（　）に なにを いれますか。' + p5, n4: '（　）に 何[なに]を 入[い]れますか。' + p4, n3: '次[つぎ]の文[ぶん]の（　）に入[い]れるのに最[もっと]もよいものを、' + p3, id: 'Pilih jawaban yang paling tepat untuk melengkapi kalimat.' },
+    urut: { n5: '★に 入[はい]る ものは どれですか。' + p5, n4: '★に 入[はい]る ものは どれですか。' + p4, n3: '次[つぎ]の文[ぶん]の ★ に入[はい]る最[もっと]もよいものを、' + p3, id: 'Susun potongan menjadi kalimat yang benar, lalu pilih yang masuk ke ★.' },
+    dokkai: { n5: 'つぎの ぶんを よんで、しつもんに こたえて ください。こたえは、' + p5, n4: 'つぎの 文章[ぶんしょう]を 読[よ]んで、質問[しつもん]に 答[こた]えて ください。答[こた]えは、' + p4, n3: '次[つぎ]の文章[ぶんしょう]を読[よ]んで、質問[しつもん]に答[こた]えなさい。答[こた]えは、最[もっと]もよいものを、' + p3, id: 'Baca teksnya, lalu jawab pertanyaannya.' },
+    info: { n5: 'おしらせや ひょうを みて、しつもんに こたえて ください。こたえは、' + p5, n4: 'お知[し]らせや 表[ひょう]を 見[み]て、質問[しつもん]に 答[こた]えて ください。答[こた]えは、' + p4, n3: 'お知[し]らせや表[ひょう]を見[み]て、質問[しつもん]に答[こた]えなさい。答[こた]えは、最[もっと]もよいものを、' + p3, id: 'Lihat jadwal atau pengumumannya, lalu jawab pertanyaannya.' },
+    situasi: { n5: 'この ばめんで いちばん いい ものを ひとつ えらんで ください。', n4: 'この 場面[ばめん]で いちばん いい ものを 一[ひと]つ えらんで ください。', n3: 'この場面[ばめん]で最[もっと]もよいものを、' + p3,
+      n5g: 'えを みて、いちばん いい ものを ひとつ えらんで ください。', n4g: '絵[え]を 見[み]て、いちばん いい ものを 一[ひと]つ えらんで ください。', n3g: '絵[え]を見[み]て、最[もっと]もよいものを、' + p3, id: 'Situasi di Jepang: pilih jawaban yang paling tepat.' },
+    choukai: { n5: 'はなしを きいて、しつもんに こたえて ください。' + p5, n4: '話[はなし]を 聞[き]いて、質問[しつもん]に 答[こた]えて ください。' + p4, n3: '話[はなし]を聞[き]いて、質問[しつもん]に答[こた]えなさい。答[こた]えは、最[もっと]もよいものを、' + p3, id: 'Dengarkan audionya, lalu jawab pertanyaannya.' },
+    umum: { n5: p5, n4: p4, n3: '最[もっと]もよいものを、' + p3, id: 'Pilih jawaban yang paling tepat.' }
+  };
+})();
+CC.formatSoal = function (q) {
+  var f = String(q.format || '').trim(); if (CC.FORMAT_SOAL[f]) return f;
+  var k = q.kompetensi, s = String(q.pertanyaan || '');
+  if (k === 'choukai' || q.id_audio) return 'choukai';
+  if (k === 'situasi') return 'situasi';
+  if (k === 'dokkai' || q.id_bacaan) { var bc = q.id_bacaan ? CC.ambil('Bacaan', q.id_bacaan) : null; return bc && bc.gambar ? 'info' : 'dokkai'; }
+  if (/★/.test(s)) return 'urut';
+  if (k === 'bunpou') return 'bunpou';
+  if (q.gambar) return 'gambar';
+  var gb = s.match(/__([^_]+)__/); if (gb) return /^[぀-ゟー\s]+$/.test(gb[1]) ? 'tulis' : /[㐀-鿿]/.test(gb[1]) ? 'baca' : 'arti';
+  if (/（\s*　*\s*）|\(\s*\)/.test(s)) return 'konteks';
+  return 'umum';
+};
+CC.ragamSoal = function (q) { return q.level === 'N3' ? 'n3' : q.level === 'N4' ? 'n4' : 'n5'; };
+/* Petunjuk Jepang untuk semua soal; baris bantu bahasa Indonesia hanya untuk N5 non-JFT. */
+CC.petunjukSoal = function (q) {
+  var f = CC.formatSoal(q), t = CC.PETUNJUK[f] || CC.PETUNJUK.umum, r = CC.ragamSoal(q), jft = /JFT/.test(String(q.tag_ujian || ''));
+  var jp = (q.gambar && t[r + 'g']) || t[r];
+  var o = { f: f, label: CC.LABEL_FORMAT[f] || 'もんだい', jp: jp };
+  if (r === 'n5' && !jft) o.id = t.id;
+  return o;
+};
+/* Gambar soal: "img/soal/x.svg" (berkas bawaan aplikasi), tautan https, atau tautan/ID Google Drive.
+ * Teks alternatif boleh ditulis setelah tanda | (mis. "img/soal/hon.svg|Gambar: buku"). */
+CC.gambarSoal = function (g) {
+  g = String(g || '').trim(); if (!g) return null;
+  var i = g.indexOf('|'), src = (i >= 0 ? g.slice(0, i) : g).trim(), alt = i >= 0 ? g.slice(i + 1).trim() : '';
+  var m = src.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=|thumbnail\?id=)([\w-]{20,})/) || (/^[\w-]{25,}$/.test(src) ? [0, src] : null);
+  if (m) src = 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1000';
+  else if (!/^https:\/\/[^\s"'<>]+$/.test(src) && !/^img\/[\w.\/-]+\.(svg|png|jpe?g|webp|gif)$/i.test(src)) return null;
+  return { src: src, alt: alt.slice(0, 600) || 'Gambar soal' };
+};
+
+/* ---------- Alat deterministik (hasil generator selalu sama → aman untuk pembaruan berulang) */
+CC.K13u = (function () {
+  function hashS(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function prng(seed) { var a = hashS(seed); return function () { a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function kocok(arr, seed) { var r = prng(seed), a = arr.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function unik(arr) { var o = {}, h = []; arr.forEach(function (x) { if (x && !o[x]) { o[x] = 1; h.push(x); } }); return h; }
+  function keHira(s) { return String(s).replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); }
+  /* opsi: benar + pengecoh → diacak deterministik per id */
+  function opsi(benar, salah, seed) { var p = kocok([benar].concat(salah.slice(0, 3)), seed + '|opsi'); return { pilihan: p, kunci: String(p.indexOf(benar)) }; }
+  return { hashS: hashS, prng: prng, kocok: kocok, unik: unik, keHira: keHira, opsi: opsi };
+})();
+
+/* Pengecoh cara baca ala JLPT: vokal panjang, dakuten, っ kecil, ん, yōon, dan vokal tertukar */
+CC.salahBaca = function (baca, kata, seed) {
+  var U = CC.K13u, b = U.keHira(baca), k = U.keHira(kata || '');
+  var BAR = { a: 'あかさたなはまやらわがざだばぱ', i: 'いきしちにひみ・り・ぎじぢびぴ', u: 'うくすつぬふむゆる・ぐずづぶぷ', e: 'えけせてねへめ・れ・げぜでべぺ', o: 'おこそとのほもよろをごぞどぼぽ' };
+  var vok = function (c) { if (c === '・') return ''; for (var v in BAR) if (BAR[v].indexOf(c) >= 0) return v; return ''; };
+  var DK = 'かがきぎくぐけげこごさざしじすずせぜそぞただてでとどはばひびふぶへべほぼ', dak = {};
+  for (var d = 0; d < DK.length; d += 2) { dak[DK[d]] = DK[d + 1]; dak[DK[d + 1]] = DK[d]; }
+  dak['ぱ'] = 'ば'; dak['ぴ'] = 'び'; dak['ぷ'] = 'ぶ'; dak['ぺ'] = 'べ'; dak['ぽ'] = 'ぼ';
+  var geser = function (c, dari, ke) { var i = BAR[dari].indexOf(c), h = i >= 0 ? BAR[ke][i] : ''; return h && '・ぢづを'.indexOf(h) < 0 ? h : ''; };
+  var TUNTAS = 'かきくけこさしすせそたちつてとぱぴぷぺぽ';
+  /* wilayah yang boleh diubah: bagian bacaan kanji (okurigana yang sama dengan kata tidak disentuh) */
+  var depan = 0, belakang = 0;
+  while (depan < b.length && depan < k.length && b[depan] === k[depan]) depan++;
+  while (belakang < b.length - depan && belakang < k.length - depan && b[b.length - 1 - belakang] === k[k.length - 1 - belakang]) belakang++;
+  if (!k || depan + belakang >= b.length) { depan = 0; belakang = 0; }
+  var lo = depan, hi = Math.min(b.length, b.length - belakang + 1), cal = [];
+  var pasang = function (s) { if (s !== b && s.length >= 1 && !/^[んっゃゅょー]/.test(s) && !/っ$/.test(s) && !/んん|っっ|っん|んっ/.test(s)) cal.push(s); };
+  for (var p = lo; p < hi; p++) {
+    var c = b[p], n = b[p + 1] || '', v = vok(c), kecil = 'ゃゅょ'.indexOf(n) >= 0;
+    if (dak[c]) pasang(b.slice(0, p) + dak[c] + b.slice(p + 1));
+    if (c === 'う' && p > 0 && (vok(b[p - 1]) === 'o' || b[p - 1] === 'ょ' || b[p - 1] === 'ゅ')) pasang(b.slice(0, p) + b.slice(p + 1));
+    if (c === 'い' && p > 0 && (vok(b[p - 1]) === 'e' || vok(b[p - 1]) === 'i')) pasang(b.slice(0, p) + b.slice(p + 1));
+    if (!kecil && (v === 'o') && n !== 'う' && n !== 'お') pasang(b.slice(0, p + 1) + 'う' + b.slice(p + 1));
+    if (!kecil && (v === 'e') && n !== 'い') pasang(b.slice(0, p + 1) + 'い' + b.slice(p + 1));
+    if ((c === 'ょ' || c === 'ゅ') && n !== 'う') pasang(b.slice(0, p + 1) + 'う' + b.slice(p + 1));
+    if (c === 'ゃ' || c === 'ゅ' || c === 'ょ') { pasang(b.slice(0, p) + { 'ゃ': 'や', 'ゅ': 'ゆ', 'ょ': 'よ' }[c] + b.slice(p + 1)); pasang(b.slice(0, p) + (c === 'ょ' ? 'ゃ' : 'ょ') + b.slice(p + 1)); }
+    if (c === 'っ') pasang(b.slice(0, p) + b.slice(p + 1));
+    else if (p > 0 && TUNTAS.indexOf(c) >= 0 && b[p - 1] !== 'っ' && b[p - 1] !== 'ん') pasang(b.slice(0, p) + 'っ' + b.slice(p));
+    if (c === 'ん') pasang(b.slice(0, p) + b.slice(p + 1));
+    else if (p === lo && p + 1 < b.length && n !== 'ん' && 'ゃゅょっあいうえお'.indexOf(n) < 0) pasang(b.slice(0, p + 1) + 'ん' + b.slice(p + 1));
+    if (v === 'o' && !kecil) { var u = geser(c, 'o', 'u'); if (u) pasang(b.slice(0, p) + u + b.slice(p + 1)); }
+    if (v === 'u' && !kecil) { var o2 = geser(c, 'u', 'o'); if (o2) pasang(b.slice(0, p) + o2 + b.slice(p + 1)); }
+    if (v === 'e') { var i2 = geser(c, 'e', 'i'); if (i2) pasang(b.slice(0, p) + i2 + b.slice(p + 1)); }
+  }
+  return CC.K13u.kocok(CC.K13u.unik(cal), seed + '|baca').slice(0, 3);
+};
+/* Pengecoh penulisan: kanji mirip bentuk, atau katakana yang mirip (ソ/ン, シ/ツ, ー, ッ, dakuten) */
+CC.MIRIP_KANJI = (function () {
+  var s = '私:払和仏|先:失光洗|生:主星牛|学:字覚栄|会:合今金|社:任杜休|員:貝買賃|医:区匠巨|者:著暑老|大:太犬天|名:各多右|前:煎則肖|日:目白旧|本:木体末|何:向河可|歳:威成識|辞:話乱舌|書:昼画害|雑:維難推|誌:読記詩|新:親薪析|聞:間問開|鉛:沿銀鈴|筆:律笛竿|時:持詩特|計:針許訂|傘:金全命|車:東軍草|机:札肌杭|教:数孝救|室:屋空至|食:良飯養|堂:党常賞|受:愛授采|付:村府附|事:車争書|務:努霧矛|所:析折斤|部:郡都倍|屋:室局握|駅:験馬訳|銀:鉄銅根|行:待往街|今:令会分|朝:潮幹明|晩:晴勉晦|明:朋萌暗|昨:作酢昭|起:越超赴|寝:浸侵宴|働:動勤勧|休:体林伏|勉:晩免逸|強:弱張蛍|来:米末求|帰:掃婦師|電:雷雲需|飛:乗非派|機:械議幾|友:反有支|達:違幸逢|家:字客宇|族:旅放施|週:周過適|誕:延証誌|飲:飯欧次|見:貝兄覚|読:続語説|買:員貢貴|水:氷永木|魚:鳥角焦|映:英央昭|画:面両西|手:毛矛午|紙:綿紅細|小:少水当|古:右吉占|高:亭京橋|安:女案宝|静:清青情|元:完先兄|気:汽米乞|有:右布存|袋:装代貸|病:痛疲症|院:完除陰|薬:楽菜葉|切:功初刀|符:府付竹|出:山凸缶|口:日回田|入:人八込|仕:任住付|一:二上丁|二:三工上|三:二王川|四:西匹回|五:互王吾|六:穴大文|七:匕上戈|八:人入穴|九:丸力尢|十:千士干|百:白首自|千:干午于|万:方力刀|円:内丹用|月:用肉目|年:午牛手|分:今公刀|半:平羊午|人:入八大|子:字了予|女:安好如|男:界思畑|山:出岳仙|川:州順三|木:本林未|火:灰炎水|金:全会針|土:士上工|上:止土下|下:不丁上|中:申虫史|校:板林材|週:周過運|曜:躍濯燿|間:問聞開';
+  var o = {}; s.split('|').forEach(function (x) { var p = x.split(':'); o[p[0]] = p[1].split(''); }); return o;
+})();
+CC.salahTulis = function (kata, seed, fokus) {
+  var cal = [], s = String(kata);
+  if (/[㐀-鿿]/.test(s)) {
+    for (var i = 0; i < s.length; i++) if (!fokus || s[i] === fokus) (CC.MIRIP_KANJI[s[i]] || []).forEach(function (m) { cal.push(s.slice(0, i) + m + s.slice(i + 1)); });
+    if (fokus && cal.length < 3) return CC.salahTulis(kata, seed);
+    /* pastikan tiap posisi kanji punya wakil sebelum diacak */
+    var perPos = {}, hasil = [];
+    CC.K13u.kocok(cal, seed + '|tulis').forEach(function (v) { var pos = -1; for (var j = 0; j < s.length; j++) if (v[j] !== s[j]) { pos = j; break; } if (!perPos[pos]) { perPos[pos] = 1; hasil.push(v); } });
+    CC.K13u.kocok(cal, seed + '|tulis2').forEach(function (v) { if (hasil.indexOf(v) < 0) hasil.push(v); });
+    return hasil.filter(function (v) { return v !== s; }).slice(0, 3);
+  }
+  var PS = 'ソンシツルレクケワウコユロコナメチテヌスノソフワアヤ', ps = {};
+  for (var a = 0; a < PS.length; a += 2) { ps[PS[a]] = (ps[PS[a]] || '') + PS[a + 1]; ps[PS[a + 1]] = (ps[PS[a + 1]] || '') + PS[a]; }
+  var DK = 'カガキギクグケゲコゴサザシジスズセゼソゾタダテデトドハバヒビフブヘベホボ', dak = {};
+  for (var d = 0; d < DK.length; d += 2) { dak[DK[d]] = DK[d + 1]; dak[DK[d + 1]] = DK[d]; }
+  dak['パ'] = 'バ'; dak['バ'] = (dak['バ'] || '') + 'パ'; dak['ピ'] = 'ビ'; dak['プ'] = 'ブ'; dak['ペ'] = 'ベ'; dak['ポ'] = 'ボ';
+  for (var p = 0; p < s.length; p++) {
+    var c = s[p];
+    (ps[c] || '').split('').forEach(function (x) { if (x) cal.push(s.slice(0, p) + x + s.slice(p + 1)); });
+    (dak[c] || '').split('').forEach(function (x) { if (x) cal.push(s.slice(0, p) + x + s.slice(p + 1)); });
+    if (c === 'ー' || c === 'ッ') cal.push(s.slice(0, p) + s.slice(p + 1));
+    else if (p > 0 && s[p - 1] !== 'ー' && s[p - 1] !== 'ッ' && 'ャュョァィェォ'.indexOf(c) < 0) { cal.push(s.slice(0, p) + 'ー' + s.slice(p)); if ('カキクケコサシスセソタチツテトパピプペポ'.indexOf(c) >= 0) cal.push(s.slice(0, p) + 'ッ' + s.slice(p)); }
+  }
+  return CC.K13u.kocok(CC.K13u.unik(cal).filter(function (v) { return v !== s; }), seed + '|tulis').slice(0, 3);
+};
+
+/* =====================================================================
+ * DATA KONTEN v1.3.0 (ditulis sendiri)
+ * ===================================================================== */
+CC.K13 = {};
+/* Kosakata N5 → soal moji-goi. kata|kalimat ({} = tempat kata)|3 pengecoh isian konteks|gambar (opsional)
+ * Kalimat ditulis dengan hiragana berspasi seperti soal JLPT N5. */
+CC.K13.goi = [
+  '私|はじめまして。{}は リナです。|あなた;どこ;いま|',
+  'あなた|{}は がくせいですか。|どこ;いつ;だれ|',
+  '先生|あの ひとは にほんごの {}です。|医者;会社員;大学|',
+  '学生|だいがくで べんきょうして います。わたしは {}です。|先生;医者;会社員|',
+  '会社員|ちちは {}です。まいにち スーツで でかけます。|学生;大学;名前|',
+  '医者|{}は びょういんで はたらきます。|学生;日本;本|',
+  '大学|あには {}で べんきょうして います。|名前;医者;何歳|',
+  '名前|ここに {}を かいて ください。|大学;日本;医者|',
+  '日本|{}の ふじさんは きれいです。|大学;名前;先生|',
+  'インドネシア|{}の ジャカルタから きました。|日本;大学;名前|',
+  '何歳|A：おとうとさんは {}ですか。　B：七さいです。|どこ;だれ;いつ|',
+  '本|としょかんで {}を よみます。|傘;机;車|hon',
+  '辞書|わからない ことばは {}で しらべます。|かばん;傘;時計|jisho',
+  '雑誌|まいしゅう ファッションの {}を よみます。|鉛筆;傘;机|zasshi',
+  '新聞|ちちは まいあさ {}を よみます。|鉛筆;いす;傘|shinbun',
+  '鉛筆|{}で なまえを かいて ください。|新聞;傘;いす|enpitsu',
+  'かばん|{}に ほんと ノートを いれます。|鉛筆;時計;いす|kaban',
+  '時計|{}を みて ください。いま 三じです。|傘;車;いす|tokei',
+  '傘|あめですから、{}を もって いきます。|新聞;机;鉛筆|kasa',
+  '車|ちちは {}で かいしゃへ いきます。|いす;本;机|kuruma',
+  '机|{}で しゅくだいを します。|傘;車;新聞|tsukue',
+  'いす|どうぞ、{}に すわって ください。|傘;本;時計|isu',
+  'ノート|{}に かんじを かきます。|傘;車;いす|nooto',
+  '教室|{}で にほんごを べんきょうします。|トイレ;エレベーター;銀行|',
+  '食堂|ひるごはんは {}で たべます。|トイレ;エレベーター;受付|',
+  '受付|びょういんに ついたら、まず {}へ いって ください。|エレベーター;食堂;銀行|',
+  '事務所|せんせいの {}は 三がいです。|トイレ;銀行;駅|',
+  '部屋|よる、じぶんの {}で ねます。|銀行;駅;教室|',
+  '駅|でんしゃに のりたいです。{}は どこですか。|銀行;食堂;教室|eki',
+  '銀行|{}で おかねを だします。|駅;教室;トイレ|ginkou',
+  'トイレ|てを あらいたいです。{}は どこですか。|銀行;駅;事務所|toire',
+  'エレベーター|五かいまで {}で いきます。|銀行;トイレ;食堂|erebeetaa',
+  'どこ|トイレは {}ですか。|だれ;いつ;いくら|',
+  '今|すみません、{}、なんじですか。|昨日;来週;誕生日|',
+  '朝|まい{}、六じに おきます。|晩;昨日;今|',
+  '晩|まい{}、十一じに ねます。|朝;今;明日|',
+  '今日|{}は げつようびです。あしたは かようびです。|昨日;明日;来週|',
+  '明日|きょうは かようびです。{}は すいようびです。|今日;昨日;今|',
+  '昨日|きょうは もくようびです。{}は すいようびでした。|明日;今日;来週|',
+  '起きます|あさ 六じに {}。それから かおを あらいます。|寝ます;帰ります;休みます|',
+  '寝ます|よる 十一じに ベッドで {}。|起きます;働きます;買います|',
+  '働きます|あには ぎんこうで {}。ぎんこういんです。|勉強します;寝ます;起きます|',
+  '休みます|かぜですから、きょうは がっこうを {}。|行きます;働きます;勉強します|',
+  '勉強します|としょかんで にほんごを {}。|寝ます;起きます;休みます|',
+  '行きます|あした、ともだちと うみへ {}。|帰ります;飲みます;書きます|',
+  '来ます|らいしゅう、ははが インドネシアから {}。|食べます;読みます;書きます|',
+  '帰ります|しごとの あと、うちへ {}。|起きます;飲みます;読みます|',
+  '電車|とうきょうから おおさかまで {}で いきます。しんかんせんです。|バス;飛行機;車|densha',
+  'バス|えきの まえから {}に のって、がっこうへ いきます。|魚;水;パン|basu',
+  '飛行機|{}で インドネシアへ かえります。|電車;バス;車|hikouki',
+  '友達|{}と こうえんで あそびます。|名前;時計;部屋|',
+  '家族|わたしの {}は 四にんです。ちちと ははと あにと わたしです。|友達;先生;学生|',
+  '来週|こんしゅうは いそがしいです。{}、あいましょう。|昨日;せんしゅう;けさ|',
+  '誕生日|きょうは ははの {}です。プレゼントを かいました。|名前;仕事;大学|',
+  '食べます|レストランで すしを {}。|飲みます;書きます;聞きます|',
+  '飲みます|まいあさ コーヒーを {}。|食べます;読みます;書きます|',
+  '見ます|うちで テレビを {}。|読みます;書きます;飲みます|',
+  '聞きます|まいばん おんがくを {}。|見ます;読みます;食べます|',
+  '読みます|でんしゃの なかで ほんを {}。|飲みます;聞きます;会います|',
+  '書きます|ははに てがみを {}。|飲みます;食べます;聞きます|',
+  '買います|スーパーで やさいを {}。|飲みます;書きます;聞きます|',
+  '会います|えきで ともだちに {}。|見ます;読みます;飲みます|',
+  '水|のどが かわきました。{}を ください。|パン;魚;手紙|mizu',
+  '魚|うみには {}が たくさん います。|パン;水;手紙|sakana',
+  'パン|あさごはんに {}と たまごを たべます。|水;手紙;映画|pan',
+  '映画|どようびに ともだちと {}を みに いきます。|手紙;水;パン|eiga',
+  '手紙|ははに {}を かきました。|映画;魚;パン|tegami',
+  '大きい|ぞうは とても {}です。|小さい;安い;古い|',
+  '小さい|ありは とても {}です。|大きい;高い;新しい|',
+  '新しい|わたしの くるまは ふるいですが、あにの くるまは {}です。|古い;静か;元気|',
+  '古い|あの おてらは とても {}です。千ねんまえに できました。|新しい;元気;安い|',
+  '高い|この とけいは 百まんえんです。とても {}です。|安い;静か;元気|',
+  '安い|この ペンは 五十えんです。とても {}です。|高い;元気;静か|',
+  'おいしい|この ケーキは あまくて {}です。|静か;元気;有名|',
+  'きれい|この はなは とても {}です。|静か;元気;おいしい|',
+  '静か|この こうえんは ひとが いません。とても {}です。|元気;有名;おいしい|',
+  '元気|そぼは 九十さいですが、まだ とても {}です。|静か;安い;古い|',
+  '有名|ふじさんは せかいで {}な やまです。|元気;静か;小さい|',
+  'レジ|コンビニで かいものを しました。{}で おかねを はらいます。|出口;ゴミ;袋|reji',
+  '袋|てんいん：「{}に いれますか。」|薬;切符;仕事|fukuro',
+  '病院|ねつが あります。{}へ いきます。|銀行;出口;レジ|byouin',
+  '薬|かぜですから、{}を のみます。|袋;切符;ゴミ|kusuri',
+  '切符|えきで でんしゃの {}を かいます。|薬;ゴミ;仕事|kippu',
+  '出口|すみません、{}は どこですか。そとへ でたいです。|入口;レジ;病院|deguchi',
+  '入口|この たてものの {}は あちらです。どうぞ おはいり ください。|出口;レジ;袋|',
+  '仕事|あには ぎんこうの {}を して います。|薬;切符;病院|',
+  'ゴミ|{}は かようびに だします。|袋;切符;薬|gomi'
+];
+/* Teks alternatif gambar (untuk pembaca layar) */
+CC.K13.alt = {
+  hon: 'buku', jisho: 'kamus tebal', zasshi: 'majalah', shinbun: 'koran', enpitsu: 'pensil', kaban: 'tas', tokei: 'jam dinding', kasa: 'payung', kuruma: 'mobil',
+  tsukue: 'meja belajar', isu: 'kursi', nooto: 'buku catatan', eki: 'gedung stasiun kereta', ginkou: 'gedung bank', toire: 'pintu dengan tanda toilet', erebeetaa: 'pintu lift',
+  densha: 'kereta cepat', basu: 'bus', hikouki: 'pesawat terbang', mizu: 'segelas air', sakana: 'ikan', pan: 'roti', eiga: 'gulungan film dan layar bioskop', tegami: 'amplop surat',
+  reji: 'meja kasir', fukuro: 'kantong belanja', byouin: 'gedung rumah sakit', kusuri: 'obat', kippu: 'tiket kereta', deguchi: 'rambu orang berlari keluar pintu', gomi: 'tempat sampah',
+  yama: 'gunung', kawa: 'sungai', ki: 'pohon', hi: 'api', taiyou: 'matahari', tsuki: 'bulan sabit', hito: 'seorang manusia', ue: 'kucing di atas kotak', shita: 'kucing di bawah meja', naka: 'kucing di dalam kotak'
+};
+/* Kanji N5 → soal baca & tulis. kanji|kata(bacaan)|kalimat ({} = kata)|gambar (opsional, untuk soal kanji bergambar) */
+CC.K13.kanji = [
+  '一|一つ(ひとつ)|りんごを {} ください。|', '二|二人(ふたり)|きょうしつに がくせいが {} います。|', '三|三月(さんがつ)|{}に にほんへ いきます。|',
+  '四|四時(よじ)|かいぎは {}からです。|', '五|五分(ごふん)|えきまで あるいて {}です。|', '六|六時(ろくじ)|まいあさ {}に おきます。|',
+  '七|七月(しちがつ)|わたしの たんじょうびは {}です。|', '八|八百(はっぴゃく)|この パンは {}えんです。|', '九|九時(くじ)|がっこうは {}に はじまります。|',
+  '十|十日(とおか)|{}に ともだちが きます。|', '百|三百(さんびゃく)|ジュースは {}えんです。|', '千|千円(せんえん)|この ほんは {}です。|',
+  '万|一万円(いちまんえん)|この くつは {}でした。|', '円|百円(ひゃくえん)|ペンを {}で かいました。|', '日|日曜日(にちようび)|{}は がっこうが やすみです。|taiyou',
+  '月|一月(いちがつ)|{}は とても さむいです。|tsuki', '年|毎年(まいとし)|{} なつに うみへ いきます。|', '時|時間(じかん)|すみません、いま {}が ありません。|',
+  '分|三分(さんぷん)|カップラーメンは {} まちます。|', '半|三時半(さんじはん)|{}に えきで あいましょう。|', '今|今月(こんげつ)|{}は とても いそがしいです。|',
+  '人|日本人(にほんじん)|あの ひとは {}です。|hito', '子|子ども(こども)|こうえんで {}が あそんで います。|', '女|女の人(おんなのひと)|あそこに {}が います。|',
+  '男|男の子(おとこのこ)|{}が サッカーを して います。|', '学|学校(がっこう)|まいにち バスで {}へ いきます。|', '生|生まれました(うまれました)|わたしは ジャカルタで {}。|',
+  '先|先週(せんしゅう)|{} きょうとへ いきました。|', '名|名前(なまえ)|この ねこの {}は タマです。|', '山|山(やま)|なつやすみに {}に のぼりました。|yama',
+  '川|川(かわ)|{}で さかなを つりました。|kawa', '木|木曜日(もくようび)|{}に テストが あります。|ki', '水|水曜日(すいようび)|{}は じゅぎょうが ありません。|mizu',
+  '火|火曜日(かようび)|{}に としょかんへ いきます。|hi', '金|金曜日(きんようび)|{}の よる、えいがを みます。|', '土|土曜日(どようび)|{}は アルバイトを します。|',
+  '本|日本(にほん)|{}の たべものが すきです。|', '見|見ます(みます)|まいばん テレビを {}。|', '行|行きます(いきます)|あした デパートへ {}。|',
+  '来|来週(らいしゅう)|{} しけんが あります。|', '食|食べます(たべます)|ひるごはんに パンを {}。|', '飲|飲みます(のみます)|あさ ぎゅうにゅうを {}。|',
+  '休|休みます(やすみます)|にちようびは うちで {}。|', '上|上(うえ)|つくえの {}に ほんが あります。|ue', '下|下(した)|いすの {}に ねこが います。|shita',
+  '中|中(なか)|かばんの {}に さいふが あります。|naka', '大|大きい(おおきい)|あの {} たてものは びょういんです。|', '小|小さい(ちいさい)|この くつは すこし {}です。|'
+];
+/* Soal manual baru. id|level|id_bab|kompetensi|format|tag|tingkat|pertanyaan|A;B;C;D (A = benar)|penjelasan|gambar|id_bacaan
+ * Markah: __kata__ = garis bawah, （　） = isian, ＿＿ dan ＿★＿ = kotak susun kalimat. */
+CC.K13.soal = [
+  /* N4 moji-goi (bahasa Jepang penuh) */
+  'G4-001|N4|N4-K1|kanji|baca|JLPT|3|来週[らいしゅう]、__会議__が あります。|かいぎ;かいき;がいぎ;かいぎい|会議 dibaca かいぎ (rapat).||',
+  'G4-002|N4|N4-K1|kanji|baca|JLPT|3|この 町[まち]は __交通__が 便利[べんり]です。|こうつう;こうず;ごうつう;こつう|交通 dibaca こうつう (lalu lintas/transportasi).||',
+  'G4-003|N4|N4-K1|kanji|baca|JLPT|3|駅[えき]の 前[まえ]で 友達[ともだち]を __待って__ います。|まって;もって;まちって;かって|待つ dibaca まつ; bentuk て: まって.||',
+  'G4-004|N4|N4-K1|kanji|baca|JLPT|3|__急に__ 雨[あめ]が 降[ふ]りだしました。|きゅうに;きょうに;きゅに;ぎゅうに|急に dibaca きゅうに (tiba-tiba).||',
+  'G4-005|N4|N4-K1|kanji|tulis|JLPT|3|毎朝[まいあさ] __うんどう__を して います。|運動;運働;連動;運重|うんどう = 運動 (olahraga). 動 ≠ 働.||',
+  'G4-006|N4|N4-K1|kanji|tulis|JLPT|3|この 料理[りょうり]は __あじ__が いいです。|味;妹;未;末|あじ = 味 (rasa).||',
+  'G4-007|N4|N4-K1|kanji|tulis|JLPT|4|わからない ことは 先生[せんせい]に __しつもん__して ください。|質問;質門;貿問;質間|しつもん = 質問 (pertanyaan). 問 memakai 口 di dalam 門.||',
+  'G4-008|N4|N4-BP|kotoba|konteks|JLPT|3|熱[ねつ]が あるので、病院[びょういん]で（　）を もらいました。|薬[くすり];切手[きって];地図[ちず];服[ふく]|Dari rumah sakit menerima obat: 薬.||',
+  'G4-009|N4|N4-BP|kotoba|konteks|JLPT|4|事故[じこ]で 電車[でんしゃ]が 止[と]まって、会社[かいしゃ]に（　）しまいました。|遅[おく]れて;急[いそ]いで;間[ま]に合[あ]って;出[で]かけて|Kereta berhenti karena kecelakaan → terlambat: 遅れてしまいました.||',
+  'G4-010|N4|N4-BP|kotoba|arti|JLPT|4|__この 店[みせ]は いつも 込[こ]んで います__。|この 店[みせ]には いつも 人[ひと]が たくさん います。;この 店[みせ]には いつも 人[ひと]が あまり いません。;この 店[みせ]は いつも 休[やす]みです。;この 店[みせ]は いつも 高[たか]いです。|込んでいる = ramai, banyak orang.||',
+  'G4-011|N4|N4-BP|kotoba|arti|JLPT|4|__父[ちち]は 今[いま] 出[で]かけて います__。|父[ちち]は 今[いま] うちに いません。;父[ちち]は 今[いま] うちに います。;父[ちち]は 今[いま] 寝[ね]て います。;父[ちち]は 今[いま] 食事[しょくじ]を して います。|出かけている = sedang pergi, tidak di rumah.||',
+  /* N3 moji-goi */
+  'G3-001|N3|N3-K1|kanji|baca|JLPT|5|この 計画[けいかく]には 多[おお]くの 問題[もんだい]が __含まれて__いる。|ふくまれて;ふくめれて;がんまれて;こまれて|含む dibaca ふくむ; pasif: 含まれる.||',
+  'G3-002|N3|N3-K1|kanji|baca|JLPT|5|彼[かれ]は __将来__、医者[いしゃ]に なりたいそうだ。|しょうらい;しょらい;そうらい;しょうれい|将来 dibaca しょうらい (masa depan).||',
+  'G3-003|N3|N3-K1|kanji|tulis|JLPT|5|新[あたら]しい 機械[きかい]の 時間[じかん]を __せってい__した。|設定;説定;設低;接定|せってい = 設定 (pengaturan).||',
+  'G3-004|N3|N3-K1|kanji|tulis|JLPT|5|この 町[まち]は 子[こ]どもを 育[そだ]てる __かんきょう__が いい。|環境;還境;環鏡;環竟|かんきょう = 環境 (lingkungan).||',
+  'G3-005|N3|N3-PB|kotoba|konteks|JLPT|5|明日[あした]の 会議[かいぎ]の 資料[しりょう]を（　）して おいて ください。|準備[じゅんび];出発[しゅっぱつ];案内[あんない];到着[とうちゃく]|Menyiapkan bahan rapat: 準備しておく.||',
+  'G3-006|N3|N3-PB|kotoba|konteks|JLPT|5|この 薬[くすり]は（　）が 強[つよ]いので、一日[いちにち] 一回[いっかい]だけ 飲[の]んで ください。|効果[こうか];結果[けっか];成果[せいか];効率[こうりつ]|Obat yang khasiatnya kuat: 効果が強い.||',
+  'G3-007|N3|N3-PB|kotoba|arti|JLPT|5|会議[かいぎ]の 時間[じかん]が __ずれた__。|予定[よてい]と 違[ちが]う 時間[じかん]に なった;予定[よてい]どおりに 始[はじ]まった;早[はや]く 終[お]わった;中止[ちゅうし]に なった|ずれる = bergeser dari jadwal.||',
+  'G3-008|N3|N3-PB|kotoba|arti|JLPT|5|__さっそく__ 新[あたら]しい ゲームを やって みた。|すぐに;ゆっくり;ときどき;もう一度[いちど]|さっそく = segera, langsung.||',
+  /* Bunpou: susun kalimat ★ */
+  'BU-001|N5|N5-10|bunpou|urut|JLPT|3|つくえの ＿＿ ＿＿ ＿★＿ ＿＿ あります。|ほん;うえ;に;が|Urutan: つくえの うえ に ほん が あります. Yang masuk ★: ほん.||',
+  'BU-002|N5|N5-05|bunpou|urut|JLPT|3|わたしは ＿＿ ＿＿ ＿★＿ ＿＿ いきます。|にほん;ともだち;と;へ|Urutan: ともだち と にほん へ いきます. ★ = にほん.||',
+  'BU-003|N5|N5-06|bunpou|urut|JLPT|3|まいにち ＿＿ ＿＿ ＿★＿ ＿＿ たべます。|ひるごはん;しょくどう;で;を|Urutan: しょくどう で ひるごはん を たべます. ★ = ひるごはん.||',
+  'BU-004|N5|N5-03|bunpou|urut|JLPT|3|A：どこで パンを かいましたか。　B：えきの ＿＿ ＿＿ ＿★＿ ＿＿ かいました。|パンや;まえ;の;で|Urutan: えきの まえ の パンや で かいました. ★ = パンや.||',
+  'BU-005|N4|N4-43|bunpou|urut|JLPT|4|空[そら]が 暗[くら]く なって きました。＿＿ ＿＿ ＿★＿ ＿＿です。|降[ふ]り;雨[あめ];が;そう|Urutan: 雨 が 降り そう です. ★ = 降り.||',
+  'BU-006|N4|N4-44|bunpou|urut|JLPT|4|この 本[ほん]は ＿＿ ＿＿ ＿★＿ ＿＿です。|読[よ]み;字[じ]が;大[おお]きくて;やすい|Urutan: 字が 大きくて 読み やすい です. ★ = 読み.||',
+  'BU-007|N3|N3-06|bunpou|urut|JLPT|5|天気[てんき]予報[よほう] ＿＿ ＿＿ ＿★＿ ＿＿そうだ。|明日[あした]は;に;よると;雪[ゆき]だ|Urutan: に よると 明日は 雪だ そうだ. ★ = 明日は.||',
+  /* Situasi hidup di Jepang (JFT) — bahasa Jepang + gambar situasi */
+  'SJ-001|N5|N5-SI|situasi|situasi|JFT|2|コンビニの レジで、店員[てんいん]が「袋[ふくろ]は いりますか。」と 言[い]いました。あなたは 袋が いりません。何[なん]と 言いますか。|いいえ、だいじょうぶです。;はい、おねがいします。;いただきます。;いらっしゃいませ。|Menolak dengan sopan: いいえ、だいじょうぶです (tidak perlu, terima kasih).|img/soal/sit-konbini.svg|',
+  'SJ-002|N5|N5-SI|situasi|situasi|JFT|3|びょういんで いしゃが「どう しましたか。」と 聞[き]きました。あなたは ねつが あります。何[なん]と 言[い]いますか。|ねつが あります。;おなかが すきました。;げんきです。;くすりを かいました。|熱があります = saya demam.|img/soal/sit-klinik.svg|',
+  'SJ-003|N5|N5-SI|situasi|situasi|JFT|1|えきの そとに 出[で]たいです。どちらへ 行[い]きますか。|ひだり;みぎ;うえ;うしろ|Papan 出口 (pintu keluar) menunjuk ke kiri (ひだり).|img/soal/sit-deguchi.svg|',
+  'SJ-004|N5|N5-SI|situasi|situasi|JFT|2|あなたは 会社[かいしゃ]に おくれました。上司[じょうし]に 何[なん]と 言[い]いますか。|遅[おく]れて、すみません。;いただきます。;お先[さき]に 失礼[しつれい]します。;いってきます。|Meminta maaf karena terlambat: 遅れて、すみません.|img/soal/sit-chikoku.svg|',
+  'SJ-005|N5|N5-SI|situasi|situasi|JFT|3|もえる ゴミは 何曜日[なんようび]に 出[だ]しますか。|月曜日[げつようび]と 木曜日[もくようび];火曜日[かようび]と 金曜日[きんようび];水曜日[すいようび];土曜日[どようび]と 日曜日[にちようび]|Jadwal: もえるゴミ (sampah bakar) = 月・木.|img/soal/sit-gomi.svg|',
+  'SJ-006|N5|N5-SI|situasi|situasi|JFT|2|えきの まどぐちで 大阪[おおさか]までの きっぷを 買[か]いたいです。何[なん]と 言[い]いますか。|大阪[おおさか]までの 切符[きっぷ]を ください。;大阪[おおさか]は どこですか。;大阪[おおさか]の ちずを ください。;切符[きっぷ]を やめます。|Meminta tiket: ～までの切符をください.|img/soal/sit-madoguchi.svg|',
+  'SJ-007|N5|N5-SI|situasi|situasi|JFT|3|こうじょうの まえに この かんばんが あります。どう しますか。|中[なか]に 入[はい]りません。;たばこを すいません。;くるまを とめません。;はしりません。|立入禁止 (たちいりきんし) = dilarang masuk.|img/soal/sit-tachiiri.svg|',
+  'SJ-008|N5|N5-SI|situasi|situasi|JFT|2|同僚[どうりょう]が「お先[さき]に 失礼[しつれい]します。」と 言[い]いました。何[なん]と 言いますか。|お疲[つか]れさまでした。;いただきます。;はじめまして。;いらっしゃいませ。|Balasan untuk rekan yang pulang lebih dulu: お疲れさまでした.|img/soal/sit-osaki.svg|',
+  'SJ-009|N5|N5-SI|situasi|situasi|JFT|2|レストランで 店員[てんいん]が「ご注文[ちゅうもん]は？」と 聞[き]きました。水[みず]が ほしいです。何[なん]と 言[い]いますか。|水[みず]を ください。;水[みず]が あります。;水[みず]を 飲[の]みました。;水[みず]は どこですか。|Meminta sesuatu: ～をください.|img/soal/sit-resutoran.svg|',
+  'SJ-010|N5|N5-SI|situasi|situasi|JFT|3|会社[かいしゃ]で 電話[でんわ]が 鳴[な]りました。電話に 出[で]ます。はじめに 何[なん]と 言[い]いますか。|はい、ナラル会社[がいしゃ]です。;いただきます。;おやすみなさい。;いってらっしゃい。|Mengangkat telepon kantor: はい、(nama perusahaan)です.|img/soal/sit-denwa.svg|',
+  'SJ-011|N5|N5-SI|situasi|situasi|JFT|3|ゴミは なんじまでに だしますか。|あさ 8じ;あさ 9じ;よる 8じ;ひる 12じ|Kalender sampah: あさ 8じまでに だして ください.|img/soal/sit-gomi.svg|',
+  'SJ-101|N4|N4-SI|situasi|situasi|JFT|4|市役所[しやくしょ]で 引[ひ]っ越[こ]しの 手続[てつづ]きを したいです。窓口[まどぐち]の 人[ひと]に 何[なん]と 言[い]いますか。|転入[てんにゅう]の 手続[てつづ]きを お願[ねが]いします。;お会計[かいけい]を お願[ねが]いします。;この 服[ふく]を 着[き]て みても いいですか。;切符[きっぷ]を 一枚[いちまい] ください。|Lapor pindah datang di kantor kota: 転入の手続き.|img/soal/sit-shiyakusho.svg|',
+  'SJ-102|N4|N4-SI|situasi|situasi|JFT|4|病院[びょういん]の 受付[うけつけ]で「保険証[ほけんしょう]を お持[も]ちですか。」と 聞[き]かれました。持[も]って います。何[なん]と 言[い]いますか。|はい、これです。;いいえ、けっこうです。;はい、いただきます。;お大事[だいじ]に。|Menyerahkan kartu asuransi: はい、これです.|img/soal/sit-uketsuke.svg|',
+  'SJ-103|N4|N4-SI|situasi|situasi|JFT|4|工場[こうじょう]の 入口[いりぐち]に この 看板[かんばん]が あります。どう しますか。|ヘルメットを かぶってから 入[はい]る。;ヘルメットを 脱[ぬ]いでから 入[はい]る。;工場[こうじょう]に 入[はい]らない。;写真[しゃしん]を 撮[と]る。|ヘルメット着用 = wajib memakai helm.|img/soal/sit-herumetto.svg|',
+  /* Dokkai informasi (gambar jadwal & pengumuman) */
+  'DI-001|N5|N5-DK|dokkai|info|JLPT,JFT|3|リナさんは 8じ15ふんに さくらえきに つきました。9じまでに うみえきに つきたいです。どの でんしゃに のりますか。|8じ25ふんの きゅうこう;8じ10ぷんの ふつう;8じ40ぷんの ふつう;9じ5ふんの きゅうこう|8:10 sudah berangkat; 8:25 きゅうこう tiba 8:50 (sebelum 9:00); 8:40 tiba 9:25.||BC-05',
+  'DI-002|N5|N5-DK|dokkai|info|JLPT,JFT|3|ふつうの でんしゃで さくらえきから うみえきまで なんぷん かかりますか。|45ふん;25ふん;30ぷん;55ふん|ふつう 8:10→8:55 dan 8:40→9:25 = 45 menit.||BC-05',
+  'DI-003|N5|N5-DK|dokkai|info|JLPT,JFT|2|はなびは なんじからですか。|8じ;5じ;9じ;7じ|Poster: はなび 8じから.||BC-06',
+  'DI-004|N5|N5-DK|dokkai|info|JLPT,JFT|3|あめが ふったら、まつりは いつですか。|8がつ11にち（にちようび）;8がつ10か（どようび）;8がつ17にち（どようび）;まつりは ありません|Poster: あめの ときは 11にち（にちようび）.||BC-06',
+  'DI-005|N5|N5-DK|dokkai|info|JLPT,JFT|3|ジュースを もらう ことが できる ひとは だれですか。|ゆかたを きて きた ひと;5じに きた ひと;こどもだけ;はなびを みた ひと|Poster: ゆかたで きた ひとは ジュース 1ぽん むりょう.||BC-06',
+  'DI-006|N4|N4-DK|dokkai|info|JLPT,JFT|4|この 店[みせ]で また 買[か]い物[もの]が できるのは いつからですか。|3月18日（月）;3月15日（金）;3月17日（日）;3月16日（土）|Libur 15–17 Maret; buka normal mulai 18 Maret.||BC-08',
+  'DI-007|N4|N4-DK|dokkai|info|JLPT,JFT|4|ポイントカードの 期限[きげん]が 3月16日の 人[ひと]は どう なりますか。|18日以降[いこう]も 使[つか]える。;もう 使[つか]えない。;新[あたら]しい カードを 作[つく]る。;店[みせ]に 電話[でんわ]する。|Kartu yang habis masa berlakunya saat libur tetap bisa dipakai mulai tanggal 18.||BC-08',
+  'DI-008|N3|N3-DK|dokkai|info|JLPT|5|月曜日[げつようび]が 祝日[しゅくじつ]の 週[しゅう]は、いつ 休館[きゅうかん]するか。|火曜日[かようび];月曜日[げつようび];日曜日[にちようび];休館[きゅうかん]しない|休館日: 月曜日（祝日の場合は翌日）→ selasa.||BC-09',
+  'DI-009|N3|N3-DK|dokkai|info|JLPT|5|3月1日に 本[ほん]を 借[か]りた。いつまでに 返[かえ]さなければ ならないか。|3月15日;3月8日;3月14日;3月31日|Masa pinjam 2 minggu: 1 Maret + 14 hari = 15 Maret.||BC-09'
+];
+/* Bacaan bergambar baru: id|level|id_bab|jenis|judul|teks pengantar|terjemahan|gambar */
+CC.K13.bacaan = [
+  'BC-05|N5|N5-DK|info|でんしゃの じこくひょう|さくらえきから うみえきまでの でんしゃの じかんです。|Jadwal kereta dari Stasiun Sakura ke Stasiun Umi.|img/soal/info-jikokuhyou.svg|Jadwal kereta さくらえき → うみえき. ふつう: berangkat 8:10 tiba 8:55; きゅうこう: berangkat 8:25 tiba 8:50; ふつう: berangkat 8:40 tiba 9:25; きゅうこう: berangkat 9:05 tiba 9:30.',
+  'BC-06|N5|N5-DK|info|なつまつりの おしらせ|こうえんの なつまつりの ポスターです。|Poster festival musim panas di taman.|img/soal/info-matsuri.svg|Poster なつまつり: 8がつ10か（どようび）ごご5じ〜9じ, さくらこうえん. はなび 8じから. ゆかたで きた ひとは ジュース 1ぽん むりょう. あめの ときは 11にち（にちようび）.',
+  'BC-08|N4|N4-DK|info|臨時休業のお知らせ|スーパーの 入口[いりぐち]に はって ある お知[し]らせです。|Pengumuman libur sementara di pintu masuk supermarket.|img/soal/info-kyugyo.svg|Pengumuman: 臨時休業のお知らせ. 店内工事のため 3月15日（金）〜3月17日（日）はお休みします. 3月18日（月）から通常どおり営業します（10:00〜21:00）. ポイントカードの期限が休業中に切れる方は、18日以降もお使いいただけます.',
+  'BC-09|N3|N3-DK|info|市立図書館 利用案内|市立[しりつ]図書館[としょかん]の 利用[りよう]案内[あんない]です。|Panduan penggunaan perpustakaan kota.|img/soal/info-toshokan.svg|市立図書館 利用案内. 開館時間: 火〜金 9:00〜20:00, 土・日・祝日 9:00〜17:00. 休館日: 月曜日（祝日の場合は翌日）. 貸出: 1人10冊まで、2週間. 予約した本の取り置き: 7日間.'
+];
+/* Pilihan bahasa Indonesia pada soal dokkai/choukai lama → bahasa Jepang (urutan sama dengan seed lama, A = benar) */
+CC.K13.pilihanBaru = {
+  'DK-001': ['6:00;5:00;7:00;8:00', '六時[ろくじ];五時[ごじ];七時[しちじ];八時[はちじ]'],
+  'DK-002': ['Minuman;Makanan;Kue;Bunga', 'のみもの;たべもの;ケーキ;はな'],
+  'DK-003': ['Senin;Selasa;Sabtu;Minggu', '月曜日[げつようび];火曜日[かようび];土曜日[どようび];日曜日[にちようび]'],
+  'DK-004': ['Bermain bola;Makan bekal;Berjalan-jalan;Mengambil foto', 'ボールを つかう こと;おべんとうを たべる こと;さんぽする こと;しゃしんを とる こと'],
+  'DK-005': ['Bisa bekerja sampai pukul 22.00;Punya SIM;Bisa bahasa Inggris;Bekerja setiap hari', '夜[よる]十時[じゅうじ]まで 働[はたら]けること;車[くるま]の 免許[めんきょ]が あること;英語[えいご]が 話[はな]せること;毎日[まいにち] 働[はたら]けること'],
+  'CH-005': ['9:30;10:00;9:00;10:30', '九時半[くじはん];十時[じゅうじ];九時[くじ];十時半[じゅうじはん]']
+};
+/* Soal seed lama yang diganti (diarsipkan bila isinya belum diubah admin) */
+CC.K13.diganti = {
+  'SI-001': 'コンビニで 店員[てんいん]が「袋[ふくろ]は いりますか」と 言[い]いました。意味[いみ]は？',
+  'SI-002': 'Anda demam dan pergi ke klinik. Kalimat yang tepat untuk dokter adalah …',
+  'SI-003': 'Papan bertuliskan「出口」artinya …',
+  'SI-004': 'Anda terlambat masuk kerja. Ucapan yang tepat kepada atasan adalah …',
+  'SI-005': '「ゴミは 月曜日[げつようび]と 木曜日[もくようび]に 出[だ]して ください。」Kapan sampah dibuang?',
+  'SI-006': 'Di loket stasiun Anda berkata「大阪[おおさか]までの 切符[きっぷ]を ください」. Maksudnya …',
+  'SI-007': 'Tanda「立入禁止」artinya …',
+  'SI-008': 'Rekan kerja pulang lebih dulu dan berkata「お先[さき]に 失礼[しつれい]します」. Jawaban yang tepat …',
+  'AI-0003': 'Bagaimana cara membaca「千円」?'
+};
+/* Pola pertanyaan generator lama (bahasa Indonesia) yang diarsipkan */
+CC.K13.polaLama = /^(Apa arti「|Apa arti kanji「|Bahasa Jepang untuk "|Bagaimana cara membaca「|Pilih (hiragana|katakana) untuk bunyi ")/;
+
+/* =====================================================================
+ * GENERATOR: data di atas → baris BankSoal & Bacaan (hasil selalu sama)
+ * ===================================================================== */
+/* Furigana yang benar untuk kata berokurigana: 起きます + おきます → 起[お]きます */
+CC.furi = function (kata, baca) {
+  kata = String(kata || ''); baca = CC.K13u.keHira(baca || '');
+  if (!/[㐀-鿿々]/.test(kata) || !baca || kata === baca) return kata;
+  var bagian = kata.match(/[㐀-鿿々]+|[^㐀-鿿々]+/g), pola = '^' + bagian.map(function (b) { return /[㐀-鿿々]/.test(b) ? '(.+?)' : CC.K13u.keHira(b).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('') + '$';
+  var m = baca.match(new RegExp(pola)); if (!m) return /^[㐀-鿿々]+$/.test(kata) ? kata + '[' + baca + ']' : kata;
+  var i = 1; return bagian.map(function (b) { return /[㐀-鿿々]/.test(b) ? b + '[' + m[i++] + ']' : b; }).join('');
+};
+CC.kontenV13 = function () {
+  var S = CC.SEED, K = CC.K13, U = CC.K13u, now = '2026-12-15 08:00:00', soal = [], bacaan = [];
+  var levelBab = {}; S.kurikulum.forEach(function (s) { var f = s.split('|'); levelBab[f[0]] = f[1]; });
+  var kosa = {}, perKata = {};
+  S.kosakata.forEach(function (s, i) { var f = s.split('|'), o = { id: 'KS-' + CC.u.pad(i + 1, 4), bab: f[0], kata: f[1], baca: f[2], arti: f[4], jenis: f[5], tema: f[6], level: levelBab[f[0]] || 'N5' }; if (!perKata[o.kata] && o.level !== 'N0') perKata[o.kata] = o; kosa[o.id] = o; });
+  var kj = {}; S.kanji.forEach(function (s, i) { var f = s.split('|'); if (!kj[f[1]]) kj[f[1]] = { id: 'KJ-' + CC.u.pad(i + 1, 4), bab: f[0], kanji: f[1], kun: f[2], on: f[3], arti: f[4] }; });
+  var tampil = function (w) { var v = perKata[w]; return v ? CC.furi(v.kata, v.baca) : w; };
+  var gb = function (f) { return f ? 'img/soal/' + f + '.svg|Gambar: ' + (K.alt[f] || 'ilustrasi') : ''; };
+  function tambah(o) {
+    var op = U.opsi(o.benar, o.salah, o.id);
+    soal.push(CC.lengkapi('BankSoal', {
+      id: o.id, tahap: o.kompetensi, level: o.level, id_bab: o.id_bab || '', tag_ujian: o.tag || 'umum', bagian_ujian: o.bagian || (o.kompetensi === 'kotoba' || o.kompetensi === 'kanji' ? 'moji_goi' : o.kompetensi),
+      tingkat_kesulitan: o.tingkat || 2, id_referensi: o.ref || '', id_audio: '', id_bacaan: o.bacaan || '', sumber: 'manual', status: 'terbit', tipe: 'pg',
+      pertanyaan: o.q, pilihan: JSON.stringify(op.pilihan), kunci_jawaban: op.kunci, kompetensi: o.kompetensi, penjelasan: o.jelas || '', dibuat_oleh: 'seed', tgl_dibuat: now, catatan_validasi: '',
+      format: o.format, gambar: o.gambar || ''
+    }));
+  }
+  var TEMPAT = { '駅': 1, '銀行': 1, 'トイレ': 1, 'エレベーター': 1, '病院': 1, 'レジ': 1 }, bergambar = [];
+  K.goi.forEach(function (s) { var f = s.split('|'), v = perKata[f[0]]; if (v && f[3]) bergambar.push({ v: v, g: f[3] }); });
+  /* 1. Moji-goi dari kosakata N5: baca · tulis · isian konteks · gambar */
+  K.goi.forEach(function (s) {
+    var f = s.split('|'), v = perKata[f[0]]; if (!v) return;
+    var nomor = v.id.slice(3), dasar = /^N5-0[1-3]$/.test(v.bab) ? 1 : 2, tag = v.bab === 'N5-SI' ? 'JFT' : 'umum', kal = f[1];
+    var jelas = v.kata + (v.kata !== v.baca ? ' (' + v.baca + ')' : '') + ' = ' + v.arti + '.';
+    var umum = { level: v.level, id_bab: v.bab, kompetensi: 'kotoba', tag: tag, ref: v.id, jelas: jelas };
+    var ext = function (o) { var r = {}; Object.keys(umum).forEach(function (k) { r[k] = umum[k]; }); Object.keys(o).forEach(function (k) { r[k] = o[k]; }); return r; };
+    if (/[㐀-鿿]/.test(v.kata)) {
+      var sb = CC.salahBaca(v.baca, v.kata, v.id);
+      if (sb.length === 3) tambah(ext({ id: 'MG-' + nomor + '-B', format: 'baca', tingkat: dasar + 1, q: kal.replace('{}', '__' + v.kata + '__'), benar: v.baca, salah: sb }));
+    }
+    if (/[㐀-鿿ァ-ヶ]/.test(v.kata)) {
+      var st = CC.salahTulis(v.kata, v.id);
+      if (st.length === 3) tambah(ext({ id: 'MG-' + nomor + '-T', format: 'tulis', tingkat: dasar + 1, q: kal.replace('{}', '__' + U.keHira(v.baca) + '__'), benar: v.kata, salah: st }));
+    }
+    tambah(ext({ id: 'MG-' + nomor + '-K', format: 'konteks', tingkat: dasar, q: kal.replace('{}', '（　）'), benar: tampil(v.kata), salah: f[2].split(';').map(tampil) }));
+    if (f[3]) {
+      var lain = bergambar.filter(function (x) { return x.v.kata !== v.kata; }), sama = lain.filter(function (x) { return x.v.bab === v.bab; });
+      var pool = U.kocok(sama, v.id).concat(U.kocok(lain.filter(function (x) { return x.v.bab !== v.bab; }), v.id + 'b')).slice(0, 3).map(function (x) { return tampil(x.v.kata); });
+      var stem = f[3] === 'deguchi' ? 'これは （　）の マークです。' : TEMPAT[v.kata] ? 'ここは （　）です。' : 'これは （　）です。';
+      tambah(ext({ id: 'MG-' + nomor + '-G', format: 'gambar', tingkat: dasar, q: stem, benar: tampil(v.kata), salah: pool, gambar: gb(f[3]) }));
+    }
+  });
+  /* 2. Kanji N5: baca · tulis · gambar */
+  K.kanji.forEach(function (s) {
+    var f = s.split('|'), k = kj[f[0]]; if (!k) return;
+    var m = f[1].match(/^(.+)\((.+)\)$/), kata = m[1], baca = m[2], nomor = k.id.slice(3), t = k.bab === 'N5-K1' ? 2 : 3;
+    var jelas = kata + ' dibaca ' + baca + '. Kanji ' + k.kanji + ' = ' + k.arti + ' (kun: ' + k.kun + ', on: ' + k.on + ').';
+    var umum = { level: 'N5', id_bab: k.bab, kompetensi: 'kanji', tag: 'JLPT', ref: k.id, jelas: jelas };
+    var ext = function (o) { var r = {}; Object.keys(umum).forEach(function (x) { r[x] = umum[x]; }); Object.keys(o).forEach(function (x) { r[x] = o[x]; }); return r; };
+    var sb = CC.salahBaca(baca, kata, k.id);
+    if (sb.length === 3) tambah(ext({ id: 'MK-' + nomor + '-B', format: 'baca', tingkat: t, q: f[2].replace('{}', '__' + kata + '__'), benar: baca, salah: sb }));
+    var st = CC.salahTulis(kata, k.id, k.kanji);
+    if (st.length === 3) tambah(ext({ id: 'MK-' + nomor + '-T', format: 'tulis', tingkat: t, q: f[2].replace('{}', '__' + baca + '__'), benar: kata, salah: st }));
+    if (f[3]) {
+      var posisi = { '上': 'ねこは はこの （　）に います。', '中': 'ねこは はこの （　）に います。', '下': 'ねこは つくえの （　）に います。' }[k.kanji];
+      var salah = posisi ? ['上', '中', '下', '外'].filter(function (x) { return x !== k.kanji; }) : (CC.MIRIP_KANJI[k.kanji] || []).slice(0, 3);
+      tambah(ext({ id: 'MK-' + nomor + '-G', format: 'gambar', tingkat: t - 1, q: posisi || 'この えは かんじで どう かきますか。', benar: k.kanji, salah: salah, gambar: gb(f[3]), jelas: posisi ? k.kanji + ' (' + baca + ') = ' + k.arti + '.' : 'Gambar ' + (K.alt[f[3]] || '') + ' = ' + k.kanji + ' (' + k.kun + ').' }));
+    }
+  });
+  /* 3. Soal manual baru (N4/N3 moji-goi, susun kalimat, situasi, dokkai informasi) */
+  K.soal.forEach(function (s) {
+    var f = s.split('|'), op = f[8].split(';');
+    tambah({ id: f[0], level: f[1], id_bab: f[2], kompetensi: f[3], format: f[4], tag: f[5], tingkat: +f[6], q: f[7], benar: op[0], salah: op.slice(1), jelas: f[9], gambar: f[10] ? f[10] + '|' + (K.altSoal[f[0]] || 'Gambar situasi') : '', bacaan: f[11] || '', bagian: f[3] === 'kotoba' || f[3] === 'kanji' ? 'moji_goi' : f[3] });
+  });
+  K.bacaan.forEach(function (s) {
+    var f = s.split('|');
+    bacaan.push(CC.lengkapi('Bacaan', { id: f[0], level: f[1], id_bab: f[2], jenis: f[3], judul: f[4], teks: f[5], terjemahan: f[6], status_validasi: 'terbit', id_sumber: 'SK-03', gambar: f[7] + '|' + f[8] }));
+  });
+  return { BankSoal: soal, Bacaan: bacaan };
+};
+/* Teks alternatif gambar situasi */
+CC.K13.altSoal = {
+  'SJ-001': 'Di kasir minimarket, petugas memegang kantong plastik dan bertanya kepada pembeli.',
+  'SJ-002': 'Di klinik, dokter bertanya kepada pasien yang memegang termometer dan tampak demam.',
+  'SJ-003': 'Papan petunjuk di stasiun: panah ke kiri bertuliskan 出口, panah ke kanan bertuliskan 入口.',
+  'SJ-004': 'Seorang karyawan tiba di kantor saat jam menunjukkan 9.15 dan membungkuk kepada atasannya.',
+  'SJ-005': 'Kalender sampah: もえるゴミ 月・木, もえないゴミ 水, びん・かん 金, プラスチック 火; dibuang paling lambat pukul 8 pagi.',
+  'SJ-006': 'Loket tiket stasiun dengan petugas di balik jendela.',
+  'SJ-007': 'Papan bertuliskan 立入禁止 di depan palang penghalang pabrik.',
+  'SJ-008': 'Rekan kerja melambaikan tangan di pintu kantor sambil pulang, karyawan lain masih di meja.',
+  'SJ-009': 'Pelayan restoran membawa buku catatan pesanan di samping meja.',
+  'SJ-010': 'Telepon kantor berdering di atas meja kerja.',
+  'SJ-011': 'Kalender sampah: もえるゴミ 月・木, もえないゴミ 水, びん・かん 金, プラスチック 火; dibuang paling lambat pukul 8 pagi.',
+  'SJ-101': 'Loket kantor pemerintah kota (市役所) dengan petugas dan papan nomor antrean.',
+  'SJ-102': 'Meja resepsionis rumah sakit; petugas bertanya kepada pasien.',
+  'SJ-103': 'Papan di pintu pabrik dengan gambar helm dan tulisan ヘルメット着用.'
+};
+CC.K13.ai3 = 'この ほんは __千円__です。';
+
+/* =====================================================================
+ * PEMBARUAN KONTEN untuk spreadsheet yang sudah berjalan (idempoten).
+ * - Soal seed lama berbahasa Indonesia ("Apa arti…", kana N0, situasi lama) → status 'arsip'
+ *   (tidak dihapus; soal buatan admin tidak disentuh, soal seed yang sudah diedit admin juga tidak).
+ * - Pilihan Indonesia di soal dokkai/choukai seed → bahasa Jepang (hanya bila belum diubah).
+ * - Soal & bacaan v1.3.0 yang belum ada → ditambahkan (dicocokkan lewat id).
+ * Dipanggil dari setupAppEnvironment() dan tombol admin "Perbarui konten soal".
+ * ===================================================================== */
+CC.rencanaKonten = function () {
+  var K = CC.K13, v13 = CC.kontenV13(), soal = CC.semua('BankSoal'), ada = {}, adaB = {};
+  soal.forEach(function (q) { ada[q.id] = q; });
+  CC.semua('Bacaan').forEach(function (b) { adaB[b.id] = 1; });
+  var arsip = soal.filter(function (q) {
+    if (q.status === 'arsip' || q.dibuat_oleh !== 'seed') return false;
+    if (/^Q-\d+$/.test(q.id) && (K.polaLama.test(String(q.pertanyaan)) || q.level === 'N0')) return true;
+    return q.id !== 'AI-0003' && K.diganti[q.id] !== undefined && String(q.pertanyaan) === K.diganti[q.id];
+  }).map(function (q) { return q.id; });
+  var ubah = [];
+  Object.keys(K.pilihanBaru).forEach(function (id) {
+    var q = ada[id]; if (!q) return;
+    var kini = CC.u.json(q.pilihan, []), lama = K.pilihanBaru[id][0].split(';'), baru = K.pilihanBaru[id][1].split(';');
+    if (kini.length !== lama.length || kini.slice().sort().join('|') !== lama.slice().sort().join('|')) return;
+    ubah.push({ id: id, patch: { pilihan: JSON.stringify(kini.map(function (x) { return baru[lama.indexOf(x)]; })) } });
+  });
+  var ai3 = ada['AI-0003'];
+  if (ai3 && String(ai3.pertanyaan) === K.diganti['AI-0003']) ubah.push({ id: 'AI-0003', patch: { pertanyaan: K.ai3, format: 'baca' } });
+  return {
+    arsip: arsip, ubah: ubah,
+    soalBaru: v13.BankSoal.filter(function (q) { return !ada[q.id]; }),
+    bacaanBaru: v13.Bacaan.filter(function (b) { return !adaB[b.id]; })
+  };
+};
+CC.perbaruiKonten = function (uji, oleh) {
+  var r = CC.rencanaKonten(), hasil = { arsip: r.arsip.length, diperbarui: r.ubah.length, soal_baru: r.soalBaru.length, bacaan_baru: r.bacaanBaru.length, uji: !!uji };
+  if (uji) return hasil;
+  r.arsip.forEach(function (id) { CC.ubah('BankSoal', id, { status: 'arsip', catatan_validasi: 'Diarsipkan otomatis v' + CC.VERSI_KONTEN + ': diganti format JLPT berbahasa Jepang.' }); });
+  r.ubah.forEach(function (u) { CC.ubah('BankSoal', u.id, u.patch); });
+  if (r.bacaanBaru.length) CC.tambahBanyak('Bacaan', r.bacaanBaru);
+  if (r.soalBaru.length) CC.tambahBanyak('BankSoal', r.soalBaru);
+  /* paket simulasi tetap disusun ulang dari soal terbaru saat simulasi berikutnya dibuka */
+  if ((r.arsip.length || r.soalBaru.length) && CC.set('PAKET_SIMULASI')) CC.simpanSet('PAKET_SIMULASI', '', oleh || 'sistem');
+  if (CC.env.rahasia && CC.env.rahasia.set) CC.env.rahasia.set('KONTEN_VERSI', CC.VERSI_KONTEN + ' · ' + CC.u.waktu());
+  if (hasil.arsip + hasil.diperbarui + hasil.soal_baru + hasil.bacaan_baru > 0) CC.catat(oleh || 'sistem', 'konten.perbarui', CC.VERSI_KONTEN, hasil);
+  CC._m = {};
+  return hasil;
+};
+CC.daftar('admin.konten.cek', { roles: ['admin'], fn: function () {
+  var h = CC.perbaruiKonten(true), v = CC.env.rahasia && CC.env.rahasia.get ? CC.env.rahasia.get('KONTEN_VERSI') : '';
+  h.versi = CC.VERSI_KONTEN; h.terakhir = v || ''; h.perlu = h.arsip + h.diperbarui + h.soal_baru + h.bacaan_baru > 0;
+  return h;
+} });
+CC.daftar('admin.konten.perbarui', { roles: ['admin'], tulis: true, fn: function (ctx) {
+  var h = CC.perbaruiKonten(false, ctx.u.id);
+  h.pesan = h.arsip + h.diperbarui + h.soal_baru + h.bacaan_baru ? 'Konten soal diperbarui ke v' + CC.VERSI_KONTEN + '.' : 'Konten soal sudah versi terbaru.';
+  return h;
 } });

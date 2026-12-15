@@ -10,9 +10,13 @@ var UI = (function () {
   /* 私[わたし] → <ruby>; （　） → kotak isian */
   function jp(s, isi) {
     var h = esc(s).replace(/([0-9０-９㐀-鿿々〆ヶ]+)\[([^\]]+)\]/g, '<ruby>$1<rt>$2</rt></ruby>');
+    /* v1.3.0: __kata__ = garis bawah (soal JLPT), ＿★＿ / ＿＿ = kotak susun kalimat */
+    h = h.replace(/__([^_]+?)__/g, '<u class="garis-soal">$1</u>').replace(/＿★＿/g, '<span class="kotak-urut bintang" aria-label="bintang">★</span>').replace(/＿＿/g, '<span class="kotak-urut" aria-label="kotak kosong"></span>');
     return h.replace(/（\s*　*\s*）|\(\s*\)/g, '<span class="kosong-q">' + (isi ? esc(isi) : '&nbsp;') + '</span>');
   }
-  function polos(s) { return String(s || '').replace(/\[[^\]]*\]/g, ''); }
+  function polos(s) { return String(s || '').replace(/\[[^\]]*\]/g, '').replace(/__([^_]+?)__/g, '$1').replace(/＿★＿/g, '★').replace(/＿＿/g, '＿'); }
+  /* Gambar soal: klik untuk memperbesar */
+  function gambarHtml(g, kelas) { return g && g.src ? '<figure class="' + (kelas || 'soal-gambar') + '"><button type="button" class="gambar-tombol" data-perbesar="' + esc(g.src) + '" data-alt="' + esc(g.alt || '') + '" aria-label="Perbesar gambar"><img src="' + esc(g.src) + '" alt="' + esc(g.alt || 'Gambar soal') + '" loading="lazy" decoding="async"></button></figure>' : ''; }
   function adaJp(s) { return /[぀-ヿ㐀-鿿]/.test(String(s || '')); }
   function tglD(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
   function tgl(s) { var d = tglD(s); return d ? d.getDate() + ' ' + BLN[d.getMonth()] + ' ' + d.getFullYear() : (s || '-'); }
@@ -42,6 +46,12 @@ var UI = (function () {
     setTimeout(function () { var f = el.querySelector('[autofocus], input, select, textarea, button.tombol'); if (f) f.focus(); }, 30);
     return tutup;
   }
+  /* Perbesar gambar soal (delegasi global; berlaku di semua halaman) */
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-perbesar]') : null; if (!t) return;
+    e.preventDefault();
+    modal({ judul: 'Gambar', lebar: true, isi: '<img class="gambar-besar" src="' + esc(t.getAttribute('data-perbesar')) + '" alt="' + esc(t.getAttribute('data-alt') || 'Gambar soal') + '">' });
+  });
   function modal(o) {
     var el = document.createElement('div'); el.className = 'modal' + (o.lebar ? ' lebar' : ''); el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
     el.innerHTML = '<div class="kepala-m"><h2>' + esc(o.judul) + '</h2><button class="bulat kecil" data-tutup aria-label="Tutup">' + ik('x') + '</button></div><div class="isi-m">' + (o.isi || '') + '</div>' +
@@ -274,7 +284,7 @@ var UI = (function () {
   }
   function kosong(teks, ikon) { return '<div class="kosong">' + ik(ikon || 'kosong') + '<p>' + esc(teks) + '</p></div>'; }
   function statusTagihan(s, label) { var k = { lunas: 'hijau', menunggu_verifikasi: 'kuning', terlambat: 'merah', terbit: 'biru', gratis: 'ungu', batal: 'abu' }[s] || 'abu'; return '<span class="lencana ' + k + '">' + esc(label || s) + '</span>'; }
-  return { esc: esc, jp: jp, polos: polos, adaJp: adaJp, tgl: tgl, tglD: tglD, tglPanjang: tglPanjang, hariIni: hariIni, rp: rp, bulanLabel: bulanLabel, jamFmt: jamFmt, persenWarna: persenWarna, WARNA_K: WARNA_K,
+  return { esc: esc, jp: jp, polos: polos, gambarHtml: gambarHtml, adaJp: adaJp, tgl: tgl, tglD: tglD, tglPanjang: tglPanjang, hariIni: hariIni, rp: rp, bulanLabel: bulanLabel, jamFmt: jamFmt, persenWarna: persenWarna, WARNA_K: WARNA_K,
     toast: toast, galat: galat, modal: modal, laci: laci, yakin: yakin, pop: pop, form: form, tampilGalat: tampilGalat, isian: isian,
     garis: garis, grafikGaris: grafikGaris, donut: donut, cincin: cincin, hbar: hbar, vbar: vbar, putar: putar, hentikanAudio: hentikanAudio, pemutarHtml: pemutarHtml, pasangPemutar: pasangPemutar, bacaBerkas: bacaBerkas, unduh: unduh, muatSkrip: muatSkrip,
     maskot: maskot, ilustrasi: ilustrasi, avatar: avatar, rangka: rangka, kosong: kosong, statusTagihan: statusTagihan, tutupAtas: tutupAtas };
