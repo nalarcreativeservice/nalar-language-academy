@@ -7,7 +7,7 @@
  * browser, dan uji Node. Semua akses data lewat CC.env (adaptor).
  * ===================================================================== */
 var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
-CC.VERSI = '1.3.0';
+CC.VERSI = '1.4.0';
 CC.TIDAK_TAHU = '?';   /* nilai jawaban untuk tombol "Saya belum tahu" */
 CC.A = CC.A || {};
 CC._m = {};
@@ -42,7 +42,7 @@ CC.BAGIAN_PRAKTIK = [
 CC.SKEMA = {
   Pengaturan: ['id', 'nilai', 'keterangan', 'diubah_oleh', 'tgl_ubah'],
   Pengguna: ['id', 'nama', 'email', 'no_wa', 'peran', 'status', 'tgl_daftar', 'hash_sandi', 'salt', 'kontak_wali', 'biaya_bulanan', 'tgl_login', 'catatan', 'email_terverifikasi', 'status_akses', 'akses_manual', 'tgl_placement_terakhir', 'metode_login', 'google_sub'],
-  Kurikulum: ['id', 'bahasa', 'level', 'nomor_bab', 'judul_bab', 'subbab', 'urutan', 'acuan_minna', 'target_ujian', 'status_terbit', 'jenis_bab', 'kompetensi_utama', 'deskripsi', 'estimasi_menit'],
+  Kurikulum: ['id', 'bahasa', 'level', 'nomor_bab', 'judul_bab', 'subbab', 'urutan', 'acuan_minna', 'target_ujian', 'status_terbit', 'jenis_bab', 'kompetensi_utama', 'deskripsi', 'estimasi_menit', 'jebakan'],
   Konten: ['id', 'id_bab', 'tahap', 'jenis', 'judul', 'tautan', 'isi', 'durasi_menit', 'urutan', 'id_sumber'],
   Kosakata: ['id', 'level', 'id_bab', 'kata', 'baca', 'romaji', 'arti_id', 'jenis_kata', 'tema', 'contoh_kalimat', 'status_validasi', 'id_sumber', 'id_audio'],
   Kanji: ['id', 'level', 'id_bab', 'kanji', 'kunyomi', 'onyomi', 'arti_id', 'contoh_kata', 'status_validasi', 'id_sumber'],
@@ -54,7 +54,7 @@ CC.SKEMA = {
   ProfilKemampuan: ['id', 'id_siswa', 'kompetensi', 'skor', 'jumlah_data', 'tingkat', 'beruntun_benar', 'beruntun_salah', 'tgl_update'],
   JalurBelajar: ['id', 'id_siswa', 'target_ujian', 'tgl_ujian', 'level_saat_ini', 'level_awal', 'urutan_unit', 'dilewati', 'target_harian', 'menit_harian', 'jam_belajar', 'soal_terakhir', 'ditimpa_admin', 'tgl_placement', 'tgl_update', 'level_kompetensi', 'riwayat_placement'],
   Progres: ['id', 'id_siswa', 'id_bab', 'nilai_evaluasi', 'status_penguasaan', 'tahap_terakhir', 'tahap_selesai', 'persen', 'nilai_retensi', 'tgl_update'],
-  LogKesalahan: ['id', 'id_siswa', 'id_soal', 'kompetensi', 'jumlah_salah', 'interval_ke', 'tgl_ulang_berikutnya', 'status', 'tgl_update', 'jumlah_tidak_tahu'],
+  LogKesalahan: ['id', 'id_siswa', 'id_soal', 'kompetensi', 'jumlah_salah', 'interval_ke', 'tgl_ulang_berikutnya', 'status', 'tgl_update', 'jumlah_tidak_tahu', 'jalur'],
   Statistik: ['id', 'id_siswa', 'riwayat', 'menit_harian', 'total_menit', 'total_sesi', 'total_soal', 'total_benar', 'remedial_selesai', 'simulasi', 'streak', 'tgl_aktif_terakhir', 'tgl_update'],
   RiwayatAI: ['id', 'id_siswa', 'ringkasan_kelemahan', 'catatan_penjelasan', 'tgl'],
   AICache: ['id', 'kunci_pertanyaan', 'pertanyaan', 'jawaban_tervalidasi', 'penyedia', 'tervalidasi', 'tgl_dibuat', 'jumlah_pakai', 'level'],
@@ -67,7 +67,8 @@ CC.SKEMA = {
   Jawaban: ['id', 'id_ujian', 'id_siswa', 'id_soal', 'jawaban_siswa', 'benar', 'waktu_detik', 'mode', 'kompetensi', 'tgl', 'hasil'],
   SoalSiswa: ['id', 'id_siswa', 'id_soal', 'tgl_diberikan', 'asal', 'status'],
   LogAI: ['id', 'waktu', 'penyedia', 'fitur', 'status', 'perkiraan_request', 'id_siswa', 'ms', 'galat'],
-  LogAktivitas: ['id', 'waktu', 'id_pengguna', 'aksi', 'id_target', 'detail']
+  LogAktivitas: ['id', 'waktu', 'id_pengguna', 'aksi', 'id_target', 'detail'],
+  Pengaturan_AI: ['id', 'penyedia', 'model', 'urutan_prioritas', 'status_aktif', 'pemakaian_hari_ini', 'batas_harian_catatan', 'jenis_api', 'endpoint', 'tanggal_pemakaian', 'total_berhasil', 'total_gagal', 'rata_ms', 'terakhir_error', 'diperbarui']
 };
 /* Tabel log: hanya ditambah (append), tidak pernah dimuat penuh di jalur respons */
 CC.LOG = { Ujian: 1, Jawaban: 1, SoalSiswa: 1, LogAI: 1, LogAktivitas: 1 };
@@ -97,24 +98,24 @@ CC.DEFAULT_SET = {
     N3: { total: 95, grup: { gengo: { maks: 60, min: 19 }, dokkai: { maks: 60, min: 19 }, choukai: { maks: 60, min: 19 } } }
   }),
   STRUKTUR_SIMULASI: JSON.stringify({
-    JFT: { judul: 'Simulasi JFT-Basic', bagian: [
-      { id: 'moji_goi', judul: 'Script and Vocabulary', komp: ['hiragana', 'katakana', 'kotoba', 'kanji'], soal: 12, menit: 15 },
-      { id: 'kaiwa', judul: 'Conversation and Expression', komp: ['bunpou', 'situasi'], soal: 12, menit: 15 },
-      { id: 'choukai', judul: 'Listening Comprehension', komp: ['choukai'], soal: 8, menit: 15 },
-      { id: 'dokkai', judul: 'Reading Comprehension', komp: ['dokkai'], soal: 6, menit: 15 }] },
-    N5: { judul: 'Simulasi JLPT N5', bagian: [
-      { id: 'moji_goi', judul: 'Moji-Goi (Kosakata)', komp: ['kotoba', 'kanji'], soal: 15, menit: 20, grup: 'gengo' },
-      { id: 'bunpou_dokkai', judul: 'Bunpou & Dokkai', komp: ['bunpou', 'dokkai'], soal: 12, menit: 40, grup: 'gengo' },
-      { id: 'choukai', judul: 'Choukai', komp: ['choukai'], soal: 8, menit: 30, grup: 'choukai' }] },
-    N4: { judul: 'Simulasi JLPT N4', bagian: [
-      { id: 'moji_goi', judul: 'Moji-Goi (Kosakata)', komp: ['kotoba', 'kanji'], soal: 15, menit: 25, grup: 'gengo' },
-      { id: 'bunpou_dokkai', judul: 'Bunpou & Dokkai', komp: ['bunpou', 'dokkai'], soal: 12, menit: 55, grup: 'gengo' },
-      { id: 'choukai', judul: 'Choukai', komp: ['choukai'], soal: 8, menit: 35, grup: 'choukai' }] },
-    N3: { judul: 'Simulasi JLPT N3', bagian: [
-      { id: 'moji_goi', judul: 'Moji-Goi (Kosakata)', komp: ['kotoba', 'kanji'], soal: 12, menit: 30, grup: 'gengo' },
-      { id: 'bunpou', judul: 'Bunpou', komp: ['bunpou'], soal: 10, menit: 35, grup: 'gengo' },
-      { id: 'dokkai', judul: 'Dokkai', komp: ['dokkai'], soal: 6, menit: 35, grup: 'dokkai' },
-      { id: 'choukai', judul: 'Choukai', komp: ['choukai'], soal: 8, menit: 40, grup: 'choukai' }] }
+    JFT: { judul: 'Simulasi JFT-Basic', format: 'JFT', menit: 60, batas_putar: 2, bagian: [
+      { id: 'moji_goi', sesi: 1, judul: 'Huruf & Kosakata', judul_jp: '文字と語彙', komp: ['hiragana', 'katakana', 'kotoba', 'kanji'], soal: 13, menit: 15 },
+      { id: 'kaiwa', sesi: 2, judul: 'Percakapan & Ungkapan', judul_jp: '会話と表現', komp: ['bunpou', 'situasi'], soal: 13, menit: 15 },
+      { id: 'choukai', sesi: 3, judul: 'Pendengaran (Listening)', judul_jp: '聴解', komp: ['choukai'], soal: 12, menit: 15 },
+      { id: 'dokkai', sesi: 4, judul: 'Pemahaman Bacaan (Reading)', judul_jp: '読解', komp: ['dokkai'], soal: 12, menit: 15 }] },
+    N5: { judul: 'Simulasi JLPT N5', format: 'JLPT', batas_putar: 1, jeda_menit: 10, bagian: [
+      { id: 'moji_goi', sesi: 1, judul: 'Kosakata & Kanji', judul_jp: '言語知識（文字・語彙）', komp: ['kotoba', 'kanji'], soal: 15, menit: 20, grup: 'gengo' },
+      { id: 'bunpou_dokkai', sesi: 2, judul: 'Tata Bahasa & Membaca', judul_jp: '言語知識（文法）・読解', komp: ['bunpou', 'dokkai'], soal: 12, menit: 40, grup: 'gengo' },
+      { id: 'choukai', sesi: 3, judul: 'Mendengarkan (Choukai)', judul_jp: '聴解', komp: ['choukai'], soal: 8, menit: 30, grup: 'choukai' }] },
+    N4: { judul: 'Simulasi JLPT N4', format: 'JLPT', batas_putar: 1, jeda_menit: 10, bagian: [
+      { id: 'moji_goi', sesi: 1, judul: 'Kosakata & Kanji', judul_jp: '言語知識（文字・語彙）', komp: ['kotoba', 'kanji'], soal: 15, menit: 25, grup: 'gengo' },
+      { id: 'bunpou_dokkai', sesi: 2, judul: 'Tata Bahasa & Membaca', judul_jp: '言語知識（文法）・読解', komp: ['bunpou', 'dokkai'], soal: 12, menit: 55, grup: 'gengo' },
+      { id: 'choukai', sesi: 3, judul: 'Mendengarkan (Choukai)', judul_jp: '聴解', komp: ['choukai'], soal: 8, menit: 35, grup: 'choukai' }] },
+    N3: { judul: 'Simulasi JLPT N3', format: 'JLPT', batas_putar: 1, jeda_menit: 10, bagian: [
+      { id: 'moji_goi', sesi: 1, judul: 'Kosakata & Kanji', judul_jp: '言語知識（文字・語彙）', komp: ['kotoba', 'kanji'], soal: 12, menit: 30, grup: 'gengo' },
+      { id: 'bunpou', sesi: 2, judul: 'Tata Bahasa', judul_jp: '言語知識（文法）', komp: ['bunpou'], soal: 10, menit: 35, grup: 'gengo' },
+      { id: 'dokkai', sesi: 2, judul: 'Membaca', judul_jp: '読解', komp: ['dokkai'], soal: 6, menit: 35, grup: 'dokkai' },
+      { id: 'choukai', sesi: 3, judul: 'Mendengarkan (Choukai)', judul_jp: '聴解', komp: ['choukai'], soal: 8, menit: 40, grup: 'choukai' }] }
   }),
   HARGA_BULANAN: '500000',
   TGL_JATUH_TEMPO: '10',
@@ -122,17 +123,9 @@ CC.DEFAULT_SET = {
   KANAL_NOTIF: 'wa,email',
   NOTIF_AKTIF: '1',
   AI_MODE: 'aktif',
-  AI_URUTAN: 'gemini,groq,openrouter',
-  AI_NONAKTIF: '',
   AI_KUOTA_SISWA: '5',
   AI_KUOTA_ANALISIS: '1',
   AI_KUOTA_GLOBAL: '300',
-  AI_LIMIT_GEMINI: '1500',
-  AI_LIMIT_GROQ: '1000',
-  AI_LIMIT_OPENROUTER: '200',
-  AI_MODEL_GEMINI: 'gemini-2.5-flash',
-  AI_MODEL_GROQ: 'llama-3.3-70b-versatile',
-  AI_MODEL_OPENROUTER: 'meta-llama/llama-3.3-70b-instruct:free',
   AI_GRATIS_SAJA: '1',
   MODE_ANAK: '0',
   MODE_DEMO: 'aktif',
@@ -143,8 +136,14 @@ CC.DEFAULT_SET = {
   AMBANG_KENATURALAN: '4',
   BATAS_PUTAR_UJIAN: '1',
   PAKET_SIMULASI: '',
-  TTS_SUARA: 'ja-JP-Chirp3-HD-Kore',
-  TTS_SUARA_2: 'ja-JP-Chirp3-HD-Charon'
+  TTS_SUARA: 'Kore',
+  TTS_SUARA_2: 'Charon',
+  TTS_MODEL: 'gemini-3.8-flash-tts',
+  TTS_BATAS_HARIAN: '10',
+  TTS_GAYA: 'Bacakan dengan jelas dan natural dalam bahasa Jepang standar, tempo sedang seperti guru bahasa Jepang.',
+  CS_AKTIF: '1',
+  CS_WA: '',
+  CS_PESAN: 'Halo CS {lembaga}, saya {nama} ({email}). Saya ada kendala di halaman {halaman}: '
 };
 CC.KET_SET = {
   NAMA_LEMBAGA: 'Nama lembaga di aplikasi, pesan, dan kwitansi',
@@ -171,13 +170,9 @@ CC.KET_SET = {
   KANAL_NOTIF: 'Kanal pengingat: wa, email, atau wa,email',
   NOTIF_AKTIF: '1 = kirim pengingat otomatis',
   AI_MODE: 'aktif atau tanpa_ai',
-  AI_URUTAN: 'Urutan prioritas penyedia AI',
-  AI_NONAKTIF: 'Penyedia yang dinonaktifkan (dipisah koma)',
   AI_KUOTA_SISWA: 'Pertanyaan baru AI Sensei per siswa per hari',
   AI_KUOTA_ANALISIS: 'Analisis kesalahan AI per siswa per hari',
   AI_KUOTA_GLOBAL: 'Batas panggilan AI seluruh aplikasi per hari',
-  AI_LIMIT_GEMINI: 'Batas permintaan harian Gemini', AI_LIMIT_GROQ: 'Batas permintaan harian Groq', AI_LIMIT_OPENROUTER: 'Batas permintaan harian OpenRouter',
-  AI_MODEL_GEMINI: 'Model Gemini', AI_MODEL_GROQ: 'Model Groq', AI_MODEL_OPENROUTER: 'Model OpenRouter',
   AI_GRATIS_SAJA: '1 = hanya model gratis (OpenRouter wajib berakhiran :free)',
   MODE_ANAK: '1 = ada siswa di bawah 18 tahun: Gemini tidak dipakai',
   MODE_DEMO: 'mode_demo — aktif: semua siswa berakses penuh tanpa pembayaran (tahap testing); nonaktif: akses mengikuti tagihan',
@@ -188,11 +183,17 @@ CC.KET_SET = {
   AMBANG_KENATURALAN: 'Nilai kenaturalan minimal (1-5) agar audio boleh terbit',
   BATAS_PUTAR_UJIAN: 'Berapa kali audio boleh diputar pada evaluasi bab dan simulasi ujian',
   PAKET_SIMULASI: 'Paket soal simulasi tetap per target (JSON, dibuat otomatis saat simulasi pertama)',
-  TTS_SUARA: 'Suara Google TTS utama (kosakata, contoh kalimat, kana, dan tokoh 女 di dialog)',
-  TTS_SUARA_2: 'Suara Google TTS kedua untuk dialog choukai (tokoh 男 dan pembicara kedua)',
-  TTS_TERPAKAI: 'Pemakaian karakter Google TTS bulan berjalan (diisi otomatis)'
+  TTS_SUARA: 'Suara Gemini TTS utama (kosakata, contoh kalimat, dan tokoh 女 di dialog)',
+  TTS_SUARA_2: 'Suara Gemini TTS kedua untuk dialog choukai (tokoh 男 dan pembicara kedua)',
+  TTS_MODEL: 'Model Gemini TTS (mis. gemini-3.8-flash-tts)',
+  TTS_BATAS_HARIAN: 'Batas permintaan Gemini TTS per hari (paket gratis ±10; 0 = tanpa batas untuk paket berbayar)',
+  TTS_GAYA: 'Arahan gaya bicara untuk Gemini TTS',
+  TTS_TERPAKAI: 'Pemakaian Gemini TTS hari ini (diisi otomatis)',
+  CS_AKTIF: '1 = tampilkan tombol "Ada kendala? Hubungi CS" di pojok kanan bawah',
+  CS_WA: 'Nomor WhatsApp CS (mis. 081234567890)',
+  CS_PESAN: 'Pesan awal WhatsApp ke CS. Penanda: {lembaga} {nama} {email} {halaman}'
 };
-CC.SET_PUBLIK = ['NAMA_LEMBAGA', 'AMBANG_LULUS', 'AI_KUOTA_SISWA', 'AI_MODE', 'INFO_REKENING', 'MENIT_HARIAN', 'MODE_DEMO', 'JEDA_ULANG_PLACEMENT_JAM', 'MODE_PENDAFTARAN', 'BATAS_PUTAR_UJIAN', 'BERHENTI_TIDAK_TAHU'];
+CC.SET_PUBLIK = ['NAMA_LEMBAGA', 'AMBANG_LULUS', 'AI_KUOTA_SISWA', 'AI_MODE', 'INFO_REKENING', 'MENIT_HARIAN', 'MODE_DEMO', 'JEDA_ULANG_PLACEMENT_JAM', 'MODE_PENDAFTARAN', 'BATAS_PUTAR_UJIAN', 'BERHENTI_TIDAK_TAHU', 'CS_AKTIF', 'CS_WA', 'CS_PESAN'];
 
 CC.set = function (k) {
   if (!CC._m.set) { var m = {}; CC.env.db.all('Pengaturan').forEach(function (r) { m[r.id] = r.nilai; }); CC._m.set = m; }
@@ -243,6 +244,8 @@ CC.lengkapi = function (t, o) { var r = {}; CC.SKEMA[t].forEach(function (k) { r
 CC.tambah = function (t, o) { var r = CC.lengkapi(t, o); if (CC.LOG[t]) CC.env.db.append(t, [r]); else CC.env.db.insert(t, [r]); return r; };
 CC.tambahBanyak = function (t, arr) { if (!arr.length) return; var rows = arr.map(function (o) { return CC.lengkapi(t, o); }); if (CC.LOG[t]) CC.env.db.append(t, rows); else CC.env.db.insert(t, rows); };
 CC.ubah = function (t, id, patch) { CC.env.db.update(t, String(id), patch); return CC.env.db.get(t, String(id)); };
+/* Hapus baris berdasarkan id (v1.4.0). Mesin DB menulis ulang tab sekali saat flush. */
+CC.hapusBaris = function (t, ids) { ids = [].concat(ids || []).map(String).filter(Boolean); return ids.length ? CC.env.db.hapus(t, ids) : 0; };
 CC.simpanBaris = function (t, id, patch) { var r = CC.ambil(t, id); if (r) return CC.ubah(t, id, patch); patch.id = id; return CC.tambah(t, patch); };
 CC.peta = function (arr, key) { var m = {}; arr.forEach(function (r) { m[r[key || 'id']] = r; }); return m; };
 
@@ -1073,7 +1076,7 @@ CC.rencanaSoal = function (uid, o) {
   var n = o.jumlah || CC.setNum('JUMLAH_SOAL_LATIHAN'), sudah = {}, terakhir = jalur.terakhir || {}, batas = CC.setNum('NO_ULANG_HARI');
   var lvl = CC.lv(o.level || jalur.level_saat_ini), komp = o.komp || null;
   var cocokKomp = function (q) { return !komp || komp.indexOf(q.kompetensi) >= 0; };
-  var log = CC.logSiswa(uid).filter(function (r) { return r.status !== 'selesai'; }).sort(function (a, b) { return String(a.tgl_ulang_berikutnya).localeCompare(String(b.tgl_ulang_berikutnya)); });
+  var log = CC.logSiswa(uid).filter(function (r) { return r.status !== 'selesai' && (!o.jalur || CC.jalurLog(r, ps) === o.jalur); }).sort(function (a, b) { return String(a.tgl_ulang_berikutnya).localeCompare(String(b.tgl_ulang_berikutnya)); });
   var remedialPool = log.map(function (r) { return ps[r.id_soal]; }).filter(function (q) { return q && q.status === 'terbit' && cocokKomp(q); });
   var dueIds = {}; log.forEach(function (r) { if (r.tgl_ulang_berikutnya && r.tgl_ulang_berikutnya <= hari) dueIds[r.id_soal] = 1; });
   var dikuasai = {}; Object.keys(progres).forEach(function (id) { if (progres[id].status_penguasaan === 'sudah' || progres[id].status_penguasaan === 'ulang') dikuasai[id] = 1; });
@@ -1107,16 +1110,18 @@ CC.rencanaSoal = function (uid, o) {
 /* Paket simulasi tetap (PRD 5.6): soal & urutan sama untuk semua siswa. Dibuat otomatis saat pertama dipakai,
  * disimpan di Pengaturan PAKET_SIMULASI; bagian yang kurang (mis. choukai yang audionya baru lolos) diisi tambahan. */
 CC.paketSimulasi = function (target, simpan) {
-  var str = CC.setJson('STRUKTUR_SIMULASI')[target]; if (!str) throw CC.tolak('Target simulasi tidak dikenal.');
+  var str = CC.strukturSimulasi(target); if (!str) throw CC.tolak('Target simulasi tidak dikenal.');
   var semua = CC.u.json(CC.set('PAKET_SIMULASI'), {}) || {}, pk = semua[target], baru = !pk || !pk.bagian, ubah = false;
   if (baru) pk = { versi: 1, dibuat: CC.u.hari(), bagian: {} };
   var lvT = target === 'JFT' ? 'N4' : target, idxT = CC.levelIdx(lvT), terbit = CC.peta(CC.soalTerbit()), dipakai = {};
   Object.keys(pk.bagian).forEach(function (b) { (pk.bagian[b] || []).forEach(function (id) { dipakai[id] = 1; }); });
+  /* v1.4.0: data simulasi dipisah per tingkatan — soal yang sudah dipakai paket target lain diambil paling akhir */
+  var lain = {}; Object.keys(semua).forEach(function (t) { if (t !== target && semua[t] && semua[t].bagian) Object.keys(semua[t].bagian).forEach(function (b) { (semua[t].bagian[b] || []).forEach(function (id) { lain[id] = 1; }); }); });
   str.bagian.forEach(function (bg) {
     var ids = (pk.bagian[bg.id] || []).slice(), ada = ids.filter(function (id) { return terbit[id]; }).length;
     if (ada < bg.soal) {
-      var c = CC.soalTerbit().filter(function (q) { return bg.komp.indexOf(q.kompetensi) >= 0 && CC.levelIdx(q.level) <= idxT && !dipakai[q.id] && (target !== 'JFT' || q.tag_ujian !== 'JLPT' || q.kompetensi !== 'kanji'); });
-      c.sort(function (x, y) { return ((x.level === lvT ? 0 : 1) - (y.level === lvT ? 0 : 1)) || String(CC.u.hash(target + '|' + x.id)).localeCompare(String(CC.u.hash(target + '|' + y.id))); });
+      var c = CC.soalTerbit().filter(function (q) { return bg.komp.indexOf(q.kompetensi) >= 0 && CC.levelIdx(q.level) <= idxT && !dipakai[q.id] && (target !== 'JFT' || q.tag_ujian !== 'JLPT' || (q.kompetensi !== 'kanji' && q.format !== 'sokuji')); });
+      c.sort(function (x, y) { return ((lain[x.id] ? 1 : 0) - (lain[y.id] ? 1 : 0)) || ((x.level === lvT ? 0 : 1) - (y.level === lvT ? 0 : 1)) || String(CC.u.hash(target + '|' + x.id)).localeCompare(String(CC.u.hash(target + '|' + y.id))); });
       var tambah = c.slice(0, bg.soal - ada);
       if (tambah.length) { tambah.forEach(function (q) { ids.push(q.id); dipakai[q.id] = 1; }); ubah = true; }
     }
@@ -1130,16 +1135,26 @@ CC.paketSimulasi = function (target, simpan) {
   return pk;
 };
 CC.rencanaSimulasi = function (target, simpan) {
-  var str = CC.setJson('STRUKTUR_SIMULASI')[target]; if (!str) throw CC.tolak('Target simulasi tidak dikenal.');
-  var pk = CC.paketSimulasi(target, simpan), terbit = CC.peta(CC.soalTerbit()), soal = [], bagian = [], menit = 0;
+  var str = CC.strukturSimulasi(target); if (!str) throw CC.tolak('Target simulasi tidak dikenal.');
+  var pk = CC.paketSimulasi(target, simpan), terbit = CC.peta(CC.soalTerbit()), soal = [], bagian = [], menit = 0, sesi = [];
   str.bagian.forEach(function (bg) {
+    /* soal 即時応答 (hanya suara) selalu di akhir bagian choukai, seperti lembar JLPT */
     var pilih = (pk.bagian[bg.id] || []).map(function (id) { return terbit[id]; }).filter(Boolean).slice(0, bg.soal)
-      .sort(function (a, b) { return (CC.u.num(a.tingkat_kesulitan) - CC.u.num(b.tingkat_kesulitan)) || String(a.id).localeCompare(String(b.id)); });
-    bagian.push({ id: bg.id, judul: bg.judul, menit: bg.menit, grup: bg.grup || '', mulai: soal.length, jumlah: pilih.length, rencana: bg.soal, tersedia: pilih.length > 0 });
+      .sort(function (a, b) { return ((a.format === 'sokuji' ? 1 : 0) - (b.format === 'sokuji' ? 1 : 0)) || (CC.u.num(a.tingkat_kesulitan) - CC.u.num(b.tingkat_kesulitan)) || String(a.id).localeCompare(String(b.id)); });
+    bagian.push({ id: bg.id, judul: bg.judul, judul_jp: bg.judul_jp || '', sesi: bg.sesi, menit: bg.menit, grup: bg.grup || '', mulai: soal.length, jumlah: pilih.length, rencana: bg.soal, tersedia: pilih.length > 0 });
     if (pilih.length) menit += bg.menit;
     soal = soal.concat(pilih);
   });
-  return { judul: str.judul, soal: soal, bagian: bagian, menit: menit, paket: CC.u.num(pk.versi, 1) };
+  /* sesi: JLPT = 3 sesi berjeda (N3: tata bahasa & membaca satu sesi); JFT = 4 bagian berurutan tanpa jeda */
+  bagian.forEach(function (x) {
+    var s0 = sesi.filter(function (y) { return y.no === x.sesi; })[0];
+    if (!s0) { s0 = { no: x.sesi, judul: '', judul_jp: '', menit: 0, mulai: x.mulai, jumlah: 0, bagian: [] }; sesi.push(s0); }
+    s0.bagian.push(x.id); s0.jumlah += x.jumlah; if (x.jumlah) s0.menit += x.menit;
+    s0.judul = s0.judul ? s0.judul + ' & ' + x.judul : x.judul; s0.judul_jp = s0.judul_jp ? s0.judul_jp + '・' + x.judul_jp : x.judul_jp;
+  });
+  sesi = sesi.filter(function (x) { return x.jumlah > 0; }).sort(function (a, b) { return a.no - b.no; });
+  if (str.format === 'JFT' && str.menit) menit = str.menit;
+  return { judul: str.judul, format: str.format, batas_putar: str.batas_putar, jeda_menit: str.jeda_menit, soal: soal, bagian: bagian, sesi: sesi, menit: menit, paket: CC.u.num(pk.versi, 1) };
 };
 
 /* ---------- Mulai sesi latihan/ujian (status disimpan dalam token bertanda tangan) */
@@ -1149,7 +1164,7 @@ CC.daftar('sesi.mulai', { roles: ['siswa', 'admin'], belajar: true, tulis: true,
   if (jenis === 'simulasi') {
     var target = String(p.target || 'N5').toUpperCase(), r = CC.rencanaSimulasi(target, true);
     if (r.soal.length < 5) throw CC.tolak('Bank soal untuk simulasi ' + CC.TARGET[target] + ' belum cukup. Admin perlu menambah soal.');
-    hasil = { soal: r.soal, asal: {} }; judul = r.judul; bagian = r.bagian; batas = r.menit * 60; p.target = target;
+    hasil = { soal: r.soal, asal: {} }; judul = r.judul; bagian = r.bagian; batas = r.menit * 60; p.target = target; var sim = r;
   } else if (jenis === 'evaluasi' || jenis === 'retensi' || jenis === 'latihan') {
     var b = pb[idBab]; if (!b) throw CC.tolak('Bab tidak ditemukan.');
     if (jenis !== 'retensi' && ctx.u.peran !== 'admin') {
@@ -1168,7 +1183,8 @@ CC.daftar('sesi.mulai', { roles: ['siswa', 'admin'], belajar: true, tulis: true,
     hasil = CC.rencanaSoal(uid, { komp: bg.komp, level: lvl, jumlah: p.jumlah || CC.setNum('JUMLAH_SOAL_LATIHAN'), mode: 'campur' });
     judul = 'Latihan ' + bg.judul;
   } else {
-    hasil = CC.rencanaSoal(uid, { mode: jenis, jumlah: p.jumlah || CC.setNum('JUMLAH_SOAL_LATIHAN'), komp: p.kompetensi ? [p.kompetensi] : null });
+    var jlR = CC.jalurValid(p.target); p.target = jlR;   /* v1.4.0: remedial & review per jalur (JFT/N5/N4/N3) */
+    hasil = CC.rencanaSoal(uid, { mode: jenis, jumlah: p.jumlah || CC.setNum('JUMLAH_SOAL_LATIHAN'), komp: p.kompetensi ? [p.kompetensi] : null, jalur: jlR });
     if (!hasil.soal.length) throw CC.tolak(jenis === 'remedial' ? 'Tidak ada soal remedial aktif. Bagus!' : 'Belum ada soal untuk direview.');
   }
   if (!hasil.soal.length) throw CC.tolak('Soal untuk sesi ini belum tersedia.');
@@ -1184,10 +1200,12 @@ CC.daftar('sesi.mulai', { roles: ['siswa', 'admin'], belajar: true, tulis: true,
   var asalLabel = { m: 'materi', r: 'remedial', v: 'review' };
   CC.tambahBanyak('SoalSiswa', hasil.soal.map(function (q, i) { return { id: idU + '-' + (i + 1), id_siswa: uid, id_soal: q.id, tgl_diberikan: now, asal: asalLabel[hasil.asal[q.id]] || jenis, status: 'diberikan' }; }));
   var st = { i: idU, u: uid, j: jenis, b: idBab, g: p.target || '', q: hasil.soal.map(function (q) { return q.id; }), a: hasil.soal.map(function (q) { return hasil.asal[q.id] || 'm'; }).join(''), m: CC.env.now().getTime(), d: batas };
-  if (bagian) st.bg = bagian.map(function (x) { return [x.id, x.mulai, x.jumlah, x.grup]; });
+  if (bagian) st.bg = bagian.map(function (x) { return [x.id, x.mulai, x.jumlah, x.grup, x.sesi]; });
+  if (jenis === 'simulasi' && sim.format === 'JLPT') st.d = batas + Math.max(0, sim.sesi.length - 1) * sim.jeda_menit * 60;   /* waktu jeda antarsesi tidak dihitung terlambat */
   return {
     sesi: CC.tanda(st), id: idU, jenis: jenis, judul: judul, id_bab: idBab, target: p.target || '', umpan_balik: denganKunci, batas_detik: batas, bagian: bagian,
-    tidak_tahu: !!CC.SESI_TIDAK_TAHU[jenis], batas_putar: CC.SESI_UJIAN[jenis] ? Math.max(1, CC.setNum('BATAS_PUTAR_UJIAN') || 1) : 0, kecepatan_lambat: !CC.SESI_UJIAN[jenis],
+    tidak_tahu: !!CC.SESI_TIDAK_TAHU[jenis], batas_putar: jenis === 'simulasi' ? sim.batas_putar : CC.SESI_UJIAN[jenis] ? Math.max(1, CC.setNum('BATAS_PUTAR_UJIAN') || 1) : 0,
+    format: jenis === 'simulasi' ? sim.format : '', sesi_ujian: jenis === 'simulasi' ? sim.sesi : null, jeda_menit: jenis === 'simulasi' ? sim.jeda_menit : 0, kecepatan_lambat: !CC.SESI_UJIAN[jenis],
     catatan: bagian && bagian.some(function (x) { return !x.tersedia; }) ? 'Bagian ' + bagian.filter(function (x) { return !x.tersedia; }).map(function (x) { return x.judul; }).join(', ') + ' belum tersedia (audio belum lolos uji kenaturalan atau soal belum cukup). Skor dihitung tanpa bagian itu.' : '',
     soal: hasil.soal.map(function (q) { return CC.soalKlien(q, denganKunci); }),
     komposisi: { materi: st.a.split('m').length - 1, remedial: st.a.split('r').length - 1, review: st.a.split('v').length - 1 }
@@ -1202,7 +1220,9 @@ CC.skorSimulasi = function (target, perBagian) {
   if (target === 'JFT') {
     var skala = amb.skala || [10, 250], skor = Math.round(skala[0] + (skala[1] - skala[0]) * (totN ? totB / totN : 0)), label = 'Di bawah A1';
     (amb.level || []).forEach(function (l) { if (skor >= l.min) label = l.label; });
-    return { skor: skor, maks: skala[1], lulus: lengkap && skor >= (amb.lulus || 200), label: label + (lengkap ? '' : ' (belum lengkap)'), grup: [], lengkap: lengkap, catatan: catatan };
+    var lulusJ = lengkap && skor >= (amb.lulus || 200);
+    return { format: 'JFT', skor: skor, maks: skala[1], min: skala[0], ambang: amb.lulus || 200, lulus: lulusJ, label: label + (lengkap ? '' : ' (belum lengkap)'), grup: [], lengkap: lengkap, catatan: catatan,
+      alasan: lengkap ? (lulusJ ? 'Skor total ' + skor + ' mencapai ambang ' + (amb.lulus || 200) + '. JFT-Basic tidak memakai nilai mati per bagian.' : 'Skor total ' + skor + ' di bawah ambang ' + (amb.lulus || 200) + '. Yang dinilai hanya total skor, tanpa nilai mati per bagian.') : '' };
   }
   var grup = [], total = 0, semuaLulus = lengkap;
   Object.keys(amb.grup || {}).forEach(function (g) {
@@ -1214,7 +1234,10 @@ CC.skorSimulasi = function (target, perBagian) {
     if (!lulus) semuaLulus = false; total += s;
     grup.push({ id: g, label: lbl, skor: s, maks: amb.grup[g].maks, min: amb.grup[g].min, lulus: lulus, tersedia: true });
   });
-  return { skor: total, maks: 180, lulus: semuaLulus && total >= amb.total, label: !lengkap ? 'Belum lengkap' : (total >= amb.total ? 'Di atas ambang' : 'Di bawah ambang'), ambang: amb.total, grup: grup, lengkap: lengkap, catatan: catatan };
+  var gagalMin = grup.filter(function (g) { return g.tersedia && !g.lulus; }), lulusT = semuaLulus && total >= amb.total, alasan = '';
+  if (lengkap && gagalMin.length) alasan = 'Tidak lulus karena nilai minimum: ' + gagalMin.map(function (g) { return g.label + ' ' + g.skor + ' < ' + g.min; }).join(', ') + (total >= amb.total ? '. Total ' + total + ' sudah di atas ambang ' + amb.total + ', tetapi setiap bagian wajib mencapai nilai minimum.' : '.');
+  else if (lengkap && total < amb.total) alasan = 'Total ' + total + ' masih di bawah ambang lulus ' + amb.total + '.';
+  return { format: 'JLPT', skor: total, maks: 180, lulus: lulusT, label: !lengkap ? 'Belum lengkap' : lulusT ? 'Lulus (perkiraan)' : gagalMin.length && total >= amb.total ? 'Tidak lulus (nilai minimum)' : 'Di bawah ambang', ambang: amb.total, grup: grup, lengkap: lengkap, catatan: catatan, alasan: alasan };
 };
 CC.kesiapan = function (stat, target) {
   var sims = stat.simulasi.filter(function (s) { return s.g === target; }).slice(-3);
@@ -1233,7 +1256,8 @@ CC.daftar('sesi.selesai', { roles: ['siswa', 'admin'], belajar: true, tulis: tru
   (p.jawaban || []).forEach(function (x) { if (x && x.id) jw[x.id] = x; });
   var lewatWaktu = st.d && (CC.env.now().getTime() - st.m) > (st.d + 300) * 1000;
   var interval = CC.setDaftar('SRS_INTERVAL').map(Number), naik = CC.setNum('NAIK_BENAR'), turun = CC.setNum('TURUN_SALAH');
-  var profil = CC.profil(uid), logPeta = CC.peta(CC.logSiswa(uid), 'id_soal'), perK = {}, detail = [], benarTot = 0, ttTot = 0, dibantu = false, baruSelesai = 0, bolehTT = !!CC.SESI_TIDAK_TAHU[st.j], pa = CC.petaAudio();
+  var profil = CC.profil(uid), logPeta = {}, jalurSesi = (st.j === 'bagian' || st.j === 'simulasi' || st.j === 'remedial' || st.j === 'review') ? CC.jalurValid(st.g) : '', perK = {}, detail = [], benarTot = 0, ttTot = 0, dibantu = false, baruSelesai = 0, bolehTT = !!CC.SESI_TIDAK_TAHU[st.j], pa = CC.petaAudio();
+  CC.logSiswa(uid).forEach(function (r) { logPeta[r.id_soal + '|' + CC.jalurLog(r, ps)] = r; });
   var jawabRows = [];
   st.q.forEach(function (id, i) {
     var q = ps[id]; if (!q) return;
@@ -1248,11 +1272,11 @@ CC.daftar('sesi.selesai', { roles: ['siswa', 'admin'], belajar: true, tulis: tru
     detail.push({ id: id, j: tt ? CC.TIDAK_TAHU : ans, kunci: String(q.kunci_jawaban), benar: benar, hasil: hasilQ, jelas: q.penjelasan || '', k: k, transkrip: q.id_audio && pa[q.id_audio] ? pa[q.id_audio].transkrip : undefined });
     jawabRows.push({ id: st.i + '-' + (i + 1), id_ujian: st.i, id_siswa: uid, id_soal: id, jawaban_siswa: tt ? CC.TIDAK_TAHU : ans, benar: benar ? 'true' : 'false', hasil: hasilQ, waktu_detik: CC.u.num(x.w), mode: bantu ? 'dibantu' : 'mandiri', kompetensi: k, tgl: now });
     /* spaced repetition */
-    var lg = logPeta[id], lid = uid + '|' + id;
+    var jlQ = jalurSesi || CC.jalurSoal(q), lg = logPeta[id + '|' + jlQ], lid = lg ? lg.id : uid + '|' + id + '|' + jlQ;   /* v1.4.0: remedial & SRS per jalur */
     if (tt) {
-      CC.simpanBaris('LogKesalahan', lid, { id_siswa: uid, id_soal: id, kompetensi: k, jumlah_salah: lg ? CC.u.num(lg.jumlah_salah) : 0, jumlah_tidak_tahu: (lg ? CC.u.num(lg.jumlah_tidak_tahu) : 0) + 1, interval_ke: 0, tgl_ulang_berikutnya: CC.u.tambahHari(hari, interval[0] || 1), status: 'aktif', tgl_update: now });
+      CC.simpanBaris('LogKesalahan', lid, { id_siswa: uid, id_soal: id, kompetensi: k, jumlah_salah: lg ? CC.u.num(lg.jumlah_salah) : 0, jumlah_tidak_tahu: (lg ? CC.u.num(lg.jumlah_tidak_tahu) : 0) + 1, interval_ke: 0, tgl_ulang_berikutnya: CC.u.tambahHari(hari, interval[0] || 1), status: 'aktif', tgl_update: now, jalur: jlQ });
     } else if (!benar) {
-      CC.simpanBaris('LogKesalahan', lid, { id_siswa: uid, id_soal: id, kompetensi: k, jumlah_salah: (lg ? CC.u.num(lg.jumlah_salah) : 0) + 1, interval_ke: 0, tgl_ulang_berikutnya: CC.u.tambahHari(hari, interval[0] || 1), status: 'aktif', tgl_update: now });
+      CC.simpanBaris('LogKesalahan', lid, { id_siswa: uid, id_soal: id, kompetensi: k, jumlah_salah: (lg ? CC.u.num(lg.jumlah_salah) : 0) + 1, interval_ke: 0, tgl_ulang_berikutnya: CC.u.tambahHari(hari, interval[0] || 1), status: 'aktif', tgl_update: now, jalur: jlQ });
     } else if (lg && lg.status !== 'selesai' && !bantu) {
       var ik = CC.u.num(lg.interval_ke) + 1;
       if (ik >= interval.length) { CC.ubah('LogKesalahan', lid, { interval_ke: ik, status: 'selesai', tgl_update: now }); baruSelesai++; }
@@ -1355,7 +1379,10 @@ CC.daftar('bab.detail', { roles: ['siswa', 'admin'], belajar: true, fn: function
   var isi = {
     kosakata: CC.cari('Kosakata', milik).map(function (k) { var au = CC.audioSiapId(k.id_audio) ? CC.audioKlien(CC.petaAudio()[k.id_audio], false) : null; return { id: k.id, kata: k.kata, baca: k.baca, romaji: k.romaji, arti: k.arti_id, jenis: k.jenis_kata, contoh: k.contoh_kalimat, audio: au }; }),
     kanji: CC.cari('Kanji', milik).map(function (k) { return { id: k.id, kanji: k.kanji, kun: k.kunyomi, on: k.onyomi, arti: k.arti_id, contoh: k.contoh_kata }; }),
-    bunpou: CC.cari('PolaBunpou', milik).map(function (k) { var ra = CC.petaRefAudio()['kalimat:' + k.id]; return { id: k.id, pola: k.pola, arti: k.arti_id, jelas: k.penjelasan, contoh: k.contoh_kalimat, audio: ra ? CC.audioKlien(ra, false) : null }; }),
+    bunpou: CC.cari('PolaBunpou', milik).map(function (k) {
+      var ref = CC.petaRefAudio(), contoh = CC.contohPola(k).map(function (c, i) { var ra = ref['kalimat:' + k.id + (i ? '#' + i : '')]; return { jp: c.jp, arti: c.arti, romaji: c.romaji, baca: c.baca, audio: ra ? CC.audioKlien(ra, false) : null }; });
+      return { id: k.id, pola: k.pola, rumus: CC.rumusPola(k), arti: k.arti_id, jelas: k.penjelasan, contoh: k.contoh_kalimat, daftar_contoh: contoh, audio: contoh[0] ? contoh[0].audio : null };
+    }),
     bacaan: CC.cari('Bacaan', milik).map(function (k) { return { id: k.id, judul: k.judul, teks: k.teks, terjemahan: k.terjemahan, jenis: k.jenis }; }),
     audio: CC.cari('Audio', function (k) { return k.id_bab === b.id && k.kecepatan !== 'lambat' && (k.jenis === 'dialog' || k.jenis === 'pengumuman' || k.jenis === 'pertanyaan' || !k.jenis) && CC.audioSiap(k); }).map(function (k) { return CC.audioKlien(k, true); }),
     audio_menunggu: CC.cari('Audio', function (k) { return k.id_bab === b.id && k.kecepatan !== 'lambat' && (!k.jenis || k.jenis === 'dialog' || k.jenis === 'pengumuman' || k.jenis === 'pertanyaan') && !CC.audioSiap(k); }).length,
@@ -1363,9 +1390,9 @@ CC.daftar('bab.detail', { roles: ['siswa', 'admin'], belajar: true, fn: function
   };
   var pr = CC.ambil('Progres', uid + '|' + b.id);
   return {
-    bab: { id: b.id, level: b.level, nomor: b.nomor_bab, judul: b.judul_bab, deskripsi: b.deskripsi, jenis: b.jenis_bab, komp: b.kompetensi_utama, acuan: b.acuan_minna, estimasi: CC.u.num(b.estimasi_menit, 45), target: b.target_ujian },
+    bab: { id: b.id, level: b.level, nomor: b.nomor_bab, judul: b.judul_bab, deskripsi: b.deskripsi, jenis: b.jenis_bab, komp: b.kompetensi_utama, acuan: b.acuan_minna, estimasi: CC.u.num(b.estimasi_menit, 45), target: b.target_ujian, ringkas: CC.ringkasBab(b) },
     status: st, tahap: CC.tahapBab(b, isi), progres: pr ? { nilai: pr.nilai_evaluasi, status: pr.status_penguasaan, tahap: CC.u.json(pr.tahap_selesai, []), persen: CC.u.num(pr.persen), retensi: pr.nilai_retensi } : { tahap: [], persen: 0, status: 'belum' },
-    konten: CC.cari('Konten', function (k) { return k.id_bab === b.id; }).sort(function (a, c) { return CC.u.num(a.urutan) - CC.u.num(c.urutan); }).map(function (k) { return { id: k.id, tahap: k.tahap, jenis: k.jenis, judul: k.judul, tautan: k.tautan, isi: k.isi, durasi: CC.u.num(k.durasi_menit) }; }),
+    konten: CC.cari('Konten', function (k) { return k.id_bab === b.id && k.jenis !== 'video'; }).sort(function (a, c) { return CC.u.num(a.urutan) - CC.u.num(c.urutan); }).map(function (k) { return { id: k.id, tahap: k.tahap, jenis: k.jenis, judul: k.judul, tautan: k.tautan, isi: k.isi, durasi: CC.u.num(k.durasi_menit) }; }),
     isi: isi, jumlah_soal: CC.soalTerbit().filter(function (q) { return q.id_bab === b.id; }).length
   };
 } });
@@ -1412,7 +1439,7 @@ CC.pesanVerifikasi = function (email, link) { return { perlu_verifikasi: true, e
 CC.pendaftaranTerbuka = function () { return String(CC.set('MODE_PENDAFTARAN') || 'terbuka') !== 'undangan'; };
 
 CC.daftar('auth.config', { publik: true, fn: function () {
-  return { google_client_id: CC.env.rahasia.get('GOOGLE_CLIENT_ID') || '', pendaftaran: CC.pendaftaranTerbuka() ? 'terbuka' : 'undangan', lembaga: CC.set('NAMA_LEMBAGA') };
+  return { google_client_id: CC.env.rahasia.get('GOOGLE_CLIENT_ID') || '', pendaftaran: CC.pendaftaranTerbuka() ? 'terbuka' : 'undangan', lembaga: CC.set('NAMA_LEMBAGA'), cs: { aktif: String(CC.set('CS_AKTIF')) !== '0', wa: CC.set('CS_WA') || '', pesan: CC.set('CS_PESAN') || '' } };
 } });
 
 CC.daftar('auth.register', { publik: true, tulis: true, fn: function (ctx, p) {
@@ -1632,7 +1659,7 @@ CC.daftar('auth.profil', { roles: ['siswa', 'admin'], tulis: true, fn: function 
 CC.daftar('admin.pengguna.list', { roles: ['admin'], fn: function (ctx, p) {
   var jalur = CC.peta(CC.semua('JalurBelajar')), stat = CC.peta(CC.semua('Statistik')), hari = CC.u.hari();
   var tunggak = {}; CC.semua('Tagihan').forEach(function (t) { if (t.status === 'terbit' && t.jatuh_tempo < hari) tunggak[t.id_siswa] = (tunggak[t.id_siswa] || 0) + CC.u.num(t.jumlah); });
-  return CC.semua('Pengguna').filter(function (u) { return !p.peran || u.peran === p.peran; }).map(function (u) {
+  return CC.semua('Pengguna').filter(function (u) { return (!p.peran || u.peran === p.peran) && u.status !== 'dihapus'; }).map(function (u) {
     var j = jalur[u.id], s = stat[u.id];
     var o = CC.publikUser(u); o.tgl_login = u.tgl_login;
     if (u.peran === 'siswa') { var ak = CC.aksesSiswa(u); o.akses = ak.status; o.akses_resmi = ak.resmi; o.akses_alasan = ak.alasan; o.akses_manual = u.akses_manual || ''; o.email_terverifikasi = u.email_terverifikasi !== 'tidak'; o.level = j ? j.level_saat_ini : '-'; o.target = j ? CC.TARGET[j.target_ujian] : '-'; o.placement = !!(j && j.tgl_placement); o.sesi = s ? CC.u.num(s.total_sesi) : 0; o.aktif_terakhir = s ? s.tgl_aktif_terakhir : ''; o.tunggakan = tunggak[u.id] || 0; }
@@ -1705,6 +1732,51 @@ CC.daftar('admin.notif.ulang', { roles: ['admin'], tulis: true, fn: function (ct
   var r = CC.ambil('Notifikasi', p.id); if (!r) throw CC.tolak('Notifikasi tidak ditemukan.');
   CC.ubah('Notifikasi', r.id, { status: 'antri', percobaan: 0, galat: '' }); if (CC.env.antre) CC.env.antre(1);
   return { ok: true };
+} });
+
+/* ---------- Reset progres & hapus siswa (v1.4.0). Wajib mengetik nama siswa persis sebagai konfirmasi.
+ * Data belajar dihapus. Tagihan LUNAS & pembayaran TERVERIFIKASI (dasar kwitansi dan laporan keuangan) selalu disimpan;
+ * bila ada, akun tidak dihapus fisik melainkan dianonimkan (status "dihapus", tidak bisa masuk, email/WA/sandi dikosongkan). */
+CC.TABEL_BELAJAR = ['ProfilKemampuan', 'JalurBelajar', 'Progres', 'LogKesalahan', 'Statistik', 'RiwayatAI', 'KuotaAI', 'SoalSiswa', 'Ujian', 'Jawaban'];
+CC.siswaUntukHapus = function (p) {
+  var u = CC.ambil('Pengguna', p.id_siswa); if (!u || u.peran !== 'siswa' || u.status === 'dihapus') throw CC.tolak('Siswa tidak ditemukan.');
+  if (String(p.konfirmasi || '').trim().toLowerCase() !== String(u.nama || '').trim().toLowerCase()) throw CC.tolak('Ketik nama siswa persis untuk konfirmasi.', { konfirmasi: 'Harus sama dengan: ' + u.nama });
+  return u;
+};
+CC.hapusDataBelajar = function (uid, tabel) {
+  var hasil = {};
+  tabel.forEach(function (t) { var ids = CC.cari(t, function (r) { return r.id_siswa === uid; }).map(function (r) { return r.id; }); if (ids.length) hasil[t] = CC.hapusBaris(t, ids); });
+  return hasil;
+};
+CC.daftar('admin.siswa.ringkasHapus', { roles: ['admin'], fn: function (ctx, p) {
+  var u = CC.ambil('Pengguna', p.id_siswa); if (!u || u.peran !== 'siswa') throw CC.tolak('Siswa tidak ditemukan.');
+  var n = function (t) { return CC.cari(t, function (r) { return r.id_siswa === u.id; }).length; };
+  var lunas = CC.cari('Tagihan', function (t) { return t.id_siswa === u.id && t.status === 'lunas'; }).length;
+  return { nama: u.nama, sesi: n('Ujian'), jawaban: n('Jawaban'), progres: n('Progres'), remedial: n('LogKesalahan'), tagihan_lunas: lunas, tagihan_lain: n('Tagihan') - lunas, pembayaran: n('Pembayaran') };
+} });
+CC.daftar('admin.siswa.reset', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var u = CC.siswaUntukHapus(p), hasil = CC.hapusDataBelajar(u.id, CC.TABEL_BELAJAR);
+  CC.ubah('Pengguna', u.id, { tgl_placement_terakhir: '' });
+  var total = Object.keys(hasil).reduce(function (a, k) { return a + hasil[k]; }, 0);
+  CC.catat(ctx.u.id, 'siswa.reset', u.id, { nama: u.nama, baris: total, rincian: hasil });
+  return { baris: total, rincian: hasil, pesan: 'Progres ' + u.nama + ' direset (' + total + ' baris data belajar dihapus). Siswa memulai lagi dari pilihan tujuan & placement test. Akun dan tagihan tetap.' };
+} });
+CC.daftar('admin.siswa.hapus', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var u = CC.siswaUntukHapus(p), uid = u.id;
+  var hasil = CC.hapusDataBelajar(uid, CC.TABEL_BELAJAR.concat(['Notifikasi', 'PotonganTagihan', 'LogAI']));
+  var simpanTagihan = {}, bayarSah = CC.cari('Pembayaran', function (x) { return x.id_siswa === uid && x.status_verifikasi === 'terverifikasi'; });
+  bayarSah.forEach(function (x) { simpanTagihan[x.id_tagihan] = 1; });
+  var tg = CC.cari('Tagihan', function (t) { return t.id_siswa === uid && t.status !== 'lunas' && !simpanTagihan[t.id]; }).map(function (t) { return t.id; });
+  var by = CC.cari('Pembayaran', function (x) { return x.id_siswa === uid && x.status_verifikasi !== 'terverifikasi'; }).map(function (x) { return x.id; });
+  if (tg.length) hasil.Tagihan = CC.hapusBaris('Tagihan', tg);
+  if (by.length) hasil.Pembayaran = CC.hapusBaris('Pembayaran', by);
+  var arsip = CC.cari('Tagihan', function (t) { return t.id_siswa === uid; }).length + bayarSah.length > 0;
+  if (arsip) CC.ubah('Pengguna', uid, { status: 'dihapus', email: 'dihapus-' + String(uid).toLowerCase() + '@nalar.invalid', no_wa: '', kontak_wali: '', hash_sandi: '', salt: '', google_sub: '', metode_login: '', akses_manual: '', catatan: 'Dihapus admin ' + CC.u.waktu() + '. Nama disimpan hanya untuk kwitansi & laporan keuangan.' });
+  else CC.hapusBaris('Pengguna', [uid]);
+  if (CC.env.revoke) CC.env.revoke(uid);
+  var total = Object.keys(hasil).reduce(function (a, k) { return a + hasil[k]; }, 0);
+  CC.catat(ctx.u.id, 'siswa.hapus', uid, { nama: u.nama, baris: total, rincian: hasil, arsip_keuangan: arsip });
+  return { baris: total, arsip_keuangan: arsip, pesan: u.nama + ' dihapus (' + total + ' baris data).' + (arsip ? ' Tagihan lunas & pembayaran terverifikasi disimpan untuk kwitansi dan laporan keuangan; akun dinonaktifkan permanen.' : '') };
 } });
 
 /* =====================================================================
@@ -1916,16 +1988,26 @@ CC.daftar('praktik.data', { roles: ['siswa', 'admin'], belajar: true, fn: functi
   var ada = kartu.filter(function (k) { return k.akurasi !== null; }).sort(function (a, b) { return a.akurasi - b.akurasi; });
   var rek = ada.length ? ada[0].id : 'moji_goi'; kartu.forEach(function (k) { k.rekomendasi = k.id === rek; });
   var grup = {};
-  CC.logSiswa(uid).filter(function (r) { return r.status !== 'selesai'; }).sort(function (a, b) { return String(a.tgl_ulang_berikutnya).localeCompare(String(b.tgl_ulang_berikutnya)); }).forEach(function (r) {
+  var perJalur = { JFT: 0, N5: 0, N4: 0, N3: 0 }, hariIni = CC.u.hari();
+  CC.logSiswa(uid).filter(function (r) { if (r.status === 'selesai') return false; var jl = CC.jalurLog(r, ps); if (perJalur.hasOwnProperty(jl) && r.tgl_ulang_berikutnya <= hariIni) perJalur[jl]++; return jl === target; }).sort(function (a, b) { return String(a.tgl_ulang_berikutnya).localeCompare(String(b.tgl_ulang_berikutnya)); }).forEach(function (r) {
     var q = ps[r.id_soal]; if (!q) return;
     var bg = CC.BAGIAN_PRAKTIK.filter(function (b) { return b.komp.indexOf(r.kompetensi) >= 0; })[0] || CC.BAGIAN_PRAKTIK[0];
     var g = grup[bg.id] = grup[bg.id] || { id: bg.id, judul: bg.judul, komp: r.kompetensi, item: [] };
     var jt = CC.labelJatuh(r.tgl_ulang_berikutnya);
     g.item.push({ id: r.id_soal, teks: CC.polos(q.pertanyaan).slice(0, 60), salah: CC.u.num(r.jumlah_salah), jatuh: jt.teks, jenis: jt.jenis, bab: q.id_bab });
   });
-  var sims = ['JFT', 'N5', 'N4', 'N3'].map(function (g) { var x = s.simulasi.filter(function (r) { return r.g === g; }), l = x[x.length - 1]; return { id: g, label: CC.TARGET[g], terakhir: l ? { skor: l.s, persen: l.p, lulus: !!l.l, t: l.t } : null, kesiapan: CC.kesiapan(s, g) }; });
+  /* v1.4.0: simulasi hanya untuk jalur yang dipilih, lengkap dengan struktur sesi & aturan nilai */
+  var sims = [target].map(function (g) {
+    var x = s.simulasi.filter(function (r) { return r.g === g; }), l = x[x.length - 1], str = CC.strukturSimulasi(g) || { bagian: [] }, amb = CC.setJson('AMBANG_UJIAN')[g] || {}, sesi = {};
+    str.bagian.forEach(function (b) { var z = sesi[b.sesi] = sesi[b.sesi] || { no: b.sesi, judul: [], judul_jp: [], soal: 0, menit: 0 }; z.judul.push(b.judul); if (b.judul_jp) z.judul_jp.push(b.judul_jp); z.soal += CC.u.num(b.soal); z.menit += CC.u.num(b.menit); });
+    return { id: g, label: CC.TARGET[g], judul: str.judul, format: str.format, batas_putar: str.batas_putar, jeda_menit: str.jeda_menit, menit: str.format === 'JFT' ? str.menit : str.bagian.reduce(function (a, b) { return a + CC.u.num(b.menit); }, 0),
+      sesi: Object.keys(sesi).sort().map(function (k) { var z = sesi[k]; return { no: z.no, judul: z.judul.join(' & '), judul_jp: z.judul_jp.join('・'), soal: z.soal, menit: z.menit }; }),
+      nilai: g === 'JFT' ? { skala: (amb.skala || [10, 250]).join('–'), lulus: amb.lulus || 200 } : { skala: '0–180', lulus: amb.total, grup: Object.keys(amb.grup || {}).map(function (k) { return { id: k, label: { gengo: 'Pengetahuan bahasa' + (g === 'N3' ? '' : ' + Bacaan'), dokkai: 'Bacaan', choukai: 'Mendengarkan' }[k], maks: amb.grup[k].maks, min: amb.grup[k].min }; }) },
+      riwayat: x.slice(-5).reverse().map(function (r) { return { skor: r.s, persen: r.p, lulus: !!r.l, t: r.t }; }),
+      terakhir: l ? { skor: l.s, persen: l.p, lulus: !!l.l, t: l.t } : null, kesiapan: CC.kesiapan(s, g) };
+  });
   var due = 0; Object.keys(grup).forEach(function (k) { grup[k].item.forEach(function (i) { if (i.jenis !== 'nanti') due++; }); });
-  return { target: target, kartu: kartu, remedial: Object.keys(grup).map(function (k) { return grup[k]; }), jatuh_tempo: due, simulasi: sims };
+  return { target: target, kartu: kartu, remedial: Object.keys(grup).map(function (k) { return grup[k]; }), jatuh_tempo: due, jatuh_per_jalur: perJalur, simulasi: sims };
 } });
 
 CC.daftar('jadwal.data', { roles: ['siswa', 'admin'], belajar: true, fn: function (ctx, p) {
@@ -2033,6 +2115,280 @@ CC.daftar('siswa.pengaturan', { roles: ['siswa'], tulis: true, fn: function (ctx
 } });
 
 /* =====================================================================
+ * Logika_AIPenyedia — modul Penyedia AI multi-penyedia (skill setup-ai-api, v1.4.0)
+ * Gemini, Groq, OpenRouter, Mistral + penyedia lain yang kompatibel format OpenAI.
+ * - Tabel Pengaturan_AI (urutan prioritas, model, status). Kunci API HANYA di
+ *   Script Properties AI_KEY_<id> lewat CC.env.rahasia; tidak pernah ke Sheets,
+ *   log, URL, atau browser (balasan hanya versi tersamar).
+ * - Failover sesuai urutan; penyedia yang kena 429/kuota dijeda 10 menit (cache
+ *   aicool_<id>) lalu dicoba paling akhir.
+ * - Dropdown model = rekomendasi (CC.AI_PRESET) + daftar langsung /models penyedia
+ *   (cache 6 jam) + ketik manual. Semua aksi ai.* khusus Admin (dicek di router).
+ * ===================================================================== */
+var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
+CC.A = CC.A || {}; CC.daftar = CC.daftar || function (n, d) { CC.A[n] = d; };
+
+/** AI Sensei hanya mengirim teks (tanya, koreksi kalimat, analisis, buat soal). */
+CC.AI_KEBUTUHAN = 'teks';
+CC.AI_JEDA_KUOTA = 600;
+CC.AI_CACHE_MODEL = 21600;
+CC.AI_TABEL = 'Pengaturan_AI';
+/** Katalog penyedia (dicek 18 Des 2026). model[0] = bawaan saat setup. Perbarui berkala. */
+CC.AI_PRESET = {
+  gemini: {
+    penyedia: 'Google Gemini', jenis: 'gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta',
+    kunciUrl: 'https://aistudio.google.com/apikey', batas: 'Paket gratis AI Studio: cek kuota harian di aistudio.google.com',
+    model: [
+      { id: 'gemini-flash-latest', ket: 'Flash terbaru (alias, ikut diperbarui Google)', gambar: true },
+      { id: 'gemini-flash-lite-latest', ket: 'Flash-Lite terbaru (alias) — paling hemat & cepat', gambar: true },
+      { id: 'gemini-3.8-flash', ket: 'Gemini 3.8 Flash (versi tetap)', gambar: true },
+      { id: 'gemini-3.5-flash', ket: 'Gemini 3.5 Flash (generasi sebelumnya)', gambar: true }
+    ]
+  },
+  groq: {
+    penyedia: 'Groq', jenis: 'openai', endpoint: 'https://api.groq.com/openai/v1',
+    kunciUrl: 'https://console.groq.com/keys', batas: 'Cek batas per menit/hari di console.groq.com',
+    model: [
+      { id: 'openai/gpt-oss-120b', ket: 'GPT-OSS 120B — teks, produksi', gambar: false },
+      { id: 'openai/gpt-oss-20b', ket: 'GPT-OSS 20B — teks, lebih cepat', gambar: false },
+      { id: 'qwen/qwen3.6-27b', ket: 'Qwen 3.6 27B (preview)', gambar: true }
+    ]
+  },
+  openrouter: {
+    penyedia: 'OpenRouter', jenis: 'openai', endpoint: 'https://openrouter.ai/api/v1',
+    kunciUrl: 'https://openrouter.ai/settings/keys', batas: 'Model gratis (:free) dibatasi per hari; cek openrouter.ai/models',
+    model: [
+      { id: 'openrouter/free', ket: 'Router model gratis', gambar: true, gratis: true },
+      { id: 'openrouter/auto', ket: 'Router otomatis (berbayar)', gambar: true, gratis: false }
+    ]
+  },
+  mistral: {
+    penyedia: 'Mistral', jenis: 'openai', endpoint: 'https://api.mistral.ai/v1',
+    kunciUrl: 'https://console.mistral.ai/api-keys', batas: 'Cek batas paket di console.mistral.ai',
+    model: [
+      { id: 'mistral-small-latest', ket: 'Mistral Small terbaru — hemat', gambar: true },
+      { id: 'mistral-medium-latest', ket: 'Mistral Medium terbaru', gambar: true },
+      { id: 'mistral-large-latest', ket: 'Mistral Large terbaru', gambar: true },
+      { id: 'ministral-8b-latest', ket: 'Ministral 8B — teks, sangat hemat', gambar: false }
+    ]
+  }
+};
+CC.AI_URUTAN_PRESET = ['gemini', 'groq', 'openrouter', 'mistral'];
+CC.AI_POLA_GAMBAR = /(vision|[-_/]vl\b|-vl-|qwen3[.-]?vl|qwen3\.[5-9]|llama-4|scout|maverick|pixtral|gemma-3-(4|12|27)b|gemini|gpt-4o|gpt-4\.1|gpt-5|claude)/i;
+CC.AI_POLA_BUKAN_CHAT = /(whisper|orpheus|tts|transcribe|speech|audio|embed|moderation|guard|ocr|imagen|veo|lyria|-image\b|image-|native-audio|-live|realtime|aqa|robotics|rerank)/i;
+/** kunci lama v1.0–v1.3 → penyedia baru (dipindah sekali saat setup) */
+CC.AI_KUNCI_LAMA = { gemini: ['GEMINI_API_KEY', 'AI_MODEL_GEMINI'], groq: ['GROQ_API_KEY', 'AI_MODEL_GROQ'], openrouter: ['OPENROUTER_API_KEY', 'AI_MODEL_OPENROUTER'] };
+
+CC.aiPresetDari = function (endpoint) {
+  var e = String(endpoint || '');
+  if (/generativelanguage\.googleapis\.com/.test(e)) return 'gemini';
+  if (/api\.groq\.com/.test(e)) return 'groq';
+  if (/openrouter\.ai/.test(e)) return 'openrouter';
+  if (/api\.mistral\.ai/.test(e)) return 'mistral';
+  return 'lain';
+};
+CC.aiKunci = function (id) { return CC.env.rahasia.get('AI_KEY_' + id) || ''; };
+CC.aiDaftar = function () {
+  if (CC._m.aiDaftar) return CC._m.aiDaftar;
+  CC._m.aiDaftar = CC.semua(CC.AI_TABEL).map(function (r) {
+    var ep = String(r.endpoint || '').replace(/\/+$/, '');
+    return { id: r.id, penyedia: r.penyedia, model: r.model, urutan: CC.u.num(r.urutan_prioritas, 99), aktif: r.status_aktif === 'Aktif',
+      jenis: r.jenis_api === 'gemini' ? 'gemini' : 'openai', endpoint: ep, preset: CC.aiPresetDari(ep), batas: r.batas_harian_catatan || '',
+      punyaKunci: !!CC.aiKunci(r.id) };
+  }).sort(function (a, b) { return a.urutan - b.urutan; });
+  return CC._m.aiDaftar;
+};
+CC.aiCari = function (id) { return CC.aiDaftar().filter(function (x) { return x.id === id; })[0] || null; };
+CC.aiIdBaru = function () { var m = 0; CC.semua(CC.AI_TABEL).forEach(function (r) { var n = +String(r.id).replace(/\D/g, ''); if (n > m) m = n; }); return 'AI-' + ('00' + (m + 1)).slice(-3); };
+CC.aiDingin = function (id) { return !!CC.env.cache.get('aicool_' + id); };
+CC.aiHapusCache = function (id) { if (CC.env.cache.remove) { CC.env.cache.remove('aicool_' + id); CC.env.cache.remove('aimodel_' + id); } CC._m.aiDaftar = null; };
+
+/** Isi 4 penyedia bawaan bila tabel kosong, sekaligus memindahkan kunci & model lama (aman diulang). */
+CC.aiSeed = function () {
+  if (CC.semua(CC.AI_TABEL).length) return { dibuat: 0, dipindah: 0 };
+  var urutLama = String(CC.set('AI_URUTAN') || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  var mati = String(CC.set('AI_NONAKTIF') || '').split(',').map(function (s) { return s.trim(); });
+  var urut = urutLama.filter(function (k) { return CC.AI_PRESET[k]; });
+  CC.AI_URUTAN_PRESET.forEach(function (k) { if (urut.indexOf(k) < 0) urut.push(k); });
+  var dipindah = 0, now = CC.u.waktu();
+  var rows = CC.AI_URUTAN_PRESET.map(function (k, i) {
+    var p = CC.AI_PRESET[k], id = 'AI-' + ('00' + (i + 1)).slice(-3), lama = CC.AI_KUNCI_LAMA[k], model = p.model[0].id;
+    if (lama) {
+      var kunci = CC.env.rahasia.get(lama[0]);
+      if (kunci) { CC.env.rahasia.set('AI_KEY_' + id, kunci); CC.env.rahasia.hapus(lama[0]); dipindah++; }
+      var mLama = String(CC.set(lama[1]) || '');
+      /* model lama yang sudah pensiun (Llama 3.x di Groq, Gemini 2.x) diganti bawaan baru */
+      if (mLama && !/llama-3\.|gemini-2\.|gemini-1\./i.test(mLama)) model = mLama;
+    }
+    return { id: id, penyedia: p.penyedia, model: model, urutan_prioritas: urut.indexOf(k) + 1, status_aktif: mati.indexOf(k) >= 0 ? 'Nonaktif' : 'Aktif',
+      pemakaian_hari_ini: 0, batas_harian_catatan: p.batas, jenis_api: p.jenis, endpoint: p.endpoint, tanggal_pemakaian: '', total_berhasil: 0, total_gagal: 0, rata_ms: 0, terakhir_error: '', diperbarui: now };
+  });
+  CC.tambahBanyak(CC.AI_TABEL, rows); CC._m.aiDaftar = null;
+  return { dibuat: rows.length, dipindah: dipindah };
+};
+
+/** Daftar penyedia yang boleh dipakai sekarang (aktif + kunci + aturan mode anak/gratis), yang dijeda di belakang. */
+CC.aiSiap = function () {
+  var anak = String(CC.set('MODE_ANAK')) === '1', gratis = String(CC.set('AI_GRATIS_SAJA')) === '1';
+  var d = CC.aiDaftar().filter(function (p) {
+    if (!p.aktif || !p.punyaKunci) return false;
+    if (anak && p.jenis === 'gemini') return false;
+    if (gratis && p.preset === 'openrouter' && !/(:free$|^openrouter\/free$)/.test(p.model)) return false;
+    return true;
+  });
+  return d.filter(function (p) { return !CC.aiDingin(p.id); }).concat(d.filter(function (p) { return CC.aiDingin(p.id); }));
+};
+CC.aiLabelStatus = function (p) {
+  if (!p.punyaKunci) return 'Belum ada kunci';
+  if (!p.aktif) return 'Nonaktif';
+  if (p.jenis === 'gemini' && String(CC.set('MODE_ANAK')) === '1') return 'Dimatikan (mode anak)';
+  if (p.preset === 'openrouter' && String(CC.set('AI_GRATIS_SAJA')) === '1' && !/(:free$|^openrouter\/free$)/.test(p.model)) return 'Model bukan gratis';
+  if (CC.aiDingin(p.id)) return 'Jeda kuota 10 menit';
+  return 'Tersedia';
+};
+/** Bersihkan jawaban model (blok <think>, pagar Markdown). */
+CC.aiBersih = function (t) { return String(t || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim(); };
+CC.aiJson = function (t) {
+  var s = CC.aiBersih(t).replace(/```json|```/gi, '').trim(), a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a < 0 || b < a) throw new Error('Jawaban AI bukan JSON.');
+  return JSON.parse(s.slice(a, b + 1));
+};
+CC.aiPesanGalat = function (e) {
+  var m = String((e && e.message) || e || '').slice(0, 200);
+  return m + (e && e.kunci ? ' — periksa kunci API.' : e && e.kuota ? ' — kuota/limit habis, dijeda 10 menit.' : e && e.model ? ' — model tidak tersedia, pilih model lain.' : '');
+};
+
+/** Saring daftar model mentah dari API penyedia → hanya model chat, tandai gambar/gratis. */
+CC.aiSaringModel = function (p, arr) {
+  var out = [], kini = CC.env.now().getTime(), lihat = {};
+  (arr || []).forEach(function (m) {
+    if (p.jenis === 'gemini') {
+      var id = String(m.name || '').replace(/^models\//, '');
+      if ((m.supportedGenerationMethods || []).indexOf('generateContent') < 0 || CC.AI_POLA_BUKAN_CHAT.test(id)) return;
+      out.push({ id: id, nama: m.displayName || '', gambar: /^gemini/i.test(id) || /gemma-3-(4|12|27)b/i.test(id) ? true : null, konteks: m.inputTokenLimit || 0 });
+      return;
+    }
+    var id2 = String(m.id || m.name || ''); if (!id2 || CC.AI_POLA_BUKAN_CHAT.test(id2) || m.active === false) return;
+    var gambar = null, tebak = false, gratis = null, cap = m.capabilities;
+    if (m.architecture) {
+      if ((m.architecture.output_modalities || ['text']).indexOf('text') < 0) return;
+      gambar = (m.architecture.input_modalities || []).indexOf('image') > -1;
+    }
+    if (cap && typeof cap === 'object' && !Array.isArray(cap)) { if (cap.completion_chat === false) return; if ('vision' in cap) gambar = !!cap.vision; }
+    if (m.deprecation && Date.parse(m.deprecation) < kini) return;
+    if (m.pricing) gratis = Number(m.pricing.prompt) === 0 && Number(m.pricing.completion) === 0;
+    if (/:free$/.test(id2)) gratis = true;
+    if (gambar === null && CC.AI_POLA_GAMBAR.test(id2)) { gambar = true; tebak = true; }
+    out.push({ id: id2, nama: String(m.name && m.name !== id2 ? m.name : '').slice(0, 70), gambar: gambar, tebak: tebak, gratis: gratis, konteks: m.context_length || m.context_window || m.max_context_length || 0, usang: !!m.deprecation });
+  });
+  return out.filter(function (m) { if (lihat[m.id]) return false; lihat[m.id] = 1; return true; })
+    .sort(function (a, b) { return (b.gratis === true) - (a.gratis === true) || (a.id < b.id ? -1 : 1); }).slice(0, 600);
+};
+
+/* ================================ API (khusus admin) ================================ */
+CC.aiStatHari = function () { var g = CC.globalHari(); return g.per || {}; };
+CC.daftar('ai.list', { roles: ['admin'], fn: function () {
+  var per = CC.aiStatHari();
+  return CC.aiDaftar().map(function (p) {
+    var x = per[p.id] || {};
+    return { id: p.id, penyedia: p.penyedia, model: p.model, urutan: p.urutan, aktif: p.aktif, jenis: p.jenis, endpoint: p.endpoint, preset: p.preset, batas: p.batas,
+      punyaKunci: p.punyaKunci, kunci: CC.env.rahasia.samar(CC.aiKunci(p.id)), hariIni: CC.u.num(x.ok) + CC.u.num(x.gagal), berhasil: CC.u.num(x.ok), gagal: CC.u.num(x.gagal),
+      rataMs: CC.u.num(x.ms), errTerakhir: x.err || '', dingin: CC.aiDingin(p.id), status: CC.aiLabelStatus(p), kunciUrl: (CC.AI_PRESET[p.preset] || {}).kunciUrl || '' };
+  });
+} });
+CC.daftar('ai.katalog', { roles: ['admin'], fn: function () { return { kebutuhan: CC.AI_KEBUTUHAN, urutan: CC.AI_URUTAN_PRESET, preset: CC.AI_PRESET }; } });
+/** Pilihan model satu penyedia: rekomendasi + daftar langsung dari API penyedia (cache 6 jam). Panggilan jaringan di luar lock. */
+CC.daftar('ai.model', { roles: ['admin'], kunciSendiri: true, fn: function (ctx, p) {
+  var x = CC.aiCari(p.id); if (!x) throw CC.tolak('Penyedia tidak ditemukan.');
+  var rek = (CC.AI_PRESET[x.preset] || { model: [] }).model, k = 'aimodel_' + x.id, langsung = null, galat = '', diambil = '';
+  if (!p.segar) { try { var c = JSON.parse(CC.env.cache.get(k) || 'null'); if (c) { langsung = c.m; diambil = c.t; } } catch (e) { } }
+  if (!langsung && (p.segar || p.muat)) {
+    if (!x.punyaKunci && x.preset !== 'openrouter') galat = 'Simpan kunci API dulu, lalu muat daftar model.';
+    else {
+      try {
+        langsung = CC.aiSaringModel(x, CC.env.aiModel(x)); diambil = CC.u.waktu();
+        try { CC.env.cache.put(k, JSON.stringify({ m: langsung, t: diambil }), CC.AI_CACHE_MODEL); } catch (e) { }
+      } catch (e) { galat = CC.aiPesanGalat(e); }
+    }
+  }
+  return { id: x.id, penyedia: x.penyedia, model: x.model, kebutuhan: CC.AI_KEBUTUHAN, rekomendasi: rek, langsung: langsung, diambil: diambil, galat: galat };
+} });
+CC.daftar('ai.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var now = CC.u.waktu();
+  if (p.urutanIds) {
+    var ids = [].concat(p.urutanIds).slice(0, 30).map(String).filter(function (id) { return CC.ambil(CC.AI_TABEL, id); });
+    ids.forEach(function (id, i) { CC.ubah(CC.AI_TABEL, id, { urutan_prioritas: i + 1, diperbarui: now }); });
+    CC._m.aiDaftar = null; CC.catat(ctx.u.id, 'ai.urutan', '', { urutan: ids.join(' > ') });
+    return { pesan: 'Urutan prioritas disimpan.' };
+  }
+  if (p.id && p.hanyaModel) {
+    var model = String(p.model || '').trim();
+    if (!/^[\w.:\/@+~-]{2,120}$/.test(model)) throw CC.tolak('ID model tidak valid.');
+    var lama = CC.ambil(CC.AI_TABEL, p.id); if (!lama) throw CC.tolak('Penyedia tidak ditemukan.');
+    var dari = lama.model;
+    CC.ubah(CC.AI_TABEL, p.id, { model: model, terakhir_error: '', diperbarui: now }); CC.aiHapusCache(p.id);
+    CC.catat(ctx.u.id, 'ai.model', p.id, { dari: dari, ke: model });
+    return { id: p.id, model: model, pesan: lama.penyedia + ' sekarang memakai ' + model + '.' };
+  }
+  var pre = CC.AI_PRESET[p.preset] || null;
+  var nama = String(p.penyedia || (pre && pre.penyedia) || '').trim().slice(0, 60), model2 = String(p.model || (pre && pre.model[0].id) || '').trim();
+  var ep = String(p.endpoint || (pre && pre.endpoint) || '').trim().replace(/\/+$/, '');
+  if (!nama || !model2) throw CC.tolak('Nama penyedia dan model wajib diisi.');
+  if (!/^[\w.:\/@+~-]{2,120}$/.test(model2)) throw CC.tolak('ID model tidak valid.');
+  if (!/^https:\/\/[^\s"'<>]+$/.test(ep)) throw CC.tolak('Endpoint harus diawali https:// (mis. https://api.groq.com/openai/v1).');
+  var rec = { penyedia: nama, model: model2, status_aktif: p.aktif === false || p.aktif === 'Nonaktif' ? 'Nonaktif' : 'Aktif', batas_harian_catatan: String(p.batas || (pre && pre.batas) || '').trim().slice(0, 200),
+    jenis_api: (p.jenis || (pre && pre.jenis)) === 'gemini' ? 'gemini' : 'openai', endpoint: ep, diperbarui: now };
+  if (p.id) {
+    if (!CC.ambil(CC.AI_TABEL, p.id)) throw CC.tolak('Penyedia tidak ditemukan.');
+    CC.ubah(CC.AI_TABEL, p.id, rec); CC.aiHapusCache(p.id);
+    CC.catat(ctx.u.id, 'ai.ubah', p.id, { penyedia: nama, model: model2, status: rec.status_aktif });
+    return { id: p.id, pesan: 'Penyedia AI diperbarui.' };
+  }
+  rec.id = CC.aiIdBaru(); rec.urutan_prioritas = CC.semua(CC.AI_TABEL).length + 1; rec.pemakaian_hari_ini = 0;
+  CC.tambah(CC.AI_TABEL, rec); CC._m.aiDaftar = null;
+  CC.catat(ctx.u.id, 'ai.tambah', rec.id, { penyedia: nama, model: model2 });
+  return { id: rec.id, pesan: 'Penyedia AI ditambahkan. Isi kunci API-nya.' };
+} });
+CC.daftar('ai.hapus', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var r = CC.ambil(CC.AI_TABEL, p.id); if (!r) throw CC.tolak('Penyedia tidak ditemukan.');
+  CC.hapusBaris(CC.AI_TABEL, [p.id]); CC.env.rahasia.hapus('AI_KEY_' + p.id); CC.aiHapusCache(p.id);
+  CC.catat(ctx.u.id, 'ai.hapus', p.id, { penyedia: r.penyedia, catatan: 'kunci API ikut dihapus' });
+  return { pesan: 'Penyedia dihapus beserta kunci API-nya.' };
+} });
+/** Simpan / hapus kunci API → Script Properties AI_KEY_<id>. Nilai tidak pernah dicatat atau dikembalikan utuh. */
+CC.daftar('ai.kunci', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var x = CC.ambil(CC.AI_TABEL, p.id); if (!x) throw CC.tolak('Penyedia tidak ditemukan.');
+  var k = 'AI_KEY_' + p.id, v = String(p.nilai || '').trim(), hapus = v === '__HAPUS__';
+  if (hapus) CC.env.rahasia.hapus(k);
+  else {
+    if (!v) throw CC.tolak('Tempel kunci API dulu.');
+    if (v.length > 400 || /\s/.test(v)) throw CC.tolak('Format kunci API tidak valid (tanpa spasi, maks. 400 karakter).');
+    CC.env.rahasia.set(k, v);
+  }
+  CC.aiHapusCache(p.id);
+  CC.catat(ctx.u.id, 'ai.kunci', p.id, { status: hapus ? 'dihapus' : 'diperbarui' });
+  var ada = !!CC.env.rahasia.get(k);
+  return { id: p.id, ada: ada, samar: ada ? CC.env.rahasia.samar(CC.env.rahasia.get(k)) : '', pesan: hapus ? 'Kunci API ' + x.penyedia + ' dihapus.' : 'Kunci API ' + x.penyedia + ' tersimpan.' };
+} });
+/** Uji satu penyedia (model tersimpan, atau p.model untuk mencoba tanpa menyimpan). Jaringan di luar lock. */
+CC.daftar('ai.uji', { roles: ['admin'], kunciSendiri: true, fn: function (ctx, p) {
+  var x = CC.aiCari(p.id); if (!x) throw CC.tolak('Penyedia tidak ditemukan.');
+  if (!x.punyaKunci) throw CC.tolak('Kunci API ' + x.penyedia + ' belum diisi.');
+  if (p.model) x = Object.assign({}, x, { model: String(p.model).trim() });
+  var t0 = Date.now(), log;
+  try {
+    var t = CC.env.ai(x, { sistem: 'Balas singkat.', prompt: 'Balas hanya dengan JSON {"ok":true,"pesan":"siap"} tanpa teks lain.', maks: 300, json: true });
+    CC.aiJson(t); log = { p: x.id, n: x.penyedia, s: 'sukses', ms: Date.now() - t0 };
+  } catch (e) {
+    if (e.kuota) CC.env.cache.put('aicool_' + x.id, '1', CC.AI_JEDA_KUOTA);
+    log = { p: x.id, n: x.penyedia, s: 'gagal', ms: Date.now() - t0, g: CC.aiPesanGalat(e) };
+  }
+  CC.tulis(function () { CC.catatAI('uji', ctx.u.id, { ok: log.s === 'sukses', log: [log] }); });
+  if (log.s !== 'sukses') throw CC.tolak(x.penyedia + ' · ' + x.model + ' gagal: ' + log.g);
+  return { ms: log.ms, model: x.model, pesan: x.penyedia + ' · ' + x.model + ' tersambung (' + log.ms + ' ms).' };
+} });
+
+/* =====================================================================
  * Logika_AI — gateway AI Sensei. Urutan cek: cache bersama → kuota siswa
  * → kuota global → mode tanpa AI → penyedia sesuai prioritas (failover).
  * Panggilan HTTP selalu di LUAR lock; pencatatan kuota di dalam lock.
@@ -2040,11 +2396,6 @@ CC.daftar('siswa.pengaturan', { roles: ['siswa'], tulis: true, fn: function (ctx
  * ===================================================================== */
 var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
 CC.A = CC.A || {}; CC.daftar = CC.daftar || function (n, d) { CC.A[n] = d; };
-CC.PENYEDIA = {
-  gemini: { label: 'Gemini', kunci: 'GEMINI_API_KEY', model: 'AI_MODEL_GEMINI', limit: 'AI_LIMIT_GEMINI', peran: 'Rute utama' },
-  groq: { label: 'Groq', kunci: 'GROQ_API_KEY', model: 'AI_MODEL_GROQ', limit: 'AI_LIMIT_GROQ', peran: 'Cadangan cepat' },
-  openrouter: { label: 'OpenRouter', kunci: 'OPENROUTER_API_KEY', model: 'AI_MODEL_OPENROUTER', limit: 'AI_LIMIT_OPENROUTER', peran: 'Cadangan kedua' }
-};
 CC.sistemSensei = function (level) {
   return 'Kamu adalah AI Sensei di ' + CC.set('NAMA_LEMBAGA') + ', guru bahasa Jepang yang ramah untuk pelajar Indonesia level ' + (level || 'pemula') + '. ' +
     'Jawab dalam bahasa Indonesia sederhana, maksimal 120 kata. Saat memberi contoh, tulis kalimat Jepang, lalu cara baca (romaji) dalam kurung, lalu artinya. ' +
@@ -2052,34 +2403,24 @@ CC.sistemSensei = function (level) {
 };
 CC.kuotaHari = function (uid) { var id = uid + '|' + CC.u.hari(), r = CC.ambil('KuotaAI', id) || {}; return { id: id, tanya: CC.u.num(r.jumlah_tanya_ai), analisis: CC.u.num(r.jumlah_analisis) }; };
 CC.globalHari = function (tgl) { var id = 'GLOBAL|' + (tgl || CC.u.hari()), r = CC.ambil('KuotaAI', id) || {}; return { id: id, total: CC.u.num(r.jumlah_tanya_ai), per: CC.u.json(r.per_penyedia, {}), cache: CC.u.num(r.cache_hit) }; };
-CC.pakaiPenyedia = function (g, p) { var x = g.per[p] || {}; return CC.u.num(x.ok) + CC.u.num(x.gagal); };
-CC.statusPenyedia = function (p, g) {
-  var d = CC.PENYEDIA[p], mati = CC.setDaftar('AI_NONAKTIF').indexOf(p) >= 0, limit = CC.setNum(d.limit), pakai = CC.pakaiPenyedia(g, p);
-  if (!CC.env.rahasia.get(d.kunci)) return { kode: 'tanpa_kunci', label: 'Belum ada kunci' };
-  if (mati) return { kode: 'nonaktif', label: 'Nonaktif' };
-  if (p === 'gemini' && String(CC.set('MODE_ANAK')) === '1') return { kode: 'nonaktif', label: 'Dimatikan (mode anak)' };
-  if (p === 'openrouter' && String(CC.set('AI_GRATIS_SAJA')) === '1' && !/:free$/.test(String(CC.set(d.model)))) return { kode: 'nonaktif', label: 'Model bukan gratis' };
-  if (pakai >= limit) return { kode: 'habis', label: 'Limit tercapai' };
-  if (pakai >= limit * 0.85) return { kode: 'dekat', label: 'Mendekati limit' };
-  return { kode: 'ok', label: 'Tersedia' };
-};
-CC.urutanPenyedia = function () {
-  var g = CC.globalHari();
-  return CC.setDaftar('AI_URUTAN').filter(function (p) { if (!CC.PENYEDIA[p]) return false; var s = CC.statusPenyedia(p, g).kode; return s === 'ok' || s === 'dekat'; });
-};
-/* Panggil AI (di luar lock). Mengembalikan hasil + catatan log untuk ditulis kemudian. */
+/* Panggil AI (di luar lock) lewat penyedia di tabel Pengaturan_AI sesuai prioritas, failover otomatis.
+ * Penyedia yang kena 429/kuota dijeda 10 menit lalu dicoba paling akhir. Mengembalikan hasil + log untuk ditulis kemudian. */
 CC.panggilAI = function (fitur, o) {
-  var daftar = CC.urutanPenyedia(), log = [];
+  var log = [];
   if (String(CC.set('AI_MODE')) === 'tanpa_ai') return { ok: false, alasan: 'tanpa_ai', log: log };
+  var daftar = CC.aiSiap();
   if (!daftar.length) return { ok: false, alasan: 'habis', log: log };
   for (var i = 0; i < daftar.length; i++) {
     var p = daftar[i], t0 = Date.now();
     try {
-      var teks = CC.env.ai(p, { model: CC.set(CC.PENYEDIA[p].model), sistem: o.sistem, prompt: o.prompt, maks: o.maks || 600, json: !!o.json });
-      teks = String(teks || '').trim(); if (!teks) throw CC.galat('KOSONG', 'Balasan kosong');
-      log.push({ p: p, s: 'sukses', ms: Date.now() - t0 });
-      return { ok: true, teks: teks, penyedia: p, log: log };
-    } catch (e) { log.push({ p: p, s: 'gagal', ms: Date.now() - t0, g: String(e.code || '') + ' ' + String(e.message || e).slice(0, 160) }); }
+      var teks = CC.aiBersih(CC.env.ai(p, { sistem: o.sistem, prompt: o.prompt, maks: o.maks || 600, json: !!o.json }));
+      if (!teks) throw CC.galat('KOSONG', 'Balasan kosong');
+      log.push({ p: p.id, n: p.penyedia, s: 'sukses', ms: Date.now() - t0 });
+      return { ok: true, teks: teks, penyedia: p.penyedia, model: p.model, log: log };
+    } catch (e) {
+      if (e && e.kuota) CC.env.cache.put('aicool_' + p.id, '1', CC.AI_JEDA_KUOTA);
+      log.push({ p: p.id, n: p.penyedia, s: 'gagal', ms: Date.now() - t0, g: CC.aiPesanGalat(e).slice(0, 180) });
+    }
   }
   return { ok: false, alasan: 'gagal', log: log };
 };
@@ -2089,7 +2430,8 @@ CC.catatAI = function (fitur, uid, hasil, opsi) {
   var g = CC.globalHari(), now = CC.u.waktu();
   (hasil.log || []).forEach(function (l) {
     var x = g.per[l.p] = g.per[l.p] || { ok: 0, gagal: 0 }; x[l.s === 'sukses' ? 'ok' : 'gagal']++;
-    CC.tambah('LogAI', { id: CC.id('LAI'), waktu: now, penyedia: l.p, fitur: fitur, status: l.s, perkiraan_request: 1, id_siswa: uid, ms: l.ms, galat: l.g || '' });
+    if (l.s === 'sukses') { x.ms = Math.round(x.ms ? x.ms * 0.7 + l.ms * 0.3 : l.ms); x.err = ''; } else x.err = String(l.g || '').slice(0, 160) + ' @' + now.slice(11, 16);
+    CC.tambah('LogAI', { id: CC.id('LAI'), waktu: now, penyedia: l.n || l.p, fitur: fitur, status: l.s, perkiraan_request: 1, id_siswa: uid, ms: l.ms, galat: l.g || '' });
   });
   if (opsi.cache) CC.tambah('LogAI', { id: CC.id('LAI'), waktu: now, penyedia: 'cache', fitur: fitur, status: 'cache', perkiraan_request: 0, id_siswa: uid, ms: 0 });
   if (opsi.fallback) CC.tambah('LogAI', { id: CC.id('LAI'), waktu: now, penyedia: '-', fitur: fitur, status: 'fallback', perkiraan_request: 0, id_siswa: uid, ms: 0, galat: opsi.fallback });
@@ -2178,17 +2520,16 @@ CC.daftar('ai.analisis', { roles: ['siswa', 'admin'], belajar: true, kunciSendir
 
 CC.daftar('ai.status', { roles: ['siswa', 'admin'], fn: function (ctx) {
   var k = CC.kuotaHari(ctx.u.id), maks = CC.setNum('AI_KUOTA_SISWA'), rw = CC.ambil('RiwayatAI', ctx.u.id);
-  return { mode: CC.set('AI_MODE'), maks: maks, sisa: ctx.u.peran === 'admin' ? null : Math.max(0, maks - k.tanya), tersedia: CC.set('AI_MODE') !== 'tanpa_ai' && CC.urutanPenyedia().length > 0, catatan: rw ? rw.catatan_penjelasan : '', tgl_catatan: rw ? rw.tgl : '' };
+  return { mode: CC.set('AI_MODE'), maks: maks, sisa: ctx.u.peran === 'admin' ? null : Math.max(0, maks - k.tanya), tersedia: CC.set('AI_MODE') !== 'tanpa_ai' && CC.aiSiap().length > 0, catatan: rw ? rw.catatan_penjelasan : '', tgl_catatan: rw ? rw.tgl : '' };
 } });
 
 /* ---------- Menu Manajemen AI (admin) */
 CC.simpanSet = function (k, v, oleh) { CC.simpanBaris('Pengaturan', k, { nilai: String(v), keterangan: CC.KET_SET[k] || '', diubah_oleh: oleh || '', tgl_ubah: CC.u.waktu() }); if (CC._m.set) CC._m.set[k] = String(v); };
 CC.daftar('admin.ai.data', { roles: ['admin'], fn: function () {
-  var g = CC.globalHari(), urut = CC.setDaftar('AI_URUTAN');
-  Object.keys(CC.PENYEDIA).forEach(function (p) { if (urut.indexOf(p) < 0) urut.push(p); });
-  var penyedia = urut.map(function (p, i) {
-    var d = CC.PENYEDIA[p], limit = CC.setNum(d.limit), x = g.per[p] || {}, pakai = CC.pakaiPenyedia(g, p), st = CC.statusPenyedia(p, g);
-    return { id: p, label: d.label, prioritas: i + 1, peran: d.peran, model: CC.set(d.model), limit: limit, pakai: pakai, ok: CC.u.num(x.ok), gagal: CC.u.num(x.gagal), persen: limit ? Math.min(100, Math.round(pakai / limit * 100)) : 0, status: st.kode, status_label: st.label, kunci: CC.env.rahasia.samar(CC.env.rahasia.get(d.kunci)), ada_kunci: !!CC.env.rahasia.get(d.kunci) };
+  var g = CC.globalHari();
+  var penyedia = CC.aiDaftar().map(function (p, i) {
+    var x = g.per[p.id] || {}, st = CC.aiLabelStatus(p);
+    return { id: p.id, label: p.penyedia, prioritas: i + 1, model: p.model, ok: CC.u.num(x.ok), gagal: CC.u.num(x.gagal), status: st === 'Tersedia' ? 'ok' : st === 'Belum ada kunci' ? 'tanpa_kunci' : /Jeda/.test(st) ? 'dekat' : 'nonaktif', status_label: st };
   });
   var tujuh = []; for (var i = 6; i >= 0; i--) { var t = CC.u.tambahHari(CC.u.hari(), -i), gg = CC.globalHari(t); tujuh.push({ tgl: t, live: gg.total, cache: gg.cache }); }
   var live = tujuh.reduce(function (a, b) { return a + b.live; }, 0), cache = tujuh.reduce(function (a, b) { return a + b.cache; }, 0);
@@ -2202,29 +2543,13 @@ CC.daftar('admin.ai.data', { roles: ['admin'], fn: function () {
   };
 } });
 CC.daftar('admin.ai.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
-  if (p.urutan) { var u = p.urutan.filter(function (x) { return CC.PENYEDIA[x]; }); if (u.length) CC.simpanSet('AI_URUTAN', u.join(',')); }
-  if (p.nonaktif) CC.simpanSet('AI_NONAKTIF', p.nonaktif.filter(function (x) { return CC.PENYEDIA[x]; }).join(','));
   if (p.kuota_siswa !== undefined) CC.simpanSet('AI_KUOTA_SISWA', Math.max(0, Math.min(50, CC.u.num(p.kuota_siswa, 5))));
   if (p.kuota_analisis !== undefined) CC.simpanSet('AI_KUOTA_ANALISIS', Math.max(0, Math.min(10, CC.u.num(p.kuota_analisis, 1))));
   if (p.kuota_global !== undefined) CC.simpanSet('AI_KUOTA_GLOBAL', Math.max(0, CC.u.num(p.kuota_global, 300)));
   if (p.mode) CC.simpanSet('AI_MODE', p.mode === 'tanpa_ai' ? 'tanpa_ai' : 'aktif');
   if (p.gratis_saja !== undefined) CC.simpanSet('AI_GRATIS_SAJA', p.gratis_saja ? '1' : '0');
   if (p.mode_anak !== undefined) CC.simpanSet('MODE_ANAK', p.mode_anak ? '1' : '0');
-  Object.keys(p.model || {}).forEach(function (x) { if (CC.PENYEDIA[x] && p.model[x]) CC.simpanSet(CC.PENYEDIA[x].model, CC.u.teks(p.model[x], 120)); });
-  Object.keys(p.limit || {}).forEach(function (x) { if (CC.PENYEDIA[x]) CC.simpanSet(CC.PENYEDIA[x].limit, Math.max(0, CC.u.num(p.limit[x]))); });
-  /* kunci API: hanya kunci dalam allowlist; kosong = tidak berubah; __HAPUS__ = hapus */
-  Object.keys(p.kunci || {}).forEach(function (x) {
-    var d = CC.PENYEDIA[x], v = String(p.kunci[x] || '').trim(); if (!d || !v) return;
-    if (v === '__HAPUS__') CC.env.rahasia.hapus(d.kunci); else CC.env.rahasia.set(d.kunci, v);
-  });
   return { ok: true };
-} });
-CC.daftar('admin.ai.uji', { roles: ['admin'], fn: function (ctx, p) {
-  var d = CC.PENYEDIA[p.penyedia]; if (!d) throw CC.tolak('Penyedia tidak dikenal.');
-  if (!CC.env.rahasia.get(d.kunci)) throw CC.tolak('Kunci API ' + d.label + ' belum diisi.');
-  var t0 = Date.now();
-  try { var t = CC.env.ai(p.penyedia, { model: CC.set(d.model), sistem: 'Balas singkat.', prompt: 'Balas dengan satu kata: siap', maks: 10 }); return { ok: true, ms: Date.now() - t0, balasan: String(t).slice(0, 60) }; }
-  catch (e) { return { ok: false, ms: Date.now() - t0, galat: String(e.message || e).slice(0, 200) }; }
 } });
 CC.daftar('admin.ai.buatSoal', { roles: ['admin'], kunciSendiri: true, fn: function (ctx, p) {
   var level = CC.LEVEL.indexOf(p.level) >= 0 ? p.level : 'N5', komp = CC.KOMPETENSI.indexOf(p.kompetensi) >= 0 ? p.kompetensi : 'bunpou', n = Math.max(1, Math.min(10, CC.u.num(p.jumlah, 5))), tk = Math.max(1, Math.min(5, CC.u.num(p.tingkat, 2)));
@@ -2739,9 +3064,9 @@ CC.daftar('admin.sumber.simpan', { roles: ['admin'], tulis: true, fn: function (
 } });
 
 /* ---------- Pengaturan (allowlist kunci) */
-CC.SET_DICATAT = { MODE_DEMO: 1, JEDA_ULANG_PLACEMENT_JAM: 1, MODE_PENDAFTARAN: 1, AMBANG_KENATURALAN: 1, BATAS_PUTAR_UJIAN: 1, PAKET_SIMULASI: 1, TTS_SUARA: 1, TTS_SUARA_2: 1 };
+CC.SET_DICATAT = { MODE_DEMO: 1, JEDA_ULANG_PLACEMENT_JAM: 1, MODE_PENDAFTARAN: 1, AMBANG_KENATURALAN: 1, BATAS_PUTAR_UJIAN: 1, PAKET_SIMULASI: 1, TTS_SUARA: 1, TTS_SUARA_2: 1, TTS_MODEL: 1, TTS_BATAS_HARIAN: 1, CS_WA: 1, CS_AKTIF: 1 };
 CC.daftar('admin.pengaturan.get', { roles: ['admin'], fn: function () {
-  return Object.keys(CC.DEFAULT_SET).filter(function (k) { return k.indexOf('AI_') !== 0 && k !== 'MODE_ANAK'; }).map(function (k) { return { id: k, nilai: CC.set(k), bawaan: CC.DEFAULT_SET[k], ket: CC.KET_SET[k] || '' }; });
+  return Object.keys(CC.DEFAULT_SET).filter(function (k) { return k.indexOf('AI_') !== 0 && k !== 'MODE_ANAK' && k !== 'TTS_TERPAKAI'; }).map(function (k) { return { id: k, nilai: /^TTS_SUARA/.test(k) ? (CC.suaraValid(CC.set(k)) || CC.set(k)) : CC.set(k), bawaan: CC.DEFAULT_SET[k], ket: CC.KET_SET[k] || '' }; });
 } });
 CC.daftar('admin.pengaturan.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
   var n = 0, f = {};
@@ -2755,7 +3080,12 @@ CC.daftar('admin.pengaturan.simpan', { roles: ['admin'], tulis: true, fn: functi
     if ((k === 'JEDA_ULANG_PLACEMENT_JAM' || k === 'BATAS_DAFTAR_HARIAN' || k === 'BATAS_PUTAR_UJIAN' || k === 'BERHENTI_TIDAK_TAHU') && v && !(/^\d+$/.test(v))) { f[k] = 'Isi angka bulat'; return; }
     if (k === 'AMBANG_KENATURALAN' && v && !(/^[1-5]$/.test(v))) { f[k] = 'Isi 1 sampai 5'; return; }
     if (k === 'PAKET_SIMULASI' && v) { try { JSON.parse(v); } catch (e) { f[k] = 'JSON tidak valid'; return; } }
-    if ((k === 'TTS_SUARA' || k === 'TTS_SUARA_2') && v && !CC.suaraValid(v)) { f[k] = 'Nama suara tidak valid (mis. ja-JP-Chirp3-HD-Kore)'; return; }
+    if ((k === 'TTS_SUARA' || k === 'TTS_SUARA_2') && v) { if (!CC.suaraValid(v)) { f[k] = 'Nama suara Gemini tidak valid (mis. Kore, Charon)'; return; } v = CC.suaraValid(v); }
+    if (k === 'TTS_MODEL' && v && !(/^[\w.-]{3,80}$/.test(v) && /tts/i.test(v))) { f[k] = 'Isi ID model TTS Gemini (mis. gemini-3.8-flash-tts)'; return; }
+    if (k === 'TTS_BATAS_HARIAN' && v && !(/^\d+$/.test(v))) { f[k] = 'Isi angka bulat (0 = tanpa batas)'; return; }
+    if (k === 'CS_AKTIF' && ['0', '1'].indexOf(v) < 0) { f[k] = 'Isi 1 (tampil) atau 0 (sembunyi)'; return; }
+    if (k === 'CS_WA' && v) { var hp = CC.u.hp(v); if (!hp) { f[k] = 'Nomor WhatsApp tidak valid (mis. 081234567890)'; return; } v = '0' + hp.replace(/^62/, ''); }
+    if (k === 'CS_PESAN') v = v.slice(0, 500);
     var lama = String(CC.set(k));
     if (lama === v) return;
     CC.simpanSet(k, v, ctx.u.id); n++;
@@ -2791,10 +3121,10 @@ CC.daftar('admin.jalur.simpan', { roles: ['admin'], tulis: true, fn: function (c
 } });
 
 /* ---------- Integrasi WhatsApp (Fonnte) & email — token hanya di Script Properties */
-CC.RAHASIA_DASHBOARD = ['FONNTE_TOKEN', 'GOOGLE_CLIENT_ID', 'GOOGLE_TTS_KEY'];
+CC.RAHASIA_DASHBOARD = ['FONNTE_TOKEN', 'GOOGLE_CLIENT_ID'];
 CC.daftar('admin.integrasi.get', { roles: ['admin'], fn: function () {
-  var t = CC.env.rahasia.get('FONNTE_TOKEN'), tk = CC.env.rahasia.get('GOOGLE_TTS_KEY');
-  return { fonnte: { ada: !!t, samar: CC.env.rahasia.samar(t) }, google_tts: { ada: !!tk, samar: CC.env.rahasia.samar(tk) }, google_client_id: CC.env.rahasia.get('GOOGLE_CLIENT_ID') || '', email_sisa: CC.env.kuotaEmail ? CC.env.kuotaEmail() : null, app_url: CC.set('APP_URL'), kanal: CC.set('KANAL_NOTIF'), notif_aktif: String(CC.set('NOTIF_AKTIF')) === '1', server: !!CC.env.server };
+  var t = CC.env.rahasia.get('FONNTE_TOKEN'), tts = CC.penyediaTTS ? CC.penyediaTTS() : null;
+  return { fonnte: { ada: !!t, samar: CC.env.rahasia.samar(t) }, gemini_tts: { ada: !!tts, penyedia: tts ? tts.penyedia : '' }, google_client_id: CC.env.rahasia.get('GOOGLE_CLIENT_ID') || '', email_sisa: CC.env.kuotaEmail ? CC.env.kuotaEmail() : null, app_url: CC.set('APP_URL'), kanal: CC.set('KANAL_NOTIF'), notif_aktif: String(CC.set('NOTIF_AKTIF')) === '1', server: !!CC.env.server };
 } });
 CC.daftar('admin.integrasi.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
   var n = 0;
@@ -2803,8 +3133,6 @@ CC.daftar('admin.integrasi.simpan', { roles: ['admin'], tulis: true, fn: functio
     var v = String(p.rahasia[k] || '').trim(); if (!v) return;
     if (k === 'GOOGLE_CLIENT_ID' && v !== '__HAPUS__' && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)) throw CC.tolak('Client ID harus berakhiran .apps.googleusercontent.com', { GOOGLE_CLIENT_ID: 'Format tidak valid' });
     if (k === 'GOOGLE_CLIENT_ID') CC.catat(ctx.u.id, 'pengaturan.google_client_id', '', { ke: v === '__HAPUS__' ? '(dihapus)' : v });
-    if (k === 'GOOGLE_TTS_KEY' && v !== '__HAPUS__' && !/^AIza[\w-]{30,60}$/.test(v)) throw CC.tolak('API key Google diawali "AIza" (sekitar 39 karakter). Salin dari Google Cloud → APIs & Services → Credentials.', { GOOGLE_TTS_KEY: 'Format tidak valid' });
-    if (k === 'GOOGLE_TTS_KEY') CC.catat(ctx.u.id, 'pengaturan.google_tts_key', '', { ke: v === '__HAPUS__' ? '(dihapus)' : CC.env.rahasia.samar(v) });
     if (v === '__HAPUS__') CC.env.rahasia.hapus(k); else CC.env.rahasia.set(k, v); n++;
   });
   return { disimpan: n };
@@ -2816,32 +3144,49 @@ CC.daftar('admin.integrasi.uji', { roles: ['admin'], fn: function (ctx, p) {
   return r;
 } });
 
-/* ---------- Suara Google TTS (v1.2.0)
- * Suara dibuat SEKALI di server (bukan setiap kali siswa menekan tombol), disimpan sebagai MP3 di folder AUDIO Drive,
- * lalu tetap melewati uji kenaturalan PRD 5.15. Untuk suara TTS, uji cukup per bab: admin mendengar beberapa sampel
- * lalu meluluskan satu bab sekaligus (admin.audio.ujiBab). API key hanya di Script Properties (GOOGLE_TTS_KEY). */
+/* ---------- Suara Gemini TTS (v1.4.0, menggantikan Google Cloud TTS v1.2)
+ * Suara dibuat SEKALI di server lalu disimpan sebagai WAV di folder AUDIO Drive, tetap melewati uji kenaturalan per bab.
+ * Memakai kunci Gemini yang sama dengan AI Sensei (Pengaturan_AI → AI_KEY_<id>, Script Properties) — tanpa billing Cloud.
+ * Paket gratis Gemini TTS sangat terbatas (±3 permintaan/menit, ±10/hari), jadi banyak kata/kalimat digabung dalam SATU
+ * permintaan dengan jeda panjang di antaranya, lalu audionya dipotong di jeda terpanjang (CC.potongPcm, murni JS).
+ * Dialog dua pembicara memakai satu permintaan multi-pembicara (女 = suara utama, 男 = suara kedua). */
 var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
 CC.A = CC.A || {}; CC.daftar = CC.daftar || function (n, d) { CC.A[n] = d; };
-CC.SUMBER_TTS = 'tts-google';
+CC.SUMBER_TTS = 'tts-gemini';
+CC.SUMBER_TTS_LAMA = { 'tts-google': 1, 'tts-gemini': 1 };
 CC.SUARA_TTS = [
-  ['ja-JP-Chirp3-HD-Kore', 'Kore · perempuan'], ['ja-JP-Chirp3-HD-Aoede', 'Aoede · perempuan'], ['ja-JP-Chirp3-HD-Leda', 'Leda · perempuan'],
-  ['ja-JP-Chirp3-HD-Zephyr', 'Zephyr · perempuan'], ['ja-JP-Chirp3-HD-Despina', 'Despina · perempuan'],
-  ['ja-JP-Chirp3-HD-Charon', 'Charon · laki-laki'], ['ja-JP-Chirp3-HD-Puck', 'Puck · laki-laki'], ['ja-JP-Chirp3-HD-Orus', 'Orus · laki-laki'],
-  ['ja-JP-Chirp3-HD-Fenrir', 'Fenrir · laki-laki'], ['ja-JP-Chirp3-HD-Iapetus', 'Iapetus · laki-laki']
+  ['Kore', 'Kore · perempuan, tegas'], ['Aoede', 'Aoede · perempuan, ringan'], ['Leda', 'Leda · perempuan, muda'], ['Zephyr', 'Zephyr · perempuan, cerah'],
+  ['Despina', 'Despina · perempuan, halus'], ['Callirrhoe', 'Callirrhoe · perempuan, santai'], ['Autonoe', 'Autonoe · perempuan, jernih'], ['Erinome', 'Erinome · perempuan, jelas'],
+  ['Laomedeia', 'Laomedeia · perempuan, ceria'], ['Achernar', 'Achernar · perempuan, lembut'], ['Gacrux', 'Gacrux · perempuan, dewasa'], ['Pulcherrima', 'Pulcherrima · perempuan, lugas'],
+  ['Vindemiatrix', 'Vindemiatrix · perempuan, kalem'], ['Sulafat', 'Sulafat · perempuan, hangat'],
+  ['Charon', 'Charon · laki-laki, informatif'], ['Puck', 'Puck · laki-laki, ceria'], ['Orus', 'Orus · laki-laki, tegas'], ['Fenrir', 'Fenrir · laki-laki, bersemangat'],
+  ['Iapetus', 'Iapetus · laki-laki, jernih'], ['Enceladus', 'Enceladus · laki-laki, berbisik'], ['Umbriel', 'Umbriel · laki-laki, santai'], ['Algieba', 'Algieba · laki-laki, halus'],
+  ['Algenib', 'Algenib · laki-laki, serak'], ['Rasalgethi', 'Rasalgethi · laki-laki, informatif'], ['Alnilam', 'Alnilam · laki-laki, mantap'], ['Schedar', 'Schedar · laki-laki, datar'],
+  ['Achird', 'Achird · laki-laki, ramah'], ['Zubenelgenubi', 'Zubenelgenubi · laki-laki, santai'], ['Sadachbia', 'Sadachbia · laki-laki, hidup'], ['Sadaltager', 'Sadaltager · laki-laki, berwawasan']
 ];
-CC.TTS_GRATIS = 1000000;   /* kuota gratis Chirp 3: HD per bulan (karakter) */
-CC.TTS_MAKS_ITEM = 10;      /* per panggilan: tetap jauh di bawah batas waktu permintaan */
-CC.TTS_MAKS_SEGMEN = 16;
+CC.TTS_MODEL = [['gemini-3.8-flash-tts', 'Gemini 3.8 Flash TTS (bawaan)'], ['gemini-3.8-flash-lite-tts', 'Gemini 3.8 Flash-Lite TTS (lebih hemat)'], ['gemini-3.1-flash-tts-preview', 'Gemini 3.1 Flash TTS (preview lama)'], ['gemini-2.5-pro-preview-tts', 'Gemini 2.5 Pro TTS (preview lama)']];
+CC.TTS_MAKS_ITEM = 12;       /* item satu suara per permintaan */
+CC.TTS_MAKS_KAR = 900;       /* karakter per permintaan */
+CC.TTS_JEDA_DTK = 21;        /* jeda antarpermintaan: paket gratis ±3 permintaan per menit */
 CC.JENIS_CHOUKAI = { dialog: 1, pengumuman: 1, pertanyaan: 1 };
 CC.audioChoukai = function (a) { return !a.jenis || !!CC.JENIS_CHOUKAI[a.jenis]; };
 CC.adaBerkas = function (a) { return !!(a && String(a.tautan_drive || '').trim()); };
-CC.suaraValid = function (s) { s = String(s || '').trim(); return /^[a-z]{2,3}-[A-Z]{2}-[\w-]{2,60}$/.test(s) ? s : ''; };
+CC.sumberTTS = function (a) { return !!(a && CC.SUMBER_TTS_LAMA[a.sumber_audio]); };
+/** Nama suara Gemini. Nama lama Chirp 3 (ja-JP-Chirp3-HD-Kore) dipetakan ke Kore. */
+CC.suaraValid = function (s) {
+  s = String(s || '').trim().replace(/^[a-z]{2,3}-[A-Z]{2}-(Chirp3-HD-|Chirp-HD-)?/, '');
+  for (var i = 0; i < CC.SUARA_TTS.length; i++) if (CC.SUARA_TTS[i][0].toLowerCase() === s.toLowerCase()) return CC.SUARA_TTS[i][0];
+  return '';
+};
+CC.modelTTS = function () { var m = String(CC.set('TTS_MODEL') || '').trim(); return /^[\w.-]{3,80}$/.test(m) && /tts/i.test(m) ? m : 'gemini-3.8-flash-tts'; };
+/** Kunci Gemini dari Manajemen AI: penyedia berjenis Gemini pertama yang aktif dan punya kunci. */
+CC.penyediaTTS = function () { return CC.aiDaftar().filter(function (p) { return p.jenis === 'gemini' && p.punyaKunci && p.aktif; })[0] || CC.aiDaftar().filter(function (p) { return p.jenis === 'gemini' && p.punyaKunci; })[0] || null; };
 
 /* Teks yang dikirim ke TTS: terjemahan dibuang, kanji berfurigana diganti bacaannya (私[わたし] → わたし),
  * spasi pemisah gaya JLPT dan tanda ～ dihapus. Bacaan dari furigana mencegah suara salah membaca kanji. */
 CC.teksTTS = function (s) {
   s = String(s || ''); var i = s.indexOf('='); if (i >= 0) s = s.slice(0, i);
-  s = s.replace(/[㐀-鿿豈-﫿々〆〇ヵヶ0-9０-９]+\[([^\]]+)\]/g, '$1').replace(/\[[^\]]*\]/g, '');
+  s = s.replace(/[㐀-鿿豈-﫿々〆〇ヵヶ0-9０-９]+\[([^\]]+)\]/g, '$1').replace(/\[[^\]]*\]/g, '');
   return s.replace(/[～〜~]/g, '').replace(/[\s　]+/g, '').trim();
 };
 /* Transkrip dialog → segmen per pembicara. 女 = suara utama, 男 = suara kedua; pembicara lain bergantian sesuai urutan muncul. */
@@ -2858,33 +3203,130 @@ CC.segmenTTS = function (t, s1, s2) {
   });
   return out;
 };
+CC.satuSuara = function (o) { return o.segmen.every(function (s) { return s.suara === o.segmen[0].suara; }); };
+
+/* ---------- Audio murni JS (berjalan sama di GAS, browser demo, dan Node) */
+var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+CC.b64keByte = function (s) {
+  s = String(s || '').replace(/[^A-Za-z0-9+/\-_]/g, '').replace(/-/g, '+').replace(/_/g, '/');
+  var peta = CC._b64peta; if (!peta) { peta = CC._b64peta = {}; for (var k = 0; k < 64; k++) peta[B64.charAt(k)] = k; }
+  var n = Math.floor(s.length * 3 / 4), out = new Uint8Array(n), j = 0;
+  for (var i = 0; i < s.length; i += 4) {
+    var a = peta[s.charAt(i)], b = peta[s.charAt(i + 1)], c = peta[s.charAt(i + 2)], d = peta[s.charAt(i + 3)];
+    var x = (a << 18) | (b << 12) | ((c || 0) << 6) | (d || 0);
+    if (j < n) out[j++] = (x >> 16) & 255; if (c !== undefined && j < n) out[j++] = (x >> 8) & 255; if (d !== undefined && j < n) out[j++] = x & 255;
+  }
+  return j === n ? out : out.subarray(0, j);
+};
+CC.byteKeB64 = function (b) {
+  var out = [], i, x;
+  for (i = 0; i + 2 < b.length; i += 3) { x = (b[i] << 16) | (b[i + 1] << 8) | b[i + 2]; out.push(B64.charAt(x >> 18) + B64.charAt((x >> 12) & 63) + B64.charAt((x >> 6) & 63) + B64.charAt(x & 63)); }
+  if (i < b.length) { x = (b[i] << 16) | ((i + 1 < b.length ? b[i + 1] : 0) << 8); out.push(B64.charAt(x >> 18) + B64.charAt((x >> 12) & 63) + (i + 1 < b.length ? B64.charAt((x >> 6) & 63) : '=') + '='); }
+  return out.join('');
+};
+/** Bytes audio Gemini → PCM 16-bit mono + sample rate. Menerima WAV (RIFF) atau L16/PCM mentah. */
+CC.pcmDari = function (bytes, mime) {
+  var rate = +((String(mime || '').match(/rate=(\d+)/) || [])[1] || 24000);
+  if (bytes.length > 44 && bytes[0] === 82 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 70) {   /* RIFF */
+    rate = bytes[24] | (bytes[25] << 8) | (bytes[26] << 16) | (bytes[27] << 24);
+    var i = 12;
+    while (i + 8 <= bytes.length) {
+      var id = String.fromCharCode(bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]), len = bytes[i + 4] | (bytes[i + 5] << 8) | (bytes[i + 6] << 16) | (bytes[i + 7] << 24);
+      if (id === 'data') return { pcm: bytes.subarray(i + 8, Math.min(bytes.length, i + 8 + (len > 0 ? len : bytes.length))), rate: rate };
+      i += 8 + len + (len % 2);
+    }
+    return { pcm: bytes.subarray(44), rate: rate };
+  }
+  return { pcm: bytes, rate: rate };
+};
+CC.wav = function (pcm, rate) {
+  var n = pcm.length - (pcm.length % 2), b = new Uint8Array(44 + n), tulis = function (o, s) { for (var i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
+  var u32 = function (o, v) { b[o] = v & 255; b[o + 1] = (v >> 8) & 255; b[o + 2] = (v >> 16) & 255; b[o + 3] = (v >>> 24) & 255; }, u16 = function (o, v) { b[o] = v & 255; b[o + 1] = (v >> 8) & 255; };
+  tulis(0, 'RIFF'); u32(4, 36 + n); tulis(8, 'WAVEfmt '); u32(16, 16); u16(20, 1); u16(22, 1); u32(24, rate); u32(28, rate * 2); u16(32, 2); u16(34, 16); tulis(36, 'data'); u32(40, n);
+  b.set(pcm.subarray(0, n), 44);
+  return b;
+};
+/**
+ * Potong PCM 16-bit jadi n bagian di n-1 jeda hening terpanjang (jeda antaritem dibuat dengan <long pause>).
+ * Mengembalikan array Uint8Array (tiap bagian diberi bantalan hening 120 ms) atau null bila jeda tidak cukup.
+ */
+CC.potongPcm = function (pcm, rate, n) {
+  var jendela = Math.max(1, Math.round(rate / 100)), jml = Math.floor(pcm.length / 2 / jendela), diam = [], ambang = 700;
+  for (var w = 0; w < jml; w++) {
+    var maks = 0;
+    for (var k = 0; k < jendela; k++) { var o = (w * jendela + k) * 2, v = (pcm[o] | (pcm[o + 1] << 8)); if (v & 0x8000) v = v - 0x10000; if (v < 0) v = -v; if (v > maks) maks = v; }
+    diam.push(maks < ambang);
+  }
+  var awal = 0, akhir = jml; while (awal < jml && diam[awal]) awal++; while (akhir > awal && diam[akhir - 1]) akhir--;
+  if (awal >= akhir) return null;
+  var celah = [];
+  for (var i = awal; i < akhir;) { if (diam[i]) { var j = i; while (j < akhir && diam[j]) j++; celah.push({ a: i, b: j, n: j - i }); i = j; } else i++; }
+  var minimal = 22;                       /* ≥ 220 ms */
+  var pilih = celah.filter(function (c) { return c.n >= minimal; }).sort(function (x, y) { return y.n - x.n; }).slice(0, n - 1).sort(function (x, y) { return x.a - y.a; });
+  if (pilih.length < n - 1) return null;
+  var batas = [awal].concat(pilih.map(function (c) { return [c.a, c.b]; }).reduce(function (a, c) { return a.concat(c); }, [])).concat([akhir]), out = [], pad = 12;
+  for (var q = 0; q < batas.length; q += 2) {
+    var m0 = Math.max(0, batas[q] - pad) * jendela * 2, m1 = Math.min(jml, batas[q + 1] + pad) * jendela * 2;
+    out.push(pcm.subarray(m0, m1));
+  }
+  return out.length === n ? out : null;
+};
+
+/* ---------- Kuota & pesan galat */
+/** Hari kuota Gemini (reset tengah malam waktu Pasifik ≈ 15.00 WIB). */
+CC.hariKuotaTTS = function () { var d = new Date(CC.env.now().getTime() - 8 * 3600e3); return d.toISOString().slice(0, 10); };
+CC.pakaiTTS = function () { var j = CC.u.json(CC.set('TTS_TERPAKAI'), {}) || {}, h = CC.hariKuotaTTS(); return { hari: h, permintaan: j.hari === h ? CC.u.num(j.permintaan) : 0, item: j.hari === h ? CC.u.num(j.item) : 0, batas: CC.setNum('TTS_BATAS_HARIAN') }; };
+CC.tambahPakaiTTS = function (req, item, oleh) { var p = CC.pakaiTTS(); CC.simpanSet('TTS_TERPAKAI', JSON.stringify({ hari: p.hari, permintaan: p.permintaan + req, item: p.item + item }), oleh); };
 CC.pesanTTS = function (kode, raw) {
   var s = String(raw || '');
-  if (/API key not valid|API_KEY_INVALID/i.test(s)) return 'API key Google TTS tidak valid. Salin ulang dari Google Cloud → Credentials.';
-  if (/has not been used|is disabled|SERVICE_DISABLED|not been enabled/i.test(s)) return 'Cloud Text-to-Speech API belum diaktifkan di proyek Google Cloud. Buka APIs & Services → Library → Cloud Text-to-Speech API → Enable.';
-  if (/billing/i.test(s)) return 'Billing belum aktif di proyek Google Cloud. Text-to-Speech wajib memakai billing walaupun pemakaian masih di kuota gratis.';
-  if (/API_KEY_SERVICE_BLOCKED|blocked|referer|not authorized|PERMISSION_DENIED/i.test(s) || kode === 403) return 'API key ini tidak diizinkan memakai Text-to-Speech. Periksa pembatasan API key di Google Cloud.';
-  if (kode === 429 || /quota|RESOURCE_EXHAUSTED/i.test(s)) return 'Kuota Google TTS sedang penuh. Tunggu beberapa menit lalu lanjutkan.';
-  if (kode === 400 && /voice|name/i.test(s)) return 'Nama suara tidak dikenal Google TTS. Pilih suara lain di Pengaturan.';
-  return 'Google TTS menolak permintaan' + (kode ? ' (HTTP ' + kode + ')' : '') + (s ? ': ' + s.slice(0, 160) : '.');
+  if (kode === 429 || /quota|RESOURCE_EXHAUSTED|rate/i.test(s)) return /per.?day|PerDay|daily/i.test(s) ? 'Kuota harian Gemini TTS habis (paket gratis ±10 permintaan/hari, reset sekitar pukul 15.00 WIB). Lanjutkan besok atau aktifkan paket berbayar di AI Studio.' : 'Batas per menit Gemini TTS tercapai. Tunggu sekitar 1 menit lalu lanjutkan.';
+  if (kode === 401 || kode === 403 || /API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(s)) return 'Kunci Gemini ditolak. Periksa kunci Google Gemini di menu Manajemen AI.';
+  if (kode === 404 || /not found|not supported/i.test(s)) return 'Model TTS "' + CC.modelTTS() + '" tidak tersedia untuk kunci ini. Pilih model TTS lain di Pengaturan.';
+  if (/potong|jeda/i.test(s)) return s;
+  return 'Gemini TTS menolak permintaan' + (kode ? ' (HTTP ' + kode + ')' : '') + (s ? ': ' + s.slice(0, 160) : '.');
 };
 CC.cekTTS = function () {
-  if (!CC.env.tts) throw CC.tolak('Pembuat suara tidak tersedia di lingkungan ini.');
-  if (CC.env.server && !CC.env.rahasia.get('GOOGLE_TTS_KEY')) throw CC.tolak('Isi API key Google TTS dulu di menu Pengaturan → Suara Google TTS.');
+  if (!CC.env.ttsGemini) throw CC.tolak('Pembuat suara tidak tersedia di lingkungan ini.');
+  var p = CC.penyediaTTS(); if (!p) throw CC.tolak('Isi kunci Google Gemini dulu di menu Manajemen AI → Penyedia AI. Suara memakai kunci yang sama dengan AI Sensei.');
+  return p;
 };
-CC.pakaiTTS = function () { var bln = String(CC.u.waktu()).slice(0, 7), j = CC.u.json(CC.set('TTS_TERPAKAI'), {}) || {}; return { bulan: bln, karakter: j.bulan === bln ? CC.u.num(j.karakter) : 0 }; };
-CC.tambahPakaiTTS = function (n, oleh) { if (!n) return; var p = CC.pakaiTTS(); CC.simpanSet('TTS_TERPAKAI', JSON.stringify({ bulan: p.bulan, karakter: p.karakter + n }), oleh); };
+CC.gayaTTS = function () { return String(CC.set('TTS_GAYA') || '').slice(0, 300); };
+/** Satu permintaan TTS: { teks (gabungan), suara | pembicara[{nama, suara}], model, gaya }. */
+CC.permintaanTTS = function (grup) {
+  var req = { model: CC.modelTTS(), gaya: CC.gayaTTS() };
+  if (grup.length === 1 && !CC.satuSuara(grup[0])) {
+    var s = grup[0].segmen, v1 = s[0].suara, nama = function (v) { return v === v1 ? 'A' : 'B'; };
+    req.pembicara = [{ nama: 'A', suara: v1 }]; s.forEach(function (x) { if (x.suara !== v1 && req.pembicara.length < 2) req.pembicara.push({ nama: 'B', suara: x.suara }); });
+    req.baris = s.map(function (x) { return { pembicara: nama(x.suara), teks: x.teks }; });
+    req.teks = req.baris.map(function (x) { return x.pembicara + ': ' + x.teks; }).join('\n');
+    return req;
+  }
+  req.suara = grup[0].segmen[0].suara;
+  req.teks = grup.map(function (o) { return o.segmen.map(function (x) { return x.teks; }).join('、'); }).join(' <long pause> ');
+  return req;
+};
+/** Susun antrean permintaan: item satu suara dikelompokkan (maks 12 item / 900 karakter per suara), dialog sendiri. */
+CC.rencanaTTS = function (perlu, kecil) {
+  var grup = [], buka = {}, maksItem = kecil ? 3 : CC.TTS_MAKS_ITEM;
+  perlu.forEach(function (o) {
+    if (!CC.satuSuara(o)) { grup.push([o]); return; }
+    var v = o.segmen[0].suara, g = buka[v];
+    if (!g || g.length >= maksItem || g.kar + o.karakter > CC.TTS_MAKS_KAR) { g = buka[v] = []; g.kar = 0; grup.push(g); }
+    g.push(o); g.kar += o.karakter;
+  });
+  return grup;
+};
 
-/* Daftar suara yang dibutuhkan satu bab: kosakata (bacaan), contoh kalimat bunpou, kana (bab N0), dan transkrip choukai.
+/* Daftar suara yang dibutuhkan satu bab: kosakata (bacaan), contoh kalimat bunpou, dan transkrip choukai.
  * Rekaman manusia yang sudah ada tidak pernah ditimpa. */
 CC.targetTTS = function (b) {
-  var s1 = CC.suaraValid(CC.set('TTS_SUARA')) || CC.DEFAULT_SET.TTS_SUARA, s2 = CC.suaraValid(CC.set('TTS_SUARA_2')) || CC.DEFAULT_SET.TTS_SUARA_2;
+  var s1 = CC.suaraValid(CC.set('TTS_SUARA')) || 'Kore', s2 = CC.suaraValid(CC.set('TTS_SUARA_2')) || 'Charon';
   var pa = CC.petaAudio(), ref = {}, out = [];
-  CC.semua('Audio').forEach(function (a) { if (a.id_referensi && a.sumber_audio === CC.SUMBER_TTS) ref[a.id_referensi] = a; });
+  CC.semua('Audio').forEach(function (a) { if (a.id_referensi && CC.sumberTTS(a)) ref[a.id_referensi] = a; });
   var milik = function (r) { return r.id_bab === b.id && (r.status_validasi === 'terbit' || r.status_validasi === ''); };
   var dorong = function (o, a) {
     o.segmen = o.segmen.filter(function (s) { return s.teks; }); if (!o.segmen.length) return;
-    o.audio = a || null; o.manusia = !!(a && a.sumber_audio !== CC.SUMBER_TTS && CC.adaBerkas(a));
+    o.audio = a || null; o.manusia = !!(a && !CC.sumberTTS(a) && CC.adaBerkas(a));
     var st = a ? (a.status_uji_kenaturalan || 'belum') : '';
     o.perlu = !o.manusia && (!CC.adaBerkas(a) || st === 'ditolak' || st === 'ulang');
     o.karakter = o.segmen.reduce(function (n, s) { return n + s.teks.length; }, 0);
@@ -2894,11 +3336,10 @@ CC.targetTTS = function (b) {
     dorong({ kunci: 'kata:' + k.id, jenis: 'kosakata', judul: k.kata, transkrip: k.baca || k.kata, idKata: k.id, segmen: [{ teks: CC.teksTTS(k.baca || k.kata), suara: s1 }] }, (k.id_audio && pa[k.id_audio]) || ref[k.id] || null);
   });
   CC.cari('PolaBunpou', milik).forEach(function (p) {
-    var jp = String(p.contoh_kalimat || '').split('=')[0];
-    dorong({ kunci: 'kalimat:' + p.id, jenis: 'kalimat', judul: 'Contoh ' + CC.polos(p.pola), transkrip: jp, segmen: [{ teks: CC.teksTTS(jp), suara: s1 }] }, ref['kalimat:' + p.id] || null);
-  });
-  CC.kanaBab(b.id).forEach(function (k) {
-    dorong({ kunci: 'kana:' + k.c, jenis: 'kana', judul: k.c + ' (' + k.r + ')', transkrip: k.c, segmen: [{ teks: k.c, suara: s1 }] }, ref['kana:' + k.c] || null);
+    CC.contohPola(p).forEach(function (c, i) {
+      var kunci = 'kalimat:' + p.id + (i ? '#' + i : '');
+      dorong({ kunci: kunci, jenis: 'kalimat', judul: 'Contoh ' + CC.polos(p.pola) + (i ? ' (' + (i + 1) + ')' : ''), transkrip: c.jp, segmen: [{ teks: CC.teksTTS(c.jp), suara: s1 }] }, ref[kunci] || null);
+    });
   });
   CC.cari('Audio', function (a) { return a.id_bab === b.id && a.kecepatan !== 'lambat' && CC.audioChoukai(a) && String(a.transkrip || '').trim(); }).forEach(function (a) {
     dorong({ kunci: 'audio:' + a.id, jenis: a.jenis || 'dialog', judul: a.judul || a.id, transkrip: a.transkrip, idAudio: a.id, segmen: CC.segmenTTS(a.transkrip, s1, s2) }, a);
@@ -2908,8 +3349,9 @@ CC.targetTTS = function (b) {
 CC.statusTTS = function (o) { return o.manusia ? 'rekaman' : !CC.adaBerkas(o.audio) ? 'kosong' : (o.audio.status_uji_kenaturalan || 'belum'); };
 
 CC.daftar('admin.tts.info', { roles: ['admin'], fn: function (ctx, p) {
-  var kunci = CC.env.rahasia.get('GOOGLE_TTS_KEY');
-  var res = { aktif: !CC.env.server || !!kunci, server: !!CC.env.server, suara: CC.set('TTS_SUARA'), suara_2: CC.set('TTS_SUARA_2'), pilihan: CC.SUARA_TTS, pakai: CC.pakaiTTS(), gratis: CC.TTS_GRATIS, ambang: CC.setNum('AMBANG_KENATURALAN') || 4 };
+  var pv = CC.penyediaTTS(), pk = CC.pakaiTTS();
+  var res = { aktif: !!pv, server: !!CC.env.server, penyedia: pv ? pv.penyedia : '', suara: CC.suaraValid(CC.set('TTS_SUARA')) || 'Kore', suara_2: CC.suaraValid(CC.set('TTS_SUARA_2')) || 'Charon', model: CC.modelTTS(),
+    pilihan: CC.SUARA_TTS, pakai: pk, jeda: CC.TTS_JEDA_DTK, ambang: CC.setNum('AMBANG_KENATURALAN') || 4 };
   res.daftar_bab = CC.bab().map(function (b) { return { id: b.id, level: b.level, nomor: b.nomor_bab, judul: b.judul_bab }; });
   if (p.id_bab) {
     var b = CC.petaBab()[p.id_bab]; if (!b) throw CC.tolak('Bab tidak ditemukan.');
@@ -2918,47 +3360,66 @@ CC.daftar('admin.tts.info', { roles: ['admin'], fn: function (ctx, p) {
       var st = CC.statusTTS(o); if (o.perlu) { r.perlu++; r.karakter_perlu += o.karakter; } else if (r.hasOwnProperty(st)) r[st]++;
       return { kunci: o.kunci, jenis: o.jenis, judul: o.judul, transkrip: o.transkrip, status: st, perlu: o.perlu, url: CC.adaBerkas(o.audio) && !o.perlu ? CC.urlAudio(o.audio.tautan_drive) : '', suara: o.audio ? o.audio.pengisi_suara || '' : '', karakter: o.karakter };
     });
+    r.permintaan = CC.rencanaTTS(t.filter(function (o) { return o.perlu; })).length;
     res.bab = { id: b.id, level: b.level, judul: b.judul_bab }; res.ringkas = r;
   }
   return res;
 } });
-CC.daftar('admin.tts.coba', { roles: ['admin'], fn: function (ctx, p) {
-  CC.cekTTS();
-  var suara = CC.suaraValid(p.suara) || CC.suaraValid(CC.set('TTS_SUARA')) || CC.DEFAULT_SET.TTS_SUARA;
-  var r = CC.env.tts([[{ teks: 'こんにちは。ナラルにほんごがっこうへ、ようこそ。いっしょに、がんばりましょう。', suara: suara }]])[0];
+/* Batas jeda & kuota harian (dicek sebelum memanggil Gemini) */
+CC.jagaKuotaTTS = function () {
+  var pk = CC.pakaiTTS(); if (pk.batas > 0 && pk.permintaan >= pk.batas) throw CC.tolak('Batas harian Gemini TTS (' + pk.batas + ' permintaan) sudah tercapai. Lanjutkan setelah reset kuota (sekitar pukul 15.00 WIB), atau naikkan TTS_BATAS_HARIAN bila memakai paket berbayar.');
+  if (!CC.env.server) return 0;   /* mode pratinjau: Gemini tidak dipanggil, tanpa jeda */
+  var t = CC.u.num(CC.env.cache.get('tts_terakhir')), sisa = Math.ceil((t + CC.TTS_JEDA_DTK * 1000 - CC.env.now().getTime()) / 1000);
+  return t && sisa > 0 ? sisa : 0;
+};
+CC.daftar('admin.tts.coba', { roles: ['admin'], kunciSendiri: true, fn: function (ctx, p) {
+  var pv = CC.cekTTS(), jeda = CC.jagaKuotaTTS();
+  if (jeda) throw CC.tolak('Menunggu jeda Gemini TTS ' + jeda + ' detik (batas permintaan per menit). Coba lagi sebentar.');
+  var suara = CC.suaraValid(p.suara) || CC.suaraValid(CC.set('TTS_SUARA')) || 'Kore';
+  CC.env.cache.put('tts_terakhir', String(CC.env.now().getTime()), 120);
+  var r = CC.env.ttsGemini(pv, { model: CC.modelTTS(), gaya: CC.gayaTTS(), suara: suara, teks: 'こんにちは。ナラルにほんごがっこうへ、ようこそ。いっしょに、がんばりましょう。' });
+  CC.tulis(function () { CC.tambahPakaiTTS(1, 0, ctx.u.id); });
   if (!r || !r.ok) throw CC.tolak(CC.pesanTTS(r && r.kode, r && r.galat));
-  return { url: 'data:' + (r.mime || 'audio/mpeg') + ';base64,' + r.data, suara: suara };
+  var a = CC.pcmDari(CC.b64keByte(r.data), r.mime);
+  return { url: 'data:audio/wav;base64,' + CC.byteKeB64(CC.wav(a.pcm, a.rate)), suara: suara };
 } });
+/** Buat suara bab: SATU permintaan Gemini per panggilan (kunciSendiri). Klien memanggil berulang dengan jeda ±21 detik. */
 CC.daftar('admin.tts.buat', { roles: ['admin'], kunciSendiri: true, fn: function (ctx, p) {
-  CC.cekTTS();
+  var pv = CC.cekTTS();
   var b = CC.petaBab()[p.id_bab]; if (!b) throw CC.tolak('Bab tidak ditemukan.');
   if (p.paksa) CC.tulis(function () {   /* buat ulang semua suara TTS bab ini (mis. setelah ganti suara); rekaman manusia tidak tersentuh */
-    var n = 0; CC.targetTTS(b).forEach(function (o) { if (o.audio && !o.manusia && o.audio.sumber_audio === CC.SUMBER_TTS && CC.adaBerkas(o.audio)) { CC.ubah('Audio', o.audio.id, { status_uji_kenaturalan: 'ulang', skor_kenaturalan: '' }); n++; } });
+    var n = 0; CC.targetTTS(b).forEach(function (o) { if (o.audio && !o.manusia && CC.sumberTTS(o.audio) && CC.adaBerkas(o.audio)) { CC.ubah('Audio', o.audio.id, { status_uji_kenaturalan: 'ulang', skor_kenaturalan: '' }); n++; } });
     if (n) CC.catat(ctx.u.id, 'tts.ulang', b.id, { jumlah: n });
   });
-  var perlu = CC.targetTTS(b).filter(function (o) { return o.perlu; }), batch = [], seg = 0;
-  for (var i = 0; i < perlu.length && batch.length < CC.TTS_MAKS_ITEM; i++) {
-    if (batch.length && seg + perlu[i].segmen.length > CC.TTS_MAKS_SEGMEN) break;
-    batch.push(perlu[i]); seg += perlu[i].segmen.length;
-  }
-  if (!batch.length) return { dibuat: 0, karakter: 0, gagal: [], sisa: 0, pesan: 'Semua suara bab ini sudah dibuat.' };
+  var perlu = CC.targetTTS(b).filter(function (o) { return o.perlu; });
+  if (!perlu.length) return { dibuat: 0, gagal: [], sisa: 0, sisa_permintaan: 0, pesan: 'Semua suara bab ini sudah dibuat.' };
+  var jeda = CC.jagaKuotaTTS();
+  if (jeda) return { dibuat: 0, gagal: [], sisa: perlu.length, tunggu: jeda, kecil: !!p.kecil, pesan: 'Menunggu jeda ' + jeda + ' detik (batas Gemini per menit).' };
+  var rencana = CC.rencanaTTS(perlu, !!p.kecil), grup = rencana[0], req = CC.permintaanTTS(grup);
+  CC.env.cache.put('tts_terakhir', String(CC.env.now().getTime()), 120);
   /* panggilan jaringan & penyimpanan Drive di luar lock */
-  var hasil = CC.env.tts(batch.map(function (o) { return o.segmen; })), siap = [], gagal = [];
-  hasil.forEach(function (r, i) {
-    var o = batch[i];
-    if (!r || !r.ok) { gagal.push({ judul: o.judul, galat: CC.pesanTTS(r && r.kode, r && r.galat) }); return; }
-    var mime = r.mime || 'audio/mpeg', ext = mime === 'audio/wav' ? '.wav' : '.mp3';
-    var idB = CC.env.simpanBerkas({ folder: 'AUDIO', nama: (b.id + '_' + o.kunci.replace(/[^\w-]+/g, '-') + '_tts').slice(0, 80) + ext, mime: mime, data: r.data });
+  var r = CC.env.ttsGemini(pv, req), siap = [], gagal = [];
+  if (!r || !r.ok) {
+    CC.tulis(function () { CC.tambahPakaiTTS(1, 0, ctx.u.id); });
+    if (r && r.kode === 429 && !/per.?day|PerDay|daily/i.test(String(r.galat))) return { dibuat: 0, gagal: [], sisa: perlu.length, tunggu: 60, kecil: !!p.kecil, pesan: CC.pesanTTS(429, r.galat) };
+    throw CC.tolak(CC.pesanTTS(r && r.kode, r && r.galat));
+  }
+  var a = CC.pcmDari(CC.b64keByte(r.data), r.mime), potong = grup.length > 1 ? CC.potongPcm(a.pcm, a.rate, grup.length) : [a.pcm];
+  if (!potong) {
+    CC.tulis(function () { CC.tambahPakaiTTS(1, 0, ctx.u.id); CC.catat(ctx.u.id, 'tts.potong_gagal', b.id, { item: grup.length }); });
+    return { dibuat: 0, gagal: [{ judul: grup.length + ' item', galat: 'Jeda antarkata tidak terdeteksi; dicoba lagi dengan kelompok lebih kecil.' }], sisa: perlu.length, kecil: true, tunggu: CC.TTS_JEDA_DTK, pesan: 'Pemisahan audio gagal, mengulang dengan kelompok kecil.' };
+  }
+  var suaraLabel = 'Gemini ' + (req.pembicara ? req.pembicara.map(function (x) { return x.suara; }).join(' & ') : req.suara);
+  grup.forEach(function (o, i) {
+    var idB = CC.env.simpanBerkas({ folder: 'AUDIO', nama: (b.id + '_' + o.kunci.replace(/[^\w-]+/g, '-') + '_tts').slice(0, 80) + '.wav', mime: 'audio/wav', data: CC.byteKeB64(CC.wav(potong[i], a.rate)) });
     siap.push({ o: o, tautan: CC.env.urlBerkas ? CC.env.urlBerkas(idB) : 'https://drive.google.com/file/d/' + idB + '/view' });
   });
-  if (!siap.length) throw CC.tolak(gagal[0].galat);
   var tulis = CC.tulis(function () {
-    var n = 0, kar = 0;
+    var n = 0;
     siap.forEach(function (x) {
-      var o = x.o, suara = o.segmen.map(function (s) { return s.suara.replace(/^.*-/, ''); }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(' & ');
-      var patch = { tautan_drive: x.tautan, sumber_audio: CC.SUMBER_TTS, pengisi_suara: 'Google ' + suara, jenis_suara: 'tts', kecepatan: 'normal', status_validasi: 'terbit', status_uji_kenaturalan: 'belum', skor_kenaturalan: '', skor_kejelasan: '', skor_kecepatan: '', penguji: '', catatan_uji: '', tgl_uji: '' };
+      var o = x.o, patch = { tautan_drive: x.tautan, sumber_audio: CC.SUMBER_TTS, pengisi_suara: suaraLabel, jenis_suara: 'tts', kecepatan: 'normal', status_validasi: 'terbit', status_uji_kenaturalan: 'belum', skor_kenaturalan: '', skor_kejelasan: '', skor_kecepatan: '', penguji: '', catatan_uji: '', tgl_uji: '' };
       var lama = o.idAudio ? CC.ambil('Audio', o.idAudio) : o.audio ? CC.ambil('Audio', o.audio.id) : null;
-      if (lama && lama.sumber_audio !== CC.SUMBER_TTS && CC.adaBerkas(lama)) return;   /* sementara itu admin mengunggah rekaman manusia */
+      if (lama && !CC.sumberTTS(lama) && CC.adaBerkas(lama)) return;   /* sementara itu admin mengunggah rekaman manusia */
       if (lama) {
         CC.ubah('Audio', lama.id, patch);
         if (o.idKata) { var kt = CC.ambil('Kosakata', o.idKata); if (kt && kt.id_audio !== lama.id) CC.ubah('Kosakata', o.idKata, { id_audio: lama.id }); }
@@ -2967,14 +3428,14 @@ CC.daftar('admin.tts.buat', { roles: ['admin'], kunciSendiri: true, fn: function
         CC.simpanBaris('Audio', id, patch);
         if (o.idKata) CC.ubah('Kosakata', o.idKata, { id_audio: id });
       }
-      n++; kar += o.karakter;
+      n++;
     });
-    CC.tambahPakaiTTS(kar, ctx.u.id);
-    CC.catat(ctx.u.id, 'tts.buat', b.id, { dibuat: n, karakter: kar, gagal: gagal.length });
-    return { n: n, kar: kar };
+    CC.tambahPakaiTTS(1, n, ctx.u.id);
+    CC.catat(ctx.u.id, 'tts.buat', b.id, { dibuat: n, permintaan: 1, model: req.model });
+    return { n: n };
   });
-  var sisa = Math.max(0, perlu.length - batch.length);
-  return { dibuat: tulis.n, karakter: tulis.kar, gagal: gagal, sisa: sisa, pesan: tulis.n + ' suara dibuat' + (gagal.length ? ', ' + gagal.length + ' gagal' : '') + '.' };
+  var sisa = Math.max(0, perlu.length - grup.length);
+  return { dibuat: tulis.n, gagal: gagal, sisa: sisa, kecil: !!p.kecil, sisa_permintaan: Math.max(0, rencana.length - 1), tunggu: sisa ? CC.TTS_JEDA_DTK : 0, pakai: CC.pakaiTTS(), pesan: tulis.n + ' suara dibuat dari 1 permintaan Gemini.' };
 } });
 /* Uji per bab untuk suara TTS: satu penilaian berlaku untuk semua audio bab yang menunggu uji. */
 CC.daftar('admin.audio.ujiBab', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
@@ -2993,6 +3454,176 @@ CC.daftar('admin.audio.ujiBab', { roles: ['admin'], tulis: true, fn: function (c
 } });
 
 /* =====================================================================
+ * Logika_RingkasBab — ringkasan materi visual + audio per bab (v1.4.0, menggantikan video).
+ * Pola desain Stitch "Halaman Pembelajaran tanpa video": peta singkat bab, kartu pola dengan
+ * rumus, penjelasan, contoh (Jepang + romaji + arti + tombol Dengar), dan kotak "Jebakan JLPT & JFT".
+ * Isi bawaan ditulis sendiri oleh Nalar (CC.K14). Admin dapat menimpa lewat sheet:
+ *   - PolaBunpou.contoh_kalimat: satu contoh per baris, format  jepang=arti  atau  jepang=arti=romaji
+ *   - Kurikulum.jebakan: satu poin per baris
+ * Contoh tanpa romaji menampilkan cara baca kana (dari furigana).
+ * ===================================================================== */
+var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
+CC.A = CC.A || {}; CC.daftar = CC.daftar || function (n, d) { CC.A[n] = d; };
+
+/* ---------- Isi bawaan per bab: peta, topik, jebakan */
+CC.K14 = {
+  'N5-01': { peta: 'Kenalkan dirimu dengan pola kalimat paling dasar: menyebut nama, pekerjaan, dan asal.', topik: 'Menyapa · Menyebut nama · Bertanya identitas',
+    jebakan: ['は di sini dibaca "wa", bukan "ha".', 'Jangan memakai さん untuk dirimu sendiri: ×私はサリさんです。', 'Jawaban negatif sopan: いいえ、～じゃありません (tulisan resmi: ではありません).'] },
+  'N5-02': { peta: 'Tunjuk benda di sekitarmu dan tanyakan pemiliknya.', topik: 'Menunjuk benda · Menanyakan pemilik · これ dan この',
+    jebakan: ['これ berdiri sendiri; この wajib diikuti kata benda: ×このは本です。', 'それ = dekat lawan bicara, あれ = jauh dari keduanya.', 'Milik saya tanpa mengulang bendanya: 私のです。'] },
+  'N5-03': { peta: 'Tanyakan dan tunjukkan lokasi di gedung, stasiun, atau kota.', topik: 'Menanyakan lokasi · Menunjuk tempat · Bahasa sopan どちら',
+    jebakan: ['どこ = di mana (biasa), どちら = versi sopannya.', 'Menjawab lokasi tidak memakai に: トイレはあそこです。', 'Bedakan そこ (di situ, tempat) dengan それ (itu, benda).'] },
+  'N5-04': { peta: 'Sebutkan jam dan ceritakan kegiatan harian dengan bentuk sopan ます.', topik: 'Jam & menit · Bentuk ます · Waktu dengan に',
+    jebakan: ['Pukul 4 = よじ (bukan よんじ), pukul 7 = しちじ, pukul 9 = くじ.', 'Kata waktu tanpa angka (今日, 明日, 毎朝) tidak memakai に: ×明日に行きます。', 'Lampau negatif: ませんでした, bukan ×ましたません.'] },
+  'N5-05': { peta: 'Ceritakan ke mana kamu pergi, naik apa, dan bersama siapa.', topik: 'Tujuan へ · Kendaraan で · Bersama と',
+    jebakan: ['へ sebagai partikel dibaca "e", bukan "he".', 'Jalan kaki memakai 歩いて, bukan ×足で.', 'Sendirian = 一人で, bukan ×一人と.'] },
+  'N5-06': { peta: 'Ceritakan kegiatan sehari-hari dan ajak teman melakukan sesuatu.', topik: 'Objek を · Tempat kegiatan で · Mengajak',
+    jebakan: ['を dibaca "o".', 'で = tempat KEGIATAN; に = tempat BERADA atau tujuan.', 'ませんか adalah ajakan halus, bukan pertanyaan negatif.'] },
+  'N5-08': { peta: 'Deskripsikan benda, tempat, dan orang dengan kata sifat.', topik: 'Kata sifat い · Kata sifat な · Mendeskripsikan',
+    jebakan: ['きれい dan きらい berakhiran い tetapi termasuk kata sifat な.', 'Kata sifat い langsung menempel pada benda: ×おいしいな料理.', 'Negatif kata sifat い: おいしくないです, bukan ×おいしいじゃありません.'] },
+  'N5-09': { peta: 'Ungkapkan rasa suka, kemampuan, dan pemahaman.', topik: 'Suka & tidak suka · Mengerti · Pandai',
+    jebakan: ['Objek 好き / 分かる / 上手 ditandai が, bukan を.', '上手 untuk memuji orang lain; untuk diri sendiri pakai 得意.', 'Alasan dengan から diletakkan setelah alasannya.'] },
+  'N5-10': { peta: 'Sebutkan keberadaan benda dan makhluk hidup beserta posisinya.', topik: 'Ada (benda) · Ada (makhluk) · Posisi',
+    jebakan: ['Benda mati & tumbuhan: あります; manusia & hewan: います.', 'Tempat keberadaan memakai に, bukan で.', 'Topik di depan: 本は机の上にあります (bukunya ada di atas meja).'] },
+  'N5-13': { peta: 'Nyatakan keinginan melakukan sesuatu dan tujuan pergi.', topik: 'Ingin melakukan · Ingin benda · Tujuan',
+    jebakan: ['たい hanya untuk keinginan diri sendiri.', 'Ingin BENDA memakai ほしいです: 車がほしいです。', 'Negatif: 行きたくないです。'] },
+  'N5-14': { peta: 'Bentuk て untuk meminta tolong dan menyatakan kegiatan yang sedang berlangsung.', topik: 'Bentuk て · Meminta tolong · Sedang berlangsung',
+    jebakan: ['行く → 行って (pengecualian), bukan ×行いて.', 'ています juga berarti keadaan: 結婚しています = sudah menikah.', 'Grup 1: く→いて, ぐ→いで, む・ぶ・ぬ→んで, う・つ・る→って.'] },
+  'N5-15': { peta: 'Minta izin, beri izin, dan pahami larangan di tempat umum.', topik: 'Minta izin · Memberi izin · Larangan',
+    jebakan: ['ては dibaca "te wa".', 'Menolak izin dengan sopan: すみません、ちょっと…', 'てはいけません terdengar tegas: dipakai untuk aturan dan rambu.'] }
+};
+/* ---------- Rumus & contoh tambahan per pola (kunci = teks pola). Contoh: [jepang, romaji, arti] */
+CC.K14P = {
+  'N1 は N2 です': { rumus: '[Topik] は [Keterangan] です', contoh: [['私[わたし]は学生[がくせい]です。', 'Watashi wa gakusei desu.', 'Saya adalah pelajar.'], ['田中[たなか]さんは先生[せんせい]です。', 'Tanaka-san wa sensei desu.', 'Pak Tanaka adalah guru.']] },
+  'N1 は N2 じゃありません': { rumus: '[Topik] は [Keterangan] じゃありません', contoh: [['私[わたし]は先生[せんせい]じゃありません。', 'Watashi wa sensei ja arimasen.', 'Saya bukan guru.'], ['ミラーさんは学生[がくせい]じゃありません。', 'Miraa-san wa gakusei ja arimasen.', 'Pak Miller bukan pelajar.']] },
+  'N1 は N2 ですか': { rumus: '[Topik] は [Keterangan] ですか', contoh: [['あなたは学生[がくせい]ですか。', 'Anata wa gakusei desu ka.', 'Apakah Anda pelajar?'], ['はい、学生[がくせい]です。', 'Hai, gakusei desu.', 'Ya, saya pelajar.']] },
+  'N1 の N2': { rumus: '[Pemilik / Asal] の [Benda / Orang]', contoh: [['ナラル学校[がっこう]の学生[がくせい]です。', 'Nararu gakkou no gakusei desu.', 'Saya pelajar Sekolah Nalar.'], ['私[わたし]の名前[なまえ]はサリです。', 'Watashi no namae wa Sari desu.', 'Nama saya Sari.']] },
+  'これ・それ・あれ': { rumus: 'これ / それ / あれ は [Benda] です', contoh: [['これは辞書[じしょ]です。', 'Kore wa jisho desu.', 'Ini kamus.'], ['それは私[わたし]の傘[かさ]です。', 'Sore wa watashi no kasa desu.', 'Itu payung saya.']] },
+  'この・その・あの N': { rumus: 'この / その / あの + [Kata benda]', contoh: [['この傘[かさ]は私[わたし]のです。', 'Kono kasa wa watashi no desu.', 'Payung ini milik saya.'], ['あの人[ひと]はだれですか。', 'Ano hito wa dare desu ka.', 'Orang itu siapa?']] },
+  'ここ・そこ・あそこ': { rumus: 'ここ / そこ / あそこ は [Tempat] です', contoh: [['トイレはあそこです。', 'Toire wa asoko desu.', 'Toiletnya di sana.'], ['ここは教室[きょうしつ]です。', 'Koko wa kyoushitsu desu.', 'Di sini ruang kelas.']] },
+  'N は どこですか': { rumus: '[Tempat / Benda] は どこですか', contoh: [['駅[えき]はどこですか。', 'Eki wa doko desu ka.', 'Stasiunnya di mana?'], ['エレベーターはどちらですか。', 'Erebeetaa wa dochira desu ka.', 'Lift-nya sebelah mana? (sopan)']] },
+  '～時～分': { rumus: '[Angka] 時 [Angka] 分', contoh: [['今[いま]、九時半[くじはん]です。', 'Ima, kuji han desu.', 'Sekarang pukul setengah sepuluh.'], ['七時[しちじ]十五分[じゅうごふん]です。', 'Shichiji juugofun desu.', 'Pukul tujuh lewat lima belas.']] },
+  'V ます・ません・ました・ませんでした': { rumus: '[Kata kerja] ます / ません / ました / ませんでした', contoh: [['昨日[きのう]、勉強[べんきょう]しませんでした。', 'Kinou, benkyou shimasen deshita.', 'Kemarin saya tidak belajar.'], ['毎朝[まいあさ]コーヒーを飲[の]みます。', 'Maiasa koohii o nomimasu.', 'Setiap pagi saya minum kopi.']] },
+  '(waktu) に V': { rumus: '[Waktu berangka] に [Kata kerja]', contoh: [['六時[ろくじ]に起[お]きます。', 'Rokuji ni okimasu.', 'Saya bangun pukul enam.'], ['日曜日[にちようび]に映画[えいが]を見[み]ます。', 'Nichiyoubi ni eiga o mimasu.', 'Hari Minggu saya menonton film.']] },
+  '(tempat) へ 行きます': { rumus: '[Tempat] へ 行きます / 来ます / 帰ります', contoh: [['来週[らいしゅう]、日本[にほん]へ行[い]きます。', 'Raishuu, Nihon e ikimasu.', 'Minggu depan saya pergi ke Jepang.'], ['何時[なんじ]にうちへ帰[かえ]りますか。', 'Nanji ni uchi e kaerimasu ka.', 'Pukul berapa pulang ke rumah?']] },
+  '(kendaraan) で 行きます': { rumus: '[Kendaraan] で [Tempat] へ 行きます', contoh: [['電車[でんしゃ]で会社[かいしゃ]へ行[い]きます。', 'Densha de kaisha e ikimasu.', 'Saya ke kantor naik kereta.'], ['バスで学校[がっこう]へ来[き]ました。', 'Basu de gakkou e kimashita.', 'Saya datang ke sekolah naik bus.']] },
+  '(orang) と V': { rumus: '[Orang] と [Kata kerja]', contoh: [['友達[ともだち]と映画[えいが]を見[み]ます。', 'Tomodachi to eiga o mimasu.', 'Saya menonton film bersama teman.'], ['一人[ひとり]で東京[とうきょう]へ行[い]きました。', 'Hitori de Toukyou e ikimashita.', 'Saya pergi ke Tokyo sendirian.']] },
+  'N を V': { rumus: '[Objek] を [Kata kerja]', contoh: [['パンを食[た]べます。', 'Pan o tabemasu.', 'Saya makan roti.'], ['毎晩[まいばん]テレビを見[み]ます。', 'Maiban terebi o mimasu.', 'Setiap malam saya menonton TV.']] },
+  '(tempat) で V': { rumus: '[Tempat kegiatan] で [Objek] を [Kata kerja]', contoh: [['食堂[しょくどう]でご飯[はん]を食[た]べます。', 'Shokudou de gohan o tabemasu.', 'Saya makan di kantin.'], ['図書館[としょかん]で本[ほん]を読[よ]みます。', 'Toshokan de hon o yomimasu.', 'Saya membaca buku di perpustakaan.']] },
+  'V ませんか・V ましょう': { rumus: '[Kata kerja] ませんか (ajakan) / ましょう (mari)', contoh: [['一緒[いっしょ]に行[い]きませんか。', 'Issho ni ikimasen ka.', 'Maukah pergi bersama?'], ['ええ、行[い]きましょう。', 'Ee, ikimashou.', 'Ya, ayo pergi.']] },
+  'kata sifat い dan な': { rumus: '[Sifat い] + [Benda]   ·   [Sifat な] な + [Benda]', contoh: [['静[しず]かな部屋[へや]です。', 'Shizuka na heya desu.', 'Kamar yang tenang.'], ['この料理[りょうり]はおいしいです。', 'Kono ryouri wa oishii desu.', 'Masakan ini enak.']] },
+  'N が 好きです・分かります': { rumus: '[Objek] が 好きです / 分かります / 上手です', contoh: [['私[わたし]は猫[ねこ]が好[す]きです。', 'Watashi wa neko ga suki desu.', 'Saya suka kucing.'], ['日本語[にほんご]が少[すこ]し分[わ]かります。', 'Nihongo ga sukoshi wakarimasu.', 'Saya sedikit mengerti bahasa Jepang.']] },
+  'N が あります・います': { rumus: '[Tempat] に [Benda] が あります  ·  [Makhluk] が います', contoh: [['机[つくえ]の上[うえ]に本[ほん]があります。', 'Tsukue no ue ni hon ga arimasu.', 'Ada buku di atas meja.'], ['公園[こうえん]に子[こ]どもがいます。', 'Kouen ni kodomo ga imasu.', 'Ada anak-anak di taman.']] },
+  'V たいです': { rumus: '[Kata kerja tanpa ます] + たいです', contoh: [['日本[にほん]へ行[い]きたいです。', 'Nihon e ikitai desu.', 'Saya ingin pergi ke Jepang.'], ['冷[つめ]たい水[みず]が飲[の]みたいです。', 'Tsumetai mizu ga nomitai desu.', 'Saya ingin minum air dingin.']] },
+  'V て ください': { rumus: '[Kata kerja bentuk て] + ください', contoh: [['ここに名前[なまえ]を書[か]いてください。', 'Koko ni namae o kaite kudasai.', 'Tolong tulis nama di sini.'], ['ゆっくり話[はな]してください。', 'Yukkuri hanashite kudasai.', 'Tolong bicara pelan-pelan.']] },
+  'V て います': { rumus: '[Kata kerja bentuk て] + います', contoh: [['今[いま]、雨[あめ]が降[ふ]っています。', 'Ima, ame ga futte imasu.', 'Sekarang sedang hujan.'], ['兄[あに]は銀行[ぎんこう]で働[はたら]いています。', 'Ani wa ginkou de hataraite imasu.', 'Kakak laki-laki saya bekerja di bank.']] },
+  'V ても いいです': { rumus: '[Kata kerja bentuk て] + も いいですか', contoh: [['写真[しゃしん]を撮[と]ってもいいですか。', 'Shashin o totte mo ii desu ka.', 'Bolehkah saya memotret?'], ['ええ、いいですよ。', 'Ee, ii desu yo.', 'Ya, boleh.']] },
+  'V ては いけません': { rumus: '[Kata kerja bentuk て] + は いけません', contoh: [['ここでたばこを吸[す]ってはいけません。', 'Koko de tabako o sutte wa ikemasen.', 'Dilarang merokok di sini.'], ['教室[きょうしつ]で食[た]べてはいけません。', 'Kyoushitsu de tabete wa ikemasen.', 'Dilarang makan di kelas.']] }
+};
+
+/* ---------- Cara baca kana untuk contoh yang ditulis admin tanpa romaji (furigana → bacaan) */
+CC.bacaanKana = function (jp) { return String(jp || '').replace(/[㐀-鿿豈-﫿々〆〇ヵヶ0-9０-９]+\[([^\]]+)\]/g, '$1').replace(/\[[^\]]*\]/g, '').trim(); };
+
+/** Contoh kalimat satu pola: dari sheet (satu per baris) + contoh bawaan K14P yang belum ada. */
+CC.contohPola = function (p) {
+  var out = [], ada = {}, bawaan = (CC.K14P[p.pola] || {}).contoh || [], romajiBawaan = {};
+  bawaan.forEach(function (c) { romajiBawaan[c[0]] = c[1]; });
+  String(p.contoh_kalimat || '').split(/\r?\n/).forEach(function (baris) {
+    var f = baris.split('='), jp = String(f[0] || '').trim(); if (!jp) return;
+    out.push({ jp: jp, arti: String(f[1] || '').trim(), romaji: String(f[2] || '').trim() || romajiBawaan[jp] || '', baca: CC.bacaanKana(jp) }); ada[jp] = 1;
+  });
+  bawaan.forEach(function (c) { if (!ada[c[0]] && out.length < 3) { out.push({ jp: c[0], arti: c[2], romaji: c[1], baca: CC.bacaanKana(c[0]) }); ada[c[0]] = 1; } });
+  return out;
+};
+CC.rumusPola = function (p) { return (CC.K14P[p.pola] || {}).rumus || CC.polos(p.pola); };
+CC.ringkasBab = function (b) {
+  var k = CC.K14[b.id] || {}, jb = String(b.jebakan || '').split(/\r?\n/).map(function (s) { return s.replace(/^[\s•\-*]+/, '').trim(); }).filter(Boolean);
+  return { peta: k.peta || b.deskripsi || '', topik: k.topik || '', jebakan: jb.length ? jb : (k.jebakan || []) };
+};
+
+/* =====================================================================
+ * Logika_Simulasi — simulasi ujian penuh & pemisahan data per jalur (v1.4.0)
+ * - Remedial, spaced repetition, dan simulasi dipisah per jalur: JFT-Basic, JLPT N5, N4, N3.
+ * - JFT-Basic: 4 bagian berurutan (文字と語彙, 会話と表現, 聴解, 読解), ±12–13 soal per bagian,
+ *   audio boleh diputar 2 kali, skor 10–250 tanpa nilai mati per bagian (ambang 200).
+ * - JLPT: 3 sesi terpisah dengan jeda istirahat, audio sekali putar, soal terakhir choukai berupa
+ *   即時応答 (hanya suara, tanpa teks/gambar), skor 0–180 dengan nilai minimum tiap bagian.
+ * ===================================================================== */
+var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
+CC.A = CC.A || {}; CC.daftar = CC.daftar || function (n, d) { CC.A[n] = d; };
+
+/* Struktur bawaan v1.3 (dipakai untuk migrasi: bila sheet masih berisi ini, diganti struktur v1.4) */
+CC.STRUKTUR_V13 = JSON.stringify({
+    JFT: { judul: 'Simulasi JFT-Basic', bagian: [
+      { id: 'moji_goi', judul: 'Script and Vocabulary', komp: ['hiragana', 'katakana', 'kotoba', 'kanji'], soal: 12, menit: 15 },
+      { id: 'kaiwa', judul: 'Conversation and Expression', komp: ['bunpou', 'situasi'], soal: 12, menit: 15 },
+      { id: 'choukai', judul: 'Listening Comprehension', komp: ['choukai'], soal: 8, menit: 15 },
+      { id: 'dokkai', judul: 'Reading Comprehension', komp: ['dokkai'], soal: 6, menit: 15 }] },
+    N5: { judul: 'Simulasi JLPT N5', bagian: [
+      { id: 'moji_goi', judul: 'Moji-Goi (Kosakata)', komp: ['kotoba', 'kanji'], soal: 15, menit: 20, grup: 'gengo' },
+      { id: 'bunpou_dokkai', judul: 'Bunpou & Dokkai', komp: ['bunpou', 'dokkai'], soal: 12, menit: 40, grup: 'gengo' },
+      { id: 'choukai', judul: 'Choukai', komp: ['choukai'], soal: 8, menit: 30, grup: 'choukai' }] },
+    N4: { judul: 'Simulasi JLPT N4', bagian: [
+      { id: 'moji_goi', judul: 'Moji-Goi (Kosakata)', komp: ['kotoba', 'kanji'], soal: 15, menit: 25, grup: 'gengo' },
+      { id: 'bunpou_dokkai', judul: 'Bunpou & Dokkai', komp: ['bunpou', 'dokkai'], soal: 12, menit: 55, grup: 'gengo' },
+      { id: 'choukai', judul: 'Choukai', komp: ['choukai'], soal: 8, menit: 35, grup: 'choukai' }] },
+    N3: { judul: 'Simulasi JLPT N3', bagian: [
+      { id: 'moji_goi', judul: 'Moji-Goi (Kosakata)', komp: ['kotoba', 'kanji'], soal: 12, menit: 30, grup: 'gengo' },
+      { id: 'bunpou', judul: 'Bunpou', komp: ['bunpou'], soal: 10, menit: 35, grup: 'gengo' },
+      { id: 'dokkai', judul: 'Dokkai', komp: ['dokkai'], soal: 6, menit: 35, grup: 'dokkai' },
+      { id: 'choukai', judul: 'Choukai', komp: ['choukai'], soal: 8, menit: 40, grup: 'choukai' }] }
+  });
+
+CC.JALUR = ['JFT', 'N5', 'N4', 'N3'];
+/** Jalur sebuah soal: soal khusus JFT → JFT, selain itu level JLPT-nya. */
+CC.jalurSoal = function (q) { q = q || {}; return String(q.tag_ujian || '').toUpperCase() === 'JFT' ? 'JFT' : CC.lv(q.level); };
+CC.jalurLog = function (r, ps) { return r.jalur || CC.jalurSoal((ps || CC.petaSoal())[r.id_soal]); };
+CC.jalurValid = function (t) { t = String(t || '').toUpperCase(); return CC.JALUR.indexOf(t) >= 0 ? t : ''; };
+
+/** Struktur simulasi satu target, dilengkapi nilai bawaan (sesi, format, batas putar) bila sheet memakai format lama. */
+CC.strukturSimulasi = function (target) {
+  var semua = CC.setJson('STRUKTUR_SIMULASI'), str = semua[target]; if (!str) return null;
+  var jft = target === 'JFT', petaSesi = { moji_goi: 1, bunpou_dokkai: 2, bunpou: 2, dokkai: 2, choukai: 3 };
+  var out = { judul: str.judul, format: str.format || (jft ? 'JFT' : 'JLPT'), batas_putar: CC.u.num(str.batas_putar, jft ? 2 : 1), jeda_menit: jft ? 0 : CC.u.num(str.jeda_menit, 10), menit: CC.u.num(str.menit, 0) };
+  out.bagian = (str.bagian || []).map(function (b, i) { var x = Object.assign({}, b); x.sesi = CC.u.num(b.sesi, jft ? i + 1 : (petaSesi[b.id] || i + 1)); x.judul_jp = b.judul_jp || ''; return x; });
+  return out;
+};
+
+/* ---------- Soal 即時応答 (sokuji): hanya suara — pilihan jawaban dibacakan di audio, tidak tertulis di lembar soal.
+ * id_audio|level|id_bab|judul|transkrip|pilihan(;)|kunci|penjelasan */
+CC.K14S = [
+  'S01|N5|N5-CH|Salam pagi|男[おとこ]：おはようございます。\n女[おんな]：１．おはようございます。　２．こんばんは。　３．おやすみなさい。|おはようございます。;こんばんは。;おやすみなさい。|0|Salam pagi dibalas dengan salam yang sama: おはようございます。',
+  'S02|N5|N5-CH|Meminjam pena|女[おんな]：すみません、この ペン、かりても いいですか。\n男[おとこ]：１．いいえ、どういたしまして。　２．はい、どうぞ。　３．はい、ごちそうさまでした。|いいえ、どういたしまして。;はい、どうぞ。;はい、ごちそうさまでした。|1|Memberi izin meminjam: はい、どうぞ (silakan).',
+  'S03|N5|N5-CH|Berangkat dari rumah|男[おとこ]：いってきます。\n女[おんな]：１．ただいま。　２．おかえりなさい。　３．いってらっしゃい。|ただいま。;おかえりなさい。;いってらっしゃい。|2|いってきます (saya berangkat) dijawab いってらっしゃい (hati-hati di jalan).',
+  'S04|N4|N4-CH|Ajakan menonton film|女[おんな]：あした、いっしょに 映画[えいが]を 見[み]に 行[い]きませんか。\n男[おとこ]：１．はい、見[み]に 行[い]きました。　２．ええ、いいですね。　３．いいえ、行[い]きませんでした。|はい、見に 行きました。;ええ、いいですね。;いいえ、行きませんでした。|1|Ajakan ～ませんか diterima dengan ええ、いいですね。',
+  'S05|N4|N4-CH|Pulang lebih dulu|男[おとこ]：お先[さき]に 失礼[しつれい]します。\n女[おんな]：１．おつかれさまでした。　２．いただきます。　３．はじめまして。|おつかれさまでした。;いただきます。;はじめまして。|0|Rekan yang pulang lebih dulu dijawab おつかれさまでした。',
+  'S06|N3|N3-CH|Menawarkan bantuan|女[おんな]：会議[かいぎ]の 資料[しりょう]、コピーしておきましょうか。\n男[おとこ]：１．はい、コピーしました。　２．いいえ、どういたしまして。　３．あ、お願[ねが]いします。|はい、コピーしました。;いいえ、どういたしまして。;あ、お願いします。|2|Tawaran ～ておきましょうか diterima dengan お願いします。',
+  'S07|N3|N3-CH|Lama tidak bertemu|男[おとこ]：最近[さいきん]、なかなか 会[あ]えませんね。\n女[おんな]：１．はい、会[あ]いましょう。　２．ええ、お互[たが]い 忙[いそが]しいですからね。　３．いいえ、会[あ]いました。|はい、会いましょう。;ええ、お互い 忙しいですからね。;いいえ、会いました。|1|Menanggapi keluhan jarang bertemu dengan alasan yang wajar: お互い忙しいですからね。'
+];
+CC.kontenV14 = function () {
+  var now = CC.u.waktu(), audio = [], soal = [];
+  CC.K14S.forEach(function (s, i) {
+    var f = s.split('|'), aid = 'AU-' + f[0], qid = 'CH-' + f[0];
+    audio.push(CC.lengkapi('Audio', { id: aid, level: f[1], id_bab: f[2], jenis: 'pertanyaan', judul: 'Respons cepat: ' + f[3], tautan_drive: '', transkrip: f[4], durasi_detik: 10, sumber_audio: 'TTS perangkat (sementara)', status_validasi: 'terbit' }));
+    soal.push(CC.lengkapi('BankSoal', { id: qid, tahap: 'choukai', level: f[1], id_bab: f[2], tag_ujian: 'JLPT', bagian_ujian: 'choukai', tingkat_kesulitan: f[1] === 'N5' ? 2 : 3, id_referensi: aid, id_audio: aid, sumber: 'seed', status: 'terbit', tipe: 'pg',
+      pertanyaan: '－メモ－', pilihan: JSON.stringify(f[5].split(';')), kunci_jawaban: f[6], kompetensi: 'choukai', penjelasan: f[7], dibuat_oleh: 'seed', tgl_dibuat: now, format: 'sokuji' }));
+  });
+  return { Audio: audio, BankSoal: soal };
+};
+/** Pembaruan v1.4.0 saat setup (idempoten): struktur simulasi baru, soal sokuji, paket simulasi dibuat ulang. */
+CC.perbarui14 = function (oleh) {
+  var hasil = { struktur: false, soal: 0, audio: 0 }, kini = String(CC.set('STRUKTUR_SIMULASI') || '');
+  var sama = false; try { sama = !kini || JSON.stringify(JSON.parse(kini)) === JSON.stringify(JSON.parse(CC.STRUKTUR_V13)); } catch (e) { }
+  if (sama) { CC.simpanSet('STRUKTUR_SIMULASI', CC.DEFAULT_SET.STRUKTUR_SIMULASI, oleh || 'setup'); CC.simpanSet('PAKET_SIMULASI', '', oleh || 'setup'); hasil.struktur = true; }
+  var k = CC.kontenV14(), adaA = {}, adaQ = {};
+  CC.semua('Audio').forEach(function (a) { adaA[a.id] = 1; }); CC.semua('BankSoal').forEach(function (q) { adaQ[q.id] = 1; });
+  var a = k.Audio.filter(function (x) { return !adaA[x.id]; }), q = k.BankSoal.filter(function (x) { return !adaQ[x.id]; });
+  if (a.length) CC.tambahBanyak('Audio', a); if (q.length) CC.tambahBanyak('BankSoal', q);
+  hasil.audio = a.length; hasil.soal = q.length; CC._m = {};
+  return hasil;
+};
+
+/* =====================================================================
  * Konten soal v1.3.0 — format ala JLPT, petunjuk berbahasa Jepang, gambar soal,
  * soal moji-goi tanpa "Apa arti", dokkai & situasi bergambar, serta pembaruan
  * konten untuk spreadsheet yang sudah berjalan (setup / tombol admin).
@@ -3007,9 +3638,9 @@ CC.VERSI_KONTEN = '1.3.0';
 CC.FORMAT_SOAL = {
   baca: 'Cara baca (もんだい 読み)', tulis: 'Penulisan (もんだい 表記)', konteks: 'Isian konteks (もんだい 文脈)', gambar: 'Soal bergambar',
   arti: 'Kesamaan arti (もんだい 言い換え)', bunpou: 'Tata bahasa (文法)', urut: 'Susun kalimat ★ (並べ替え)', dokkai: 'Bacaan (読解)',
-  info: 'Cari informasi: jadwal/pengumuman (情報検索)', situasi: 'Situasi di Jepang (場面)', choukai: 'Choukai (聴解)', umum: 'Umum'
+  info: 'Cari informasi: jadwal/pengumuman (情報検索)', situasi: 'Situasi di Jepang (場面)', choukai: 'Choukai (聴解)', sokuji: 'Respons cepat, hanya suara (即時応答)', umum: 'Umum'
 };
-CC.LABEL_FORMAT = { baca: '読[よ]み', tulis: '表記[ひょうき]', konteks: '文脈[ぶんみゃく]', gambar: '絵[え]', arti: '言[い]い換[か]え', bunpou: '文法[ぶんぽう]', urut: '並[なら]べ替[か]え', dokkai: '読解[どっかい]', info: '情報[じょうほう]', situasi: '場面[ばめん]', choukai: '聴解[ちょうかい]', umum: 'もんだい' };
+CC.LABEL_FORMAT = { baca: '読[よ]み', tulis: '表記[ひょうき]', konteks: '文脈[ぶんみゃく]', gambar: '絵[え]', arti: '言[い]い換[か]え', bunpou: '文法[ぶんぽう]', urut: '並[なら]べ替[か]え', dokkai: '読解[どっかい]', info: '情報[じょうほう]', situasi: '場面[ばめん]', choukai: '聴解[ちょうかい]', sokuji: '即時応答[そくじおうとう]', umum: 'もんだい' };
 /* Tiga ragam bahasa petunjuk: n5 (hiragana, berspasi), n4 (kanji dasar + furigana), n3 (gaya ujian ～なさい). */
 CC.PETUNJUK = (function () {
   var p5 = '1・2・3・4から いちばん いい ものを ひとつ えらんで ください。', p4 = '1・2・3・4から いちばん いい ものを 一[ひと]つ えらんで ください。', p3 = '1・2・3・4から一[ひと]つ選[えら]びなさい。';
@@ -3027,6 +3658,7 @@ CC.PETUNJUK = (function () {
     situasi: { n5: 'この ばめんで いちばん いい ものを ひとつ えらんで ください。', n4: 'この 場面[ばめん]で いちばん いい ものを 一[ひと]つ えらんで ください。', n3: 'この場面[ばめん]で最[もっと]もよいものを、' + p3,
       n5g: 'えを みて、いちばん いい ものを ひとつ えらんで ください。', n4g: '絵[え]を 見[み]て、いちばん いい ものを 一[ひと]つ えらんで ください。', n3g: '絵[え]を見[み]て、最[もっと]もよいものを、' + p3, id: 'Situasi di Jepang: pilih jawaban yang paling tepat.' },
     choukai: { n5: 'はなしを きいて、しつもんに こたえて ください。' + p5, n4: '話[はなし]を 聞[き]いて、質問[しつもん]に 答[こた]えて ください。' + p4, n3: '話[はなし]を聞[き]いて、質問[しつもん]に答[こた]えなさい。答[こた]えは、最[もっと]もよいものを、' + p3, id: 'Dengarkan audionya, lalu jawab pertanyaannya.' },
+    sokuji: { n5: 'えや もじが ありません。ぶんを きいて、１から３の なかから、いちばん いい ものを ひとつ えらんで ください。', n4: '絵[え]や 文字[もじ]が ありません。文[ぶん]を 聞[き]いて、１から３の 中[なか]から、いちばん いい ものを 一[ひと]つ えらんで ください。', n3: '問題用紙[もんだいようし]に何[なに]も印刷[いんさつ]されていません。文[ぶん]を聞[き]いて、１から３の中[なか]から、最[もっと]もよいものを一[ひと]つ選[えら]びなさい。', id: 'Tidak ada teks atau gambar. Dengarkan kalimat dan pilihan jawabannya (1–3), lalu pilih respons yang paling tepat.' },
     umum: { n5: p5, n4: p4, n3: '最[もっと]もよいものを、' + p3, id: 'Pilih jawaban yang paling tepat.' }
   };
 })();

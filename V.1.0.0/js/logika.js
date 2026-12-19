@@ -1,0 +1,2390 @@
+/* Nalar Language Academy — logika bersama (mode demo browser). Dibangun oleh build.js. */
+
+/* =====================================================================
+ * Logika_Inti — Nalar Language Academy v1.0.0
+ * Inti logika bersama: skema tabel, pengaturan, token sesi HMAC, RBAC,
+ * utilitas tanggal/teks. Berkas ini identik di server GAS, mode demo
+ * browser, dan uji Node. Semua akses data lewat CC.env (adaptor).
+ * ===================================================================== */
+var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
+CC.VERSI = '1.0.0';
+CC.A = CC.A || {};
+CC._m = {};
+
+CC.daftar = function (nama, def) { CC.A[nama] = def; };
+CC.galat = function (code, message, fields) { var e = new Error(message); e.code = code; if (fields) e.fields = fields; return e; };
+CC.tolak = function (message, fields) { return CC.galat('VALIDATION', message, fields); };
+
+CC.KOMPETENSI = ['hiragana', 'katakana', 'kotoba', 'bunpou', 'kanji', 'dokkai', 'choukai', 'situasi'];
+CC.LABEL_KOMP = { hiragana: 'Hiragana', katakana: 'Katakana', kotoba: 'Kotoba', bunpou: 'Bunpou', kanji: 'Kanji', dokkai: 'Dokkai', choukai: 'Choukai', situasi: 'Situasi' };
+CC.LEVEL = ['N0', 'N5', 'N4', 'N3'];
+CC.TARGET = { JFT: 'JFT-Basic', N5: 'JLPT N5', N4: 'JLPT N4', N3: 'JLPT N3', UMUM: 'Belajar umum' };
+CC.LEVEL_TARGET = { JFT: 'N4', N5: 'N5', N4: 'N4', N3: 'N3', UMUM: 'N3' };
+CC.BOBOT = {
+  JFT: { hiragana: 1, katakana: 1.1, kotoba: 1.2, kanji: 0.8, bunpou: 1, situasi: 1.5, choukai: 1.3, dokkai: 1 },
+  N5: { hiragana: 1, katakana: 1, kotoba: 1.3, kanji: 1, bunpou: 1.3, dokkai: 0.9, choukai: 1.2, situasi: 0.3 },
+  N4: { hiragana: 0.6, katakana: 0.6, kotoba: 1.3, kanji: 1.1, bunpou: 1.3, dokkai: 1, choukai: 1.2, situasi: 0.4 },
+  N3: { hiragana: 0.4, katakana: 0.4, kotoba: 1.2, kanji: 1.2, bunpou: 1.3, dokkai: 1.3, choukai: 1.3, situasi: 0.3 },
+  UMUM: { hiragana: 1, katakana: 1, kotoba: 1, kanji: 1, bunpou: 1, dokkai: 1, choukai: 1, situasi: 1 }
+};
+CC.BAGIAN_PRAKTIK = [
+  { id: 'moji_goi', judul: 'Moji-Goi (Kosakata & Kanji)', ket: 'Bacaan kanji, kata majemuk, dan kosakata sesuai konteks.', komp: ['kotoba', 'kanji', 'hiragana', 'katakana'], warna: 'lavender', ikon: 'abc' },
+  { id: 'bunpou', judul: 'Bunpou (Tata Bahasa)', ket: 'Partikel, konjugasi kata kerja, dan susunan kalimat.', komp: ['bunpou'], warna: 'peach', ikon: 'sparkle' },
+  { id: 'dokkai', judul: 'Dokkai (Membaca)', ket: 'Bacaan pendek, pengumuman, dan pesan sehari-hari.', komp: ['dokkai'], warna: 'blue', ikon: 'dok' },
+  { id: 'choukai', judul: 'Choukai (Mendengarkan)', ket: 'Dialog, pengumuman, dan respons cepat.', komp: ['choukai'], warna: 'pink', ikon: 'headphones' },
+  { id: 'situasi', judul: 'Situasi Hidup di Jepang', ket: 'Konbini, klinik, stasiun, dan tempat kerja.', komp: ['situasi'], warna: 'mint', ikon: 'toko' }
+];
+
+/* ---------- Skema tabel (nama kolom berbahasa Indonesia, kolom pertama = id) */
+CC.SKEMA = {
+  Pengaturan: ['id', 'nilai', 'keterangan'],
+  Pengguna: ['id', 'nama', 'email', 'no_wa', 'peran', 'status', 'tgl_daftar', 'hash_sandi', 'salt', 'kontak_wali', 'biaya_bulanan', 'tgl_login', 'catatan'],
+  Kurikulum: ['id', 'bahasa', 'level', 'nomor_bab', 'judul_bab', 'subbab', 'urutan', 'acuan_minna', 'target_ujian', 'status_terbit', 'jenis_bab', 'kompetensi_utama', 'deskripsi', 'estimasi_menit'],
+  Konten: ['id', 'id_bab', 'tahap', 'jenis', 'judul', 'tautan', 'isi', 'durasi_menit', 'urutan', 'id_sumber'],
+  Kosakata: ['id', 'level', 'id_bab', 'kata', 'baca', 'romaji', 'arti_id', 'jenis_kata', 'tema', 'contoh_kalimat', 'status_validasi', 'id_sumber'],
+  Kanji: ['id', 'level', 'id_bab', 'kanji', 'kunyomi', 'onyomi', 'arti_id', 'contoh_kata', 'status_validasi', 'id_sumber'],
+  PolaBunpou: ['id', 'level', 'id_bab', 'pola', 'arti_id', 'penjelasan', 'contoh_kalimat', 'status_validasi', 'id_sumber'],
+  Bacaan: ['id', 'level', 'id_bab', 'jenis', 'judul', 'teks', 'terjemahan', 'status_validasi', 'id_sumber'],
+  Audio: ['id', 'level', 'id_bab', 'jenis', 'judul', 'tautan_drive', 'transkrip', 'durasi_detik', 'sumber_audio', 'status_validasi'],
+  BankSoal: ['id', 'tahap', 'level', 'id_bab', 'tag_ujian', 'bagian_ujian', 'tingkat_kesulitan', 'id_referensi', 'id_audio', 'id_bacaan', 'sumber', 'status', 'tipe', 'pertanyaan', 'pilihan', 'kunci_jawaban', 'kompetensi', 'penjelasan', 'dibuat_oleh', 'tgl_dibuat', 'catatan_validasi'],
+  SumberKonten: ['id', 'judul', 'penerbit_atau_penulis', 'jenis', 'status_lisensi', 'boleh_dipakai_untuk', 'catatan'],
+  ProfilKemampuan: ['id', 'id_siswa', 'kompetensi', 'skor', 'jumlah_data', 'tingkat', 'beruntun_benar', 'beruntun_salah', 'tgl_update'],
+  JalurBelajar: ['id', 'id_siswa', 'target_ujian', 'tgl_ujian', 'level_saat_ini', 'level_awal', 'urutan_unit', 'dilewati', 'target_harian', 'menit_harian', 'jam_belajar', 'soal_terakhir', 'ditimpa_admin', 'tgl_placement', 'tgl_update'],
+  Progres: ['id', 'id_siswa', 'id_bab', 'nilai_evaluasi', 'status_penguasaan', 'tahap_terakhir', 'tahap_selesai', 'persen', 'nilai_retensi', 'tgl_update'],
+  LogKesalahan: ['id', 'id_siswa', 'id_soal', 'kompetensi', 'jumlah_salah', 'interval_ke', 'tgl_ulang_berikutnya', 'status', 'tgl_update'],
+  Statistik: ['id', 'id_siswa', 'riwayat', 'menit_harian', 'total_menit', 'total_sesi', 'total_soal', 'total_benar', 'remedial_selesai', 'simulasi', 'streak', 'tgl_aktif_terakhir', 'tgl_update'],
+  RiwayatAI: ['id', 'id_siswa', 'ringkasan_kelemahan', 'catatan_penjelasan', 'tgl'],
+  AICache: ['id', 'kunci_pertanyaan', 'pertanyaan', 'jawaban_tervalidasi', 'penyedia', 'tervalidasi', 'tgl_dibuat', 'jumlah_pakai', 'level'],
+  KuotaAI: ['id', 'id_siswa', 'tanggal', 'jumlah_tanya_ai', 'jumlah_analisis', 'per_penyedia', 'cache_hit'],
+  Tagihan: ['id', 'id_siswa', 'jenis', 'periode', 'kode_tagihan', 'nama_tagihan', 'jumlah_asal', 'potongan', 'jumlah', 'alasan_potongan', 'tgl_terbit', 'jatuh_tempo', 'status', 'tgl_lunas', 'diterbitkan_oleh', 'keterangan'],
+  Pembayaran: ['id', 'id_tagihan', 'id_siswa', 'tgl_bayar', 'metode', 'no_referensi', 'jumlah', 'tautan_bukti', 'status_verifikasi', 'id_verifikator', 'tgl_verifikasi', 'catatan', 'grup_bayar', 'no_kwitansi', 'id_berkas_kwitansi'],
+  PotonganTagihan: ['id', 'id_siswa', 'tipe', 'nilai', 'berlaku', 'mulai', 'sampai', 'alasan', 'aktif', 'dibuat_oleh', 'tgl_dibuat'],
+  Notifikasi: ['id', 'id_siswa', 'kanal', 'jenis', 'kunci', 'tujuan', 'subjek', 'pesan', 'waktu_antri', 'waktu_kirim', 'status', 'percobaan', 'galat'],
+  Ujian: ['id', 'id_siswa', 'id_bab', 'jenis', 'target', 'tgl_mulai', 'tgl_selesai', 'nilai', 'mode', 'jumlah_soal', 'benar', 'hasil_bagian', 'level_hasil', 'durasi_detik'],
+  Jawaban: ['id', 'id_ujian', 'id_siswa', 'id_soal', 'jawaban_siswa', 'benar', 'waktu_detik', 'mode', 'kompetensi', 'tgl'],
+  SoalSiswa: ['id', 'id_siswa', 'id_soal', 'tgl_diberikan', 'asal', 'status'],
+  LogAI: ['id', 'waktu', 'penyedia', 'fitur', 'status', 'perkiraan_request', 'id_siswa', 'ms', 'galat']
+};
+/* Tabel log: hanya ditambah (append), tidak pernah dimuat penuh di jalur respons */
+CC.LOG = { Ujian: 1, Jawaban: 1, SoalSiswa: 1, LogAI: 1 };
+
+/* ---------- Pengaturan (sheet Pengaturan, kelas C) */
+CC.DEFAULT_SET = {
+  NAMA_LEMBAGA: 'Nalar Language Academy',
+  APP_URL: '',
+  AMBANG_LULUS: '80',
+  AMBANG_PLACEMENT: '70',
+  AMBANG_RETENSI: '60',
+  KOMPOSISI_SOAL: '60,25,15',
+  NAIK_BENAR: '3',
+  TURUN_SALAH: '2',
+  NO_ULANG_HARI: '7',
+  SRS_INTERVAL: '1,3,7,14',
+  TARGET_HARIAN: '2',
+  MENIT_HARIAN: '25',
+  JAM_BELAJAR: '19:00',
+  JUMLAH_SOAL_LATIHAN: '10',
+  JUMLAH_SOAL_EVALUASI: '10',
+  JUMLAH_SOAL_RETENSI: '5',
+  AMBANG_UJIAN: JSON.stringify({
+    JFT: { skala: [10, 250], lulus: 200, level: [{ min: 145, label: 'A1' }, { min: 175, label: 'A2.1' }, { min: 200, label: 'A2.2 (A2)' }] },
+    N5: { total: 80, grup: { gengo: { maks: 120, min: 38 }, choukai: { maks: 60, min: 19 } } },
+    N4: { total: 90, grup: { gengo: { maks: 120, min: 38 }, choukai: { maks: 60, min: 19 } } },
+    N3: { total: 95, grup: { gengo: { maks: 60, min: 19 }, dokkai: { maks: 60, min: 19 }, choukai: { maks: 60, min: 19 } } }
+  }),
+  STRUKTUR_SIMULASI: JSON.stringify({
+    JFT: { judul: 'Simulasi JFT-Basic', bagian: [
+      { id: 'moji_goi', judul: 'Script and Vocabulary', komp: ['hiragana', 'katakana', 'kotoba', 'kanji'], soal: 12, menit: 15 },
+      { id: 'kaiwa', judul: 'Conversation and Expression', komp: ['bunpou', 'situasi'], soal: 12, menit: 15 },
+      { id: 'choukai', judul: 'Listening Comprehension', komp: ['choukai'], soal: 8, menit: 15 },
+      { id: 'dokkai', judul: 'Reading Comprehension', komp: ['dokkai'], soal: 6, menit: 15 }] },
+    N5: { judul: 'Simulasi JLPT N5', bagian: [
+      { id: 'moji_goi', judul: 'Moji-Goi (Kosakata)', komp: ['kotoba', 'kanji'], soal: 15, menit: 20, grup: 'gengo' },
+      { id: 'bunpou_dokkai', judul: 'Bunpou & Dokkai', komp: ['bunpou', 'dokkai'], soal: 12, menit: 40, grup: 'gengo' },
+      { id: 'choukai', judul: 'Choukai', komp: ['choukai'], soal: 8, menit: 30, grup: 'choukai' }] },
+    N4: { judul: 'Simulasi JLPT N4', bagian: [
+      { id: 'moji_goi', judul: 'Moji-Goi (Kosakata)', komp: ['kotoba', 'kanji'], soal: 15, menit: 25, grup: 'gengo' },
+      { id: 'bunpou_dokkai', judul: 'Bunpou & Dokkai', komp: ['bunpou', 'dokkai'], soal: 12, menit: 55, grup: 'gengo' },
+      { id: 'choukai', judul: 'Choukai', komp: ['choukai'], soal: 8, menit: 35, grup: 'choukai' }] },
+    N3: { judul: 'Simulasi JLPT N3', bagian: [
+      { id: 'moji_goi', judul: 'Moji-Goi (Kosakata)', komp: ['kotoba', 'kanji'], soal: 12, menit: 30, grup: 'gengo' },
+      { id: 'bunpou', judul: 'Bunpou', komp: ['bunpou'], soal: 10, menit: 35, grup: 'gengo' },
+      { id: 'dokkai', judul: 'Dokkai', komp: ['dokkai'], soal: 6, menit: 35, grup: 'dokkai' },
+      { id: 'choukai', judul: 'Choukai', komp: ['choukai'], soal: 8, menit: 40, grup: 'choukai' }] }
+  }),
+  HARGA_BULANAN: '500000',
+  TGL_JATUH_TEMPO: '10',
+  INFO_REKENING: 'BCA 123-456-7890 a.n. Nalar Language Academy',
+  KANAL_NOTIF: 'wa,email',
+  NOTIF_AKTIF: '1',
+  AI_MODE: 'aktif',
+  AI_URUTAN: 'gemini,groq,openrouter',
+  AI_NONAKTIF: '',
+  AI_KUOTA_SISWA: '5',
+  AI_KUOTA_ANALISIS: '1',
+  AI_KUOTA_GLOBAL: '300',
+  AI_LIMIT_GEMINI: '1500',
+  AI_LIMIT_GROQ: '1000',
+  AI_LIMIT_OPENROUTER: '200',
+  AI_MODEL_GEMINI: 'gemini-2.5-flash',
+  AI_MODEL_GROQ: 'llama-3.3-70b-versatile',
+  AI_MODEL_OPENROUTER: 'meta-llama/llama-3.3-70b-instruct:free',
+  AI_GRATIS_SAJA: '1',
+  MODE_ANAK: '0'
+};
+CC.KET_SET = {
+  NAMA_LEMBAGA: 'Nama lembaga di aplikasi, pesan, dan kwitansi',
+  APP_URL: 'Alamat frontend (GitHub Pages), dipakai di tautan reset sandi & QR kwitansi',
+  AMBANG_LULUS: 'Nilai minimal lulus evaluasi bab (%)',
+  AMBANG_PLACEMENT: 'Akurasi minimal untuk naik level saat placement test (%)',
+  AMBANG_RETENSI: 'Di bawah nilai ini bab dijadwalkan ulang (%)',
+  KOMPOSISI_SOAL: 'Komposisi set soal: materi, remedial, review (%)',
+  NAIK_BENAR: 'Kesulitan naik setelah N jawaban benar berturut-turut',
+  TURUN_SALAH: 'Kesulitan turun setelah N jawaban salah berturut-turut',
+  NO_ULANG_HARI: 'Soal yang sama tidak diberikan lagi dalam N hari (kecuali remedial)',
+  SRS_INTERVAL: 'Interval spaced repetition (hari)',
+  TARGET_HARIAN: 'Target unit per hari bila tidak ada tanggal ujian',
+  MENIT_HARIAN: 'Menit belajar harian bawaan',
+  JAM_BELAJAR: 'Jam belajar bawaan untuk jadwal harian',
+  JUMLAH_SOAL_LATIHAN: 'Jumlah soal per set latihan',
+  JUMLAH_SOAL_EVALUASI: 'Jumlah soal evaluasi bab',
+  JUMLAH_SOAL_RETENSI: 'Jumlah soal tes retensi',
+  AMBANG_UJIAN: 'Ambang lulus JFT/JLPT (JSON) — perkiraan, bukan skor resmi',
+  STRUKTUR_SIMULASI: 'Struktur bagian simulasi ujian (JSON)',
+  HARGA_BULANAN: 'Biaya bulanan bawaan (Rp)',
+  TGL_JATUH_TEMPO: 'Tanggal jatuh tempo tagihan bulanan',
+  INFO_REKENING: 'Info rekening tujuan transfer',
+  KANAL_NOTIF: 'Kanal pengingat: wa, email, atau wa,email',
+  NOTIF_AKTIF: '1 = kirim pengingat otomatis',
+  AI_MODE: 'aktif atau tanpa_ai',
+  AI_URUTAN: 'Urutan prioritas penyedia AI',
+  AI_NONAKTIF: 'Penyedia yang dinonaktifkan (dipisah koma)',
+  AI_KUOTA_SISWA: 'Pertanyaan baru AI Sensei per siswa per hari',
+  AI_KUOTA_ANALISIS: 'Analisis kesalahan AI per siswa per hari',
+  AI_KUOTA_GLOBAL: 'Batas panggilan AI seluruh aplikasi per hari',
+  AI_LIMIT_GEMINI: 'Batas permintaan harian Gemini', AI_LIMIT_GROQ: 'Batas permintaan harian Groq', AI_LIMIT_OPENROUTER: 'Batas permintaan harian OpenRouter',
+  AI_MODEL_GEMINI: 'Model Gemini', AI_MODEL_GROQ: 'Model Groq', AI_MODEL_OPENROUTER: 'Model OpenRouter',
+  AI_GRATIS_SAJA: '1 = hanya model gratis (OpenRouter wajib berakhiran :free)',
+  MODE_ANAK: '1 = ada siswa di bawah 18 tahun: Gemini tidak dipakai'
+};
+CC.SET_PUBLIK = ['NAMA_LEMBAGA', 'AMBANG_LULUS', 'AI_KUOTA_SISWA', 'AI_MODE', 'INFO_REKENING', 'MENIT_HARIAN'];
+
+CC.set = function (k) {
+  if (!CC._m.set) { var m = {}; CC.env.db.all('Pengaturan').forEach(function (r) { m[r.id] = r.nilai; }); CC._m.set = m; }
+  var v = CC._m.set[k];
+  return (v === undefined || v === null || v === '') ? CC.DEFAULT_SET[k] : v;
+};
+CC.setNum = function (k) { var n = Number(CC.set(k)); return isNaN(n) ? Number(CC.DEFAULT_SET[k]) || 0 : n; };
+CC.setJson = function (k) { var v = CC.set(k); if (v && typeof v === 'object') return v; try { return JSON.parse(v); } catch (e) { return JSON.parse(CC.DEFAULT_SET[k]); } };
+CC.setDaftar = function (k) { return String(CC.set(k) || '').split(',').map(function (s) { return s.trim(); }).filter(String); };
+
+/* ---------- Utilitas */
+CC.u = {
+  pad: function (n, w) { n = String(n); while (n.length < (w || 2)) n = '0' + n; return n; },
+  hari: function (d) { d = d || CC.env.now(); return d.getFullYear() + '-' + CC.u.pad(d.getMonth() + 1) + '-' + CC.u.pad(d.getDate()); },
+  waktu: function (d) { d = d || CC.env.now(); return CC.u.hari(d) + ' ' + CC.u.pad(d.getHours()) + ':' + CC.u.pad(d.getMinutes()) + ':' + CC.u.pad(d.getSeconds()); },
+  tgl: function (s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; },
+  tambahHari: function (s, n) { var d = CC.u.tgl(s) || CC.env.now(); d.setDate(d.getDate() + n); return CC.u.hari(d); },
+  selisihHari: function (a, b) { var x = CC.u.tgl(a), y = CC.u.tgl(b); if (!x || !y) return 0; return Math.round((y - x) / 864e5); },
+  num: function (v, def) { var n = Number(String(v === undefined || v === null ? '' : v).replace(/[^\d.\-]/g, '')); return (v === '' || v === null || v === undefined || isNaN(n)) ? (def === undefined ? 0 : def) : n; },
+  json: function (v, def) { if (v && typeof v === 'object') return v; if (v === '' || v === null || v === undefined) return def; try { return JSON.parse(v); } catch (e) { return def; } },
+  teks: function (v, max) { return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max || 500); },
+  email: function (v) { v = String(v || '').trim().toLowerCase(); return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? v : ''; },
+  hp: function (v) {
+    var s = String(v || '').replace(/[^\d+]/g, '');
+    if (s.indexOf('+') === 0) s = s.slice(1);
+    if (s.indexOf('0') === 0) s = '62' + s.slice(1);
+    else if (s.indexOf('8') === 0) s = '62' + s;
+    return /^62\d{8,13}$/.test(s) ? s : '';
+  },
+  acak: function (arr) { var a = arr.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; },
+  hash: function (s) { s = String(s); var h = 5381, h2 = 52711; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); h = ((h << 5) + h + c) | 0; h2 = ((h2 << 5) + h2 + c * 31) | 0; } return (h >>> 0).toString(36) + (h2 >>> 0).toString(36); },
+  rupiah: function (n) { n = Math.round(Number(n) || 0); var s = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); return (n < 0 ? '-' : '') + 'Rp ' + s; },
+  BULAN: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'],
+  bulanLabel: function (p) { var m = String(p || '').match(/^(\d{4})-(\d{2})/); return m ? CC.u.BULAN[+m[2] - 1] + ' ' + m[1] : String(p || ''); },
+  tglLabel: function (s) { var d = CC.u.tgl(s); return d ? d.getDate() + ' ' + CC.u.BULAN[d.getMonth()] + ' ' + d.getFullYear() : ''; },
+  normal: function (s) { return String(s === undefined || s === null ? '' : s).toLowerCase().replace(/[\s　]+/g, ' ').replace(/[。、.,!?！？「」"'()（）]/g, '').trim(); },
+  samaran: function (nama) { return String(nama || '').split(/\s+/).filter(String).map(function (w) { return w.charAt(0).toUpperCase() + '***'; }).join(' '); },
+  rata: function (arr) { return arr.length ? arr.reduce(function (a, b) { return a + b; }, 0) / arr.length : 0; },
+  bulat: function (n) { return Math.round(Number(n) || 0); }
+};
+CC.id = function (pre) { var t = CC.env.now().getTime().toString(36).toUpperCase(); return pre + '-' + t.slice(-6) + CC.env.acak(4).toUpperCase(); };
+
+/* ---------- Akses data */
+CC.semua = function (t) { return CC.env.db.all(t); };
+CC.ambil = function (t, id) { return id ? CC.env.db.get(t, String(id)) : null; };
+CC.cari = function (t, fn) { return CC.env.db.all(t).filter(fn); };
+CC.lengkapi = function (t, o) { var r = {}; CC.SKEMA[t].forEach(function (k) { r[k] = (o[k] === undefined || o[k] === null) ? '' : o[k]; }); return r; };
+CC.tambah = function (t, o) { var r = CC.lengkapi(t, o); if (CC.LOG[t]) CC.env.db.append(t, [r]); else CC.env.db.insert(t, [r]); return r; };
+CC.tambahBanyak = function (t, arr) { if (!arr.length) return; var rows = arr.map(function (o) { return CC.lengkapi(t, o); }); if (CC.LOG[t]) CC.env.db.append(t, rows); else CC.env.db.insert(t, rows); };
+CC.ubah = function (t, id, patch) { CC.env.db.update(t, String(id), patch); return CC.env.db.get(t, String(id)); };
+CC.simpanBaris = function (t, id, patch) { var r = CC.ambil(t, id); if (r) return CC.ubah(t, id, patch); patch.id = id; return CC.tambah(t, patch); };
+CC.peta = function (arr, key) { var m = {}; arr.forEach(function (r) { m[r[key || 'id']] = r; }); return m; };
+
+/* ---------- Token & tanda tangan HMAC (stateless) */
+CC.SESI_HARI = 7;
+CC.tanda = function (obj, jenis) { var b = CC.env.b64(JSON.stringify(obj)); return b + '.' + CC.env.hmac(b, jenis); };
+CC.bacaTanda = function (t, jenis) {
+  var p = String(t || '').split('.');
+  if (p.length !== 2 || !CC.env.samaAman(CC.env.hmac(p[0], jenis), p[1])) return null;
+  try { return JSON.parse(CC.env.unb64(p[0])); } catch (e) { return null; }
+};
+CC.buatToken = function (u) { var now = CC.env.now().getTime(); return CC.tanda({ u: u.id, r: u.peran, n: u.nama, i: now, x: now + CC.SESI_HARI * 864e5 }); };
+CC.verifikasiToken = function (t, sesi) {
+  var p = CC.bacaTanda(t);
+  if (!p || !p.x || p.x < CC.env.now().getTime()) return null;
+  var rev = CC.env.revokedAt(p.u);
+  if (rev && p.i < rev) return null;
+  if (sesi && CC.env.now().getTime() - p.i > CC.SESI_HARI * 864e5 / 2) sesi.tokenBaru = CC.buatToken({ id: p.u, peran: p.r, nama: p.n });
+  return { id: p.u, peran: p.r, nama: p.n };
+};
+
+/* ---------- Pintu masuk logika: RBAC + validasi + lock otomatis untuk aksi tulis */
+CC.handle = function (req) {
+  CC._m = {};
+  var a = CC.A[req.action];
+  if (!a) return { ok: false, error: { code: 'NOT_FOUND', message: 'Aksi tidak dikenal: ' + req.action } };
+  var ctx = { u: null, sesi: {}, action: req.action };
+  try {
+    if (!a.publik) {
+      var u = CC.verifikasiToken(req.token, ctx.sesi);
+      if (!u) return { ok: false, error: { code: 'AUTH_REQUIRED', message: 'Sesi berakhir. Silakan masuk lagi.' } };
+      if (a.roles && a.roles.indexOf(u.peran) < 0) return { ok: false, error: { code: 'FORBIDDEN', message: 'Anda tidak memiliki akses ke fitur ini.' } };
+      ctx.u = u;
+    } else if (req.token) ctx.u = CC.verifikasiToken(req.token, null);
+    var p = req.payload || {};
+    var data = (a.tulis && !a.kunciSendiri) ? CC.env.lock(function () { CC._m = {}; return a.fn(ctx, p); }) : a.fn(ctx, p);
+    var res = { ok: true, data: data };
+    if (ctx.sesi.tokenBaru) res.tokenBaru = ctx.sesi.tokenBaru;
+    return res;
+  } catch (e) {
+    var code = e.code || 'SERVER';
+    if (code === 'SERVER' && CC.env.log) CC.env.log('GALAT ' + req.action + ': ' + (e.stack || e.message));
+    return { ok: false, error: { code: code, message: code === 'SERVER' ? 'Terjadi kesalahan server. Coba lagi sebentar. (' + String(e.message).slice(0, 120) + ')' : e.message, fields: e.fields || null } };
+  }
+};
+CC.tulis = function (fn) { return CC.env.lock(function () { CC._m = {}; return fn(); }); };
+CC.wajibAdmin = function (ctx) { if (!ctx.u || ctx.u.peran !== 'admin') throw CC.galat('FORBIDDEN', 'Khusus admin.'); };
+/* Siswa hanya boleh memakai id dirinya; admin boleh memilih siswa */
+CC.siswaId = function (ctx, p) { if (ctx.u.peran === 'admin' && p && p.id_siswa) return String(p.id_siswa); return ctx.u.id; };
+
+CC.publikUser = function (u) {
+  if (!u) return null;
+  return { id: u.id, nama: u.nama, email: u.email, no_wa: u.no_wa, peran: u.peran, status: u.status, tgl_daftar: u.tgl_daftar, kontak_wali: u.kontak_wali, biaya_bulanan: u.biaya_bulanan };
+};
+CC.namaSiswa = function (id) { var u = CC.ambil('Pengguna', id); return u ? u.nama : id; };
+
+CC.daftar('sys.ping', { publik: true, fn: function () { return { pong: true, versi: CC.VERSI, waktu: CC.u.waktu() }; } });
+
+/* =====================================================================
+ * Logika_Seed — data awal orisinal Nalar Language Academy.
+ * Isi materi, contoh kalimat, dan soal ditulis sendiri. Minna no Nihongo
+ * dan Soumatome hanya dipakai sebagai PETA URUTAN topik (kolom acuan_minna).
+ * Format ruby: 私[わたし] → kanji dengan furigana.
+ * ===================================================================== */
+var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
+CC.SEED = {};
+
+/* ---------- Kurikulum: id|level|nomor|judul|acuan|target|status|jenis|kompetensi|deskripsi */
+CC.SEED.kurikulum = [
+  'N0-01|N0|1|Hiragana dasar (あ–そ)||umum|terbit|inti|hiragana|Mengenal 25 huruf hiragana pertama, cara membaca, dan latihan menulis.',
+  'N0-02|N0|2|Hiragana lanjutan, dakuten & yōon||umum|terbit|inti|hiragana|Melengkapi hiragana, tanda dakuten (゛), handakuten (゜), dan bunyi gabungan kecil.',
+  'N0-03|N0|3|Katakana untuk kata serapan||umum|terbit|inti|katakana|Seluruh katakana dan cara menulis kata serapan seperti nama negara dan makanan.',
+  'N0-04|N0|4|Salam, angka & pelafalan||umum|terbit|inti|kotoba|Salam harian, angka 1–10, panjang-pendek vokal, dan bunyi っ.',
+  'N5-01|N5|1|Perkenalan diri: ～は～です|M1-L01|JLPT|terbit|inti|bunpou|Memperkenalkan diri, pekerjaan, dan asal negara.',
+  'N5-02|N5|2|Benda di sekitar: これ・それ・あれ|M1-L02|JLPT|terbit|inti|kotoba|Menunjuk benda dan menanyakan pemiliknya.',
+  'N5-03|N5|3|Tempat: ここ・そこ・あそこ|M1-L03|JLPT|terbit|inti|kotoba|Menanyakan dan menunjukkan lokasi di gedung atau kota.',
+  'N5-04|N5|4|Waktu dan kegiatan harian|M1-L04|JLPT|terbit|inti|bunpou|Menyebut jam, hari, serta bentuk sopan kata kerja ます.',
+  'N5-05|N5|5|Pergi dan pulang: へ・で・と|M1-L05|JLPT|terbit|inti|bunpou|Menyatakan tujuan, kendaraan, dan teman bepergian.',
+  'N5-06|N5|6|Kegiatan sehari-hari: を・で|M1-L06|JLPT|terbit|inti|bunpou|Objek kegiatan, tempat kegiatan, dan mengajak orang lain.',
+  'N5-07|N5|7|Memberi dan menerima|M1-L07|JLPT|draf|inti|kotoba|Ungkapan memberi, menerima, dan alat bantu.',
+  'N5-08|N5|8|Kata sifat い dan な|M1-L08|JLPT|draf|inti|kotoba|Mendeskripsikan benda, tempat, dan orang.',
+  'N5-09|N5|9|Suka, bisa, dan mengerti: が|M1-L09|JLPT|draf|inti|bunpou|Perasaan, kemampuan, dan alasan dengan から.',
+  'N5-10|N5|10|Ada dan berada: あります・います|M1-L10|JLPT|draf|inti|bunpou|Keberadaan benda dan makhluk hidup serta posisi.',
+  'N5-11|N5|11|Menghitung benda dan orang|M1-L11|JLPT|draf|inti|kotoba|Kata bantu bilangan dan lama waktu.',
+  'N5-12|N5|12|Lampau kata sifat dan perbandingan|M1-L12|JLPT|draf|inti|bunpou|Bentuk lampau kata sifat dan より・ほうが.',
+  'N5-13|N5|13|Keinginan: ほしい・～たい|M1-L13|JLPT|draf|inti|bunpou|Menyatakan keinginan dan tujuan pergi.',
+  'N5-14|N5|14|Bentuk て dan permintaan|M1-L14|JLPT|draf|inti|bunpou|Membentuk て, meminta tolong, dan kegiatan berlangsung.',
+  'N5-15|N5|15|Izin dan larangan|M1-L15|JLPT|draf|inti|bunpou|～てもいいです dan ～てはいけません.',
+  'N5-16|N5|16|Merangkai kegiatan: ～て、～て|M1-L16|JLPT|draf|inti|bunpou|Urutan kegiatan dan menggabungkan kata sifat.',
+  'N5-17|N5|17|Bentuk ない|M1-L17|JLPT|draf|inti|bunpou|Larangan halus dan keharusan.',
+  'N5-18|N5|18|Bentuk kamus dan kemampuan|M1-L18|JLPT|draf|inti|bunpou|～ことができます dan hobi.',
+  'N5-19|N5|19|Pengalaman: bentuk た|M1-L19|JLPT|draf|inti|bunpou|～たことがあります dan ～たり～たり.',
+  'N5-20|N5|20|Gaya bahasa biasa|M1-L20|JLPT|draf|inti|bunpou|Percakapan santai dengan teman.',
+  'N5-21|N5|21|Pendapat: ～と思います|M1-L21|JLPT|draf|inti|bunpou|Menyampaikan pendapat dan kutipan.',
+  'N5-22|N5|22|Kalimat penjelas kata benda|M1-L22|JLPT|draf|inti|bunpou|Menerangkan kata benda dengan kalimat.',
+  'N5-23|N5|23|Ketika: ～とき|M1-L23|JLPT|draf|inti|bunpou|Waktu kejadian dan petunjuk arah.',
+  'N5-24|N5|24|Menerima bantuan: くれます|M1-L24|JLPT|draf|inti|bunpou|Memberi-menerima dengan kata kerja.',
+  'N5-25|N5|25|Pengandaian: ～たら|M1-L25|JLPT|draf|inti|bunpou|Syarat dan pengandaian sederhana.',
+  'N5-K1|N5|101|Kanji N5 (1): angka dan waktu||JLPT|terbit|pelengkap|kanji|Kanji angka, uang, hari, bulan, dan jam.',
+  'N5-K2|N5|102|Kanji N5 (2): orang, alam, dan kegiatan||JLPT|draf|pelengkap|kanji|Kanji orang, alam, dan kata kerja dasar.',
+  'N5-CH|N5|103|Choukai N5: dialog pendek||JLPT,JFT|terbit|pelengkap|choukai|Mendengarkan dialog pendek tentang tempat, waktu, dan belanja.',
+  'N5-DK|N5|104|Dokkai N5: pesan dan pengumuman||JLPT,JFT|terbit|pelengkap|dokkai|Membaca pesan singkat, memo, dan pengumuman sederhana.',
+  'N5-SI|N5|105|Situasi hidup di Jepang 1||JFT|terbit|pelengkap|situasi|Konbini, stasiun, klinik, sampah, dan tempat kerja.',
+  'N5-ST|N5|106|Strategi ujian N5 & JFT-Basic||JLPT,JFT|draf|pelengkap|bunpou|Tips mengerjakan tiap bagian ujian dan simulasi.',
+  'N4-26|N4|26|Penjelasan: ～んです|M2-L26|JLPT|draf|inti|bunpou|Meminta dan memberi penjelasan.',
+  'N4-27|N4|27|Bentuk potensial|M2-L27|JLPT|draf|inti|bunpou|Menyatakan bisa atau tidak bisa.',
+  'N4-28|N4|28|～ながら dan ～し|M2-L28|JLPT|draf|inti|bunpou|Dua kegiatan bersamaan dan alasan berderet.',
+  'N4-29|N4|29|Keadaan: ～ています・～てしまいます|M2-L29|JLPT|draf|inti|bunpou|Keadaan hasil dan penyesalan.',
+  'N4-30|N4|30|～てあります・～ておきます|M2-L30|JLPT|draf|inti|bunpou|Persiapan dan keadaan yang disengaja.',
+  'N4-31|N4|31|Bentuk kehendak|M2-L31|JLPT|draf|inti|bunpou|Rencana dan niat.',
+  'N4-32|N4|32|Saran dan perkiraan|M2-L32|JLPT|draf|inti|bunpou|～ほうがいい dan ～でしょう.',
+  'N4-33|N4|33|Perintah dan larangan|M2-L33|JLPT|draf|inti|bunpou|Bentuk perintah dan arti rambu.',
+  'N4-34|N4|34|Sesuai dan sesudah|M2-L34|JLPT|draf|inti|bunpou|～とおりに dan ～あとで.',
+  'N4-35|N4|35|Pengandaian ～ば|M2-L35|JLPT|draf|inti|bunpou|Syarat dengan bentuk ば.',
+  'N4-36|N4|36|Tujuan: ～ように|M2-L36|JLPT|draf|inti|bunpou|Usaha agar sesuatu terjadi.',
+  'N4-37|N4|37|Bentuk pasif|M2-L37|JLPT|draf|inti|bunpou|Kalimat pasif dalam kejadian sehari-hari.',
+  'N4-38|N4|38|Nominalisasi: ～の|M2-L38|JLPT|draf|inti|bunpou|Mengubah kalimat menjadi kata benda.',
+  'N4-39|N4|39|Sebab: ～て・～ので|M2-L39|JLPT|draf|inti|bunpou|Alasan perasaan dan keadaan.',
+  'N4-40|N4|40|～か・～かどうか|M2-L40|JLPT|draf|inti|bunpou|Pertanyaan tidak langsung.',
+  'N4-41|N4|41|Memberi-menerima sopan|M2-L41|JLPT|draf|inti|bunpou|いただきます・くださいます・やります.',
+  'N4-42|N4|42|Tujuan: ～ために・～のに|M2-L42|JLPT|draf|inti|bunpou|Tujuan dan kegunaan.',
+  'N4-43|N4|43|Tampaknya: ～そうです|M2-L43|JLPT|draf|inti|bunpou|Kesan dari penglihatan.',
+  'N4-44|N4|44|Terlalu dan mudah: ～すぎます|M2-L44|JLPT|draf|inti|bunpou|～すぎます・～やすい・～にくい.',
+  'N4-45|N4|45|Bila terjadi: ～場合は|M2-L45|JLPT|draf|inti|bunpou|Petunjuk keadaan darurat.',
+  'N4-46|N4|46|Baru saja: ～ところです|M2-L46|JLPT|draf|inti|bunpou|Tahap kegiatan.',
+  'N4-47|N4|47|Kabar dan dugaan|M2-L47|JLPT|draf|inti|bunpou|～そうです (kabar) dan ～ようです.',
+  'N4-48|N4|48|Bentuk kausatif|M2-L48|JLPT|draf|inti|bunpou|Menyuruh dan mengizinkan.',
+  'N4-49|N4|49|Keigo: sonkeigo|M2-L49|JLPT|draf|inti|bunpou|Bahasa hormat untuk orang lain.',
+  'N4-50|N4|50|Keigo: kenjougo|M2-L50|JLPT|draf|inti|bunpou|Bahasa merendah untuk diri sendiri.',
+  'N4-K1|N4|151|Kanji N4||JLPT|draf|pelengkap|kanji|Kanji N4 bertahap dengan bacaan dan arti.',
+  'N4-BP|N4|152|Bunpou wajib N4||JLPT|draf|pelengkap|bunpou|Ringkasan pola wajib N4.',
+  'N4-CH|N4|153|Choukai N4||JLPT,JFT|draf|pelengkap|choukai|Dialog dan pengumuman berformat ujian.',
+  'N4-DK|N4|154|Dokkai N4||JLPT,JFT|draf|pelengkap|dokkai|Bacaan pendek dan pengumuman.',
+  'N4-SI|N4|155|Situasi hidup di Jepang 2||JFT|draf|pelengkap|situasi|Kerja, kesehatan, tempat tinggal, dan administrasi.',
+  'N3-01|N3|1|Ungkapan waktu dan urutan|SM-N3-W1|JLPT|draf|inti|bunpou|Peta mengikuti topik minggu 1 Soumatome N3; isi ditulis sendiri.',
+  'N3-02|N3|2|Perbandingan dan tingkat|SM-N3-W2|JLPT|draf|inti|bunpou|Pola perbandingan tingkat menengah.',
+  'N3-03|N3|3|Sebab dan akibat|SM-N3-W3|JLPT|draf|inti|bunpou|おかげで・せいで・ため.',
+  'N3-04|N3|4|Pengandaian lanjutan|SM-N3-W4|JLPT|draf|inti|bunpou|としたら・なら・ば.',
+  'N3-05|N3|5|Perkiraan dan kesan|SM-N3-W5|JLPT|draf|inti|bunpou|らしい・っぽい・みたい.',
+  'N3-06|N3|6|Kutipan dan kabar|SM-N3-W6|JLPT|draf|inti|bunpou|という・によると.',
+  'N3-07|N3|7|Pasif dan kausatif lanjutan|SM-N3-W7|JLPT|draf|inti|bunpou|Kausatif-pasif.',
+  'N3-08|N3|8|Tujuan dan usaha|SM-N3-W8|JLPT|draf|inti|bunpou|ようにする・ことにする.',
+  'N3-09|N3|9|Partikel majemuk|SM-N3-W9|JLPT|draf|inti|bunpou|について・に対して・によって.',
+  'N3-10|N3|10|Ungkapan perasaan|SM-N3-W10|JLPT|draf|inti|bunpou|てたまらない・てしかたがない.',
+  'N3-11|N3|11|Keigo di tempat kerja|SM-N3-W11|JLPT|draf|inti|bunpou|Bahasa sopan di kantor.',
+  'N3-12|N3|12|Strategi membaca artikel|SM-N3-W12|JLPT|draf|inti|dokkai|Membaca artikel dan opini.',
+  'N3-K1|N3|201|Kanji N3||JLPT|draf|pelengkap|kanji|Kanji N3 bertahap.',
+  'N3-PB|N3|202|100 pola kalimat N3||JLPT|draf|pelengkap|bunpou|Daftar pola N3 dengan contoh buatan sendiri.',
+  'N3-CH|N3|203|Choukai N3||JLPT|draf|pelengkap|choukai|Dialog dan monolog berformat ujian.',
+  'N3-DK|N3|204|Dokkai N3||JLPT|draf|pelengkap|dokkai|Bacaan sedang dan informasi.'
+];
+
+/* ---------- Kana: baris romaji (urutan = urutan hiragana & katakana) */
+CC.SEED.kanaDasar = 'a i u e o ka ki ku ke ko sa shi su se so ta chi tsu te to na ni nu ne no ha hi fu he ho ma mi mu me mo ya yu yo ra ri ru re ro wa wo n'.split(' ');
+CC.SEED.hira = 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん';
+CC.SEED.kata = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン';
+CC.SEED.dakuten = { hira: 'がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ', kata: 'ガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポ', romaji: 'ga gi gu ge go za ji zu ze zo da ji zu de do ba bi bu be bo pa pi pu pe po'.split(' ') };
+CC.SEED.yoon = { hira: ['きゃ', 'きゅ', 'きょ', 'しゃ', 'しゅ', 'しょ', 'ちゃ', 'ちゅ', 'ちょ', 'にゃ', 'ひゃ', 'みゃ', 'りゃ', 'ぎゃ', 'じゃ', 'びゃ'], romaji: ['kya', 'kyu', 'kyo', 'sha', 'shu', 'sho', 'cha', 'chu', 'cho', 'nya', 'hya', 'mya', 'rya', 'gya', 'ja', 'bya'] };
+
+/* ---------- Kosakata: id_bab|kata|baca|romaji|arti|jenis|tema */
+CC.SEED.kosakata = [
+  'N0-04|おはようございます|おはようございます|ohayou gozaimasu|selamat pagi|lainnya|salam',
+  'N0-04|こんにちは|こんにちは|konnichiwa|selamat siang|lainnya|salam',
+  'N0-04|こんばんは|こんばんは|konbanwa|selamat malam|lainnya|salam',
+  'N0-04|ありがとうございます|ありがとうございます|arigatou gozaimasu|terima kasih|lainnya|salam',
+  'N0-04|すみません|すみません|sumimasen|permisi; maaf|lainnya|salam',
+  'N0-04|さようなら|さようなら|sayounara|selamat tinggal|lainnya|salam',
+  'N0-04|いち|いち|ichi|satu|lainnya|angka', 'N0-04|に|に|ni|dua|lainnya|angka', 'N0-04|さん|さん|san|tiga|lainnya|angka',
+  'N0-04|よん|よん|yon|empat|lainnya|angka', 'N0-04|ご|ご|go|lima|lainnya|angka', 'N0-04|ろく|ろく|roku|enam|lainnya|angka',
+  'N0-04|なな|なな|nana|tujuh|lainnya|angka', 'N0-04|はち|はち|hachi|delapan|lainnya|angka', 'N0-04|きゅう|きゅう|kyuu|sembilan|lainnya|angka', 'N0-04|じゅう|じゅう|juu|sepuluh|lainnya|angka',
+  'N5-01|私|わたし|watashi|saya|benda|orang', 'N5-01|あなた|あなた|anata|Anda|benda|orang', 'N5-01|先生|せんせい|sensei|guru|benda|pekerjaan',
+  'N5-01|学生|がくせい|gakusei|pelajar; mahasiswa|benda|pekerjaan', 'N5-01|会社員|かいしゃいん|kaishain|karyawan perusahaan|benda|pekerjaan',
+  'N5-01|医者|いしゃ|isha|dokter|benda|pekerjaan', 'N5-01|大学|だいがく|daigaku|universitas|benda|tempat', 'N5-01|名前|なまえ|namae|nama|benda|identitas',
+  'N5-01|日本|にほん|nihon|Jepang|benda|negara', 'N5-01|インドネシア|インドネシア|indoneshia|Indonesia|benda|negara', 'N5-01|何歳|なんさい|nansai|umur berapa|lainnya|identitas',
+  'N5-02|本|ほん|hon|buku|benda|benda', 'N5-02|辞書|じしょ|jisho|kamus|benda|benda', 'N5-02|雑誌|ざっし|zasshi|majalah|benda|benda', 'N5-02|新聞|しんぶん|shinbun|koran|benda|benda',
+  'N5-02|鉛筆|えんぴつ|enpitsu|pensil|benda|benda', 'N5-02|かばん|かばん|kaban|tas|benda|benda', 'N5-02|時計|とけい|tokei|jam (alat)|benda|benda', 'N5-02|傘|かさ|kasa|payung|benda|benda',
+  'N5-02|車|くるま|kuruma|mobil|benda|benda', 'N5-02|机|つくえ|tsukue|meja|benda|benda', 'N5-02|いす|いす|isu|kursi|benda|benda', 'N5-02|ノート|ノート|nooto|buku catatan|benda|benda',
+  'N5-03|教室|きょうしつ|kyoushitsu|ruang kelas|benda|tempat', 'N5-03|食堂|しょくどう|shokudou|kantin|benda|tempat', 'N5-03|受付|うけつけ|uketsuke|resepsionis|benda|tempat',
+  'N5-03|事務所|じむしょ|jimusho|kantor|benda|tempat', 'N5-03|部屋|へや|heya|kamar|benda|tempat', 'N5-03|駅|えき|eki|stasiun|benda|tempat', 'N5-03|銀行|ぎんこう|ginkou|bank|benda|tempat',
+  'N5-03|トイレ|トイレ|toire|toilet|benda|tempat', 'N5-03|エレベーター|エレベーター|erebeetaa|lift|benda|tempat', 'N5-03|どこ|どこ|doko|di mana|lainnya|tempat',
+  'N5-04|今|いま|ima|sekarang|benda|waktu', 'N5-04|朝|あさ|asa|pagi|benda|waktu', 'N5-04|晩|ばん|ban|malam|benda|waktu', 'N5-04|今日|きょう|kyou|hari ini|benda|waktu',
+  'N5-04|明日|あした|ashita|besok|benda|waktu', 'N5-04|昨日|きのう|kinou|kemarin|benda|waktu', 'N5-04|起きます|おきます|okimasu|bangun|kerja|kegiatan', 'N5-04|寝ます|ねます|nemasu|tidur|kerja|kegiatan',
+  'N5-04|働きます|はたらきます|hatarakimasu|bekerja|kerja|kegiatan', 'N5-04|休みます|やすみます|yasumimasu|beristirahat; libur|kerja|kegiatan', 'N5-04|勉強します|べんきょうします|benkyou shimasu|belajar|kerja|kegiatan',
+  'N5-05|行きます|いきます|ikimasu|pergi|kerja|gerak', 'N5-05|来ます|きます|kimasu|datang|kerja|gerak', 'N5-05|帰ります|かえります|kaerimasu|pulang|kerja|gerak',
+  'N5-05|電車|でんしゃ|densha|kereta listrik|benda|transportasi', 'N5-05|バス|バス|basu|bus|benda|transportasi', 'N5-05|飛行機|ひこうき|hikouki|pesawat|benda|transportasi',
+  'N5-05|友達|ともだち|tomodachi|teman|benda|orang', 'N5-05|家族|かぞく|kazoku|keluarga|benda|orang', 'N5-05|来週|らいしゅう|raishuu|minggu depan|benda|waktu', 'N5-05|誕生日|たんじょうび|tanjoubi|ulang tahun|benda|waktu',
+  'N5-06|食べます|たべます|tabemasu|makan|kerja|kegiatan', 'N5-06|飲みます|のみます|nomimasu|minum|kerja|kegiatan', 'N5-06|見ます|みます|mimasu|melihat; menonton|kerja|kegiatan',
+  'N5-06|聞きます|ききます|kikimasu|mendengar; bertanya|kerja|kegiatan', 'N5-06|読みます|よみます|yomimasu|membaca|kerja|kegiatan', 'N5-06|書きます|かきます|kakimasu|menulis|kerja|kegiatan',
+  'N5-06|買います|かいます|kaimasu|membeli|kerja|kegiatan', 'N5-06|会います|あいます|aimasu|bertemu|kerja|kegiatan', 'N5-06|水|みず|mizu|air|benda|makanan',
+  'N5-06|魚|さかな|sakana|ikan|benda|makanan', 'N5-06|パン|パン|pan|roti|benda|makanan', 'N5-06|映画|えいが|eiga|film|benda|hiburan', 'N5-06|手紙|てがみ|tegami|surat|benda|benda',
+  'N5-08|大きい|おおきい|ookii|besar|sifat-i|sifat', 'N5-08|小さい|ちいさい|chiisai|kecil|sifat-i|sifat', 'N5-08|新しい|あたらしい|atarashii|baru|sifat-i|sifat',
+  'N5-08|古い|ふるい|furui|lama; tua (benda)|sifat-i|sifat', 'N5-08|高い|たかい|takai|mahal; tinggi|sifat-i|sifat', 'N5-08|安い|やすい|yasui|murah|sifat-i|sifat',
+  'N5-08|おいしい|おいしい|oishii|enak|sifat-i|sifat', 'N5-08|きれい|きれい|kirei|cantik; bersih|sifat-na|sifat', 'N5-08|静か|しずか|shizuka|tenang; sepi|sifat-na|sifat',
+  'N5-08|元気|げんき|genki|sehat; bersemangat|sifat-na|sifat', 'N5-08|有名|ゆうめい|yuumei|terkenal|sifat-na|sifat',
+  'N5-SI|レジ|レジ|reji|kasir|benda|konbini', 'N5-SI|袋|ふくろ|fukuro|kantong|benda|konbini', 'N5-SI|病院|びょういん|byouin|rumah sakit|benda|kesehatan',
+  'N5-SI|薬|くすり|kusuri|obat|benda|kesehatan', 'N5-SI|切符|きっぷ|kippu|tiket|benda|transportasi', 'N5-SI|出口|でぐち|deguchi|pintu keluar|benda|tanda',
+  'N5-SI|入口|いりぐち|iriguchi|pintu masuk|benda|tanda', 'N5-SI|仕事|しごと|shigoto|pekerjaan|benda|kerja', 'N5-SI|ゴミ|ゴミ|gomi|sampah|benda|tempat tinggal'
+];
+
+/* ---------- Kanji: id_bab|kanji|kunyomi|onyomi|arti|contoh */
+CC.SEED.kanji = [
+  'N5-K1|一|ひと(つ)|イチ|satu|一つ(ひとつ)', 'N5-K1|二|ふた(つ)|ニ|dua|二人(ふたり)', 'N5-K1|三|みっ(つ)|サン|tiga|三月(さんがつ)', 'N5-K1|四|よ・よっ(つ)|シ|empat|四時(よじ)',
+  'N5-K1|五|いつ(つ)|ゴ|lima|五分(ごふん)', 'N5-K1|六|むっ(つ)|ロク|enam|六時(ろくじ)', 'N5-K1|七|なな(つ)|シチ|tujuh|七月(しちがつ)', 'N5-K1|八|やっ(つ)|ハチ|delapan|八百(はっぴゃく)',
+  'N5-K1|九|ここの(つ)|キュウ・ク|sembilan|九時(くじ)', 'N5-K1|十|とお|ジュウ|sepuluh|十日(とおか)', 'N5-K1|百|-|ヒャク|seratus|三百(さんびゃく)', 'N5-K1|千|ち|セン|seribu|千円(せんえん)',
+  'N5-K1|万|-|マン|sepuluh ribu|一万円(いちまんえん)', 'N5-K1|円|まる(い)|エン|yen; bulat|百円(ひゃくえん)', 'N5-K1|日|ひ・か|ニチ・ジツ|hari; matahari|日曜日(にちようび)',
+  'N5-K1|月|つき|ゲツ・ガツ|bulan|一月(いちがつ)', 'N5-K1|年|とし|ネン|tahun|毎年(まいとし)', 'N5-K1|時|とき|ジ|waktu; jam|時間(じかん)', 'N5-K1|分|わ(かる)|フン・ブン|menit; bagian|五分(ごふん)',
+  'N5-K1|半|なか(ば)|ハン|setengah|三時半(さんじはん)', 'N5-K1|今|いま|コン|sekarang|今月(こんげつ)',
+  'N5-K2|人|ひと|ジン・ニン|orang|日本人(にほんじん)', 'N5-K2|子|こ|シ|anak|子ども(こども)', 'N5-K2|女|おんな|ジョ|perempuan|女の人(おんなのひと)', 'N5-K2|男|おとこ|ダン・ナン|laki-laki|男の子(おとこのこ)',
+  'N5-K2|学|まな(ぶ)|ガク|belajar|学生(がくせい)', 'N5-K2|生|い(きる)・う(まれる)|セイ・ショウ|hidup; lahir|先生(せんせい)', 'N5-K2|先|さき|セン|sebelumnya|先週(せんしゅう)',
+  'N5-K2|名|な|メイ|nama|名前(なまえ)', 'N5-K2|山|やま|サン|gunung|山(やま)', 'N5-K2|川|かわ|セン|sungai|川(かわ)', 'N5-K2|木|き|モク|pohon|木曜日(もくようび)',
+  'N5-K2|水|みず|スイ|air|水曜日(すいようび)', 'N5-K2|火|ひ|カ|api|火曜日(かようび)', 'N5-K2|金|かね|キン|uang; emas|金曜日(きんようび)', 'N5-K2|土|つち|ド|tanah|土曜日(どようび)',
+  'N5-K2|本|もと|ホン|buku; asal|日本(にほん)', 'N5-K2|見|み(る)|ケン|melihat|見ます(みます)', 'N5-K2|行|い(く)|コウ|pergi|行きます(いきます)', 'N5-K2|来|く(る)|ライ|datang|来週(らいしゅう)',
+  'N5-K2|食|た(べる)|ショク|makan|食べます(たべます)', 'N5-K2|飲|の(む)|イン|minum|飲みます(のみます)', 'N5-K2|休|やす(む)|キュウ|istirahat|休みます(やすみます)',
+  'N5-K2|上|うえ|ジョウ|atas|上(うえ)', 'N5-K2|下|した|カ・ゲ|bawah|下(した)', 'N5-K2|中|なか|チュウ|tengah; dalam|中(なか)', 'N5-K2|大|おお(きい)|ダイ|besar|大学(だいがく)', 'N5-K2|小|ちい(さい)|ショウ|kecil|小さい(ちいさい)'
+];
+
+/* ---------- Pola bunpou: id_bab|pola|arti|penjelasan|contoh (jp=id) */
+CC.SEED.bunpou = [
+  'N5-01|N1 は N2 です|N1 adalah N2|Partikel は (dibaca "wa") menandai topik kalimat. です membuat kalimat menjadi sopan.|私[わたし]は学生[がくせい]です。=Saya adalah pelajar.',
+  'N5-01|N1 は N2 じゃありません|N1 bukan N2|Bentuk negatif sopan dari です. Dalam tulisan resmi dipakai ではありません.|私[わたし]は先生[せんせい]じゃありません。=Saya bukan guru.',
+  'N5-01|N1 は N2 ですか|Apakah N1 itu N2?|Tambahkan か di akhir kalimat untuk bertanya. Jawab dengan はい atau いいえ.|あなたは学生[がくせい]ですか。=Apakah Anda pelajar?',
+  'N5-01|N1 の N2|N2 milik/dari N1|の menghubungkan dua kata benda: kepemilikan, asal, atau tempat bernaung.|ナラル学校[がっこう]の学生[がくせい]です。=Saya pelajar Sekolah Nalar.',
+  'N5-02|これ・それ・あれ|ini, itu, itu (jauh)|これ dekat pembicara, それ dekat lawan bicara, あれ jauh dari keduanya. Berdiri sendiri sebagai kata benda.|これは辞書[じしょ]です。=Ini kamus.',
+  'N5-02|この・その・あの N|N ini / N itu|Selalu diikuti kata benda.|この傘[かさ]は私[わたし]のです。=Payung ini milik saya.',
+  'N5-03|ここ・そこ・あそこ|di sini, di situ, di sana|Kata penunjuk tempat. Untuk bertanya pakai どこ.|トイレはあそこです。=Toiletnya di sana.',
+  'N5-03|N は どこですか|Di mana N?|Pola untuk menanyakan lokasi. Versi lebih sopan: どちらですか.|駅[えき]はどこですか。=Stasiunnya di mana?',
+  'N5-04|～時～分|pukul ... lewat ... menit|時 untuk jam, 分 untuk menit, 半 berarti setengah (30 menit).|今[いま]、九時半[くじはん]です。=Sekarang pukul setengah sepuluh.',
+  'N5-04|V ます・ません・ました・ませんでした|bentuk sopan kata kerja|ます (kebiasaan/akan), ません (tidak), ました (sudah), ませんでした (tidak ... di masa lalu).|昨日[きのう]、勉強[べんきょう]しませんでした。=Kemarin saya tidak belajar.',
+  'N5-04|(waktu) に V|pada waktu tertentu|に dipakai untuk waktu yang memakai angka (jam, tanggal). Kata seperti 今日 atau 明日 tidak memakai に.|六時[ろくじ]に起[お]きます。=Saya bangun pukul enam.',
+  'N5-05|(tempat) へ 行きます|pergi ke tempat|へ (dibaca "e") menunjukkan arah tujuan gerak.|来週[らいしゅう]、日本[にほん]へ行[い]きます。=Minggu depan saya pergi ke Jepang.',
+  'N5-05|(kendaraan) で 行きます|pergi dengan kendaraan|で menunjukkan alat atau cara. Berjalan kaki: 歩[ある]いて.|電車[でんしゃ]で会社[かいしゃ]へ行[い]きます。=Saya ke kantor naik kereta.',
+  'N5-05|(orang) と V|melakukan V bersama orang|と berarti "bersama". Sendirian: 一人[ひとり]で.|友達[ともだち]と映画[えいが]を見[み]ます。=Saya menonton film bersama teman.',
+  'N5-06|N を V|objek langsung|を (dibaca "o") menandai objek yang dikenai kegiatan.|パンを食[た]べます。=Saya makan roti.',
+  'N5-06|(tempat) で V|melakukan V di suatu tempat|で menunjukkan tempat kegiatan terjadi (berbeda dengan に untuk keberadaan).|食堂[しょくどう]でご飯[はん]を食[た]べます。=Saya makan di kantin.',
+  'N5-06|V ませんか・V ましょう|mengajak|ませんか mengajak dengan halus; ましょう berarti "mari".|一緒[いっしょ]に行[い]きませんか。=Maukah pergi bersama?',
+  'N5-08|kata sifat い dan な|menerangkan kata benda|Kata sifat い berakhiran い (大きい). Kata sifat な memakai な sebelum kata benda (きれいな花).|静[しず]かな部屋[へや]です。=Kamar yang tenang.',
+  'N5-09|N が 好きです・分かります|suka / mengerti N|Objek perasaan, kemampuan, dan pemahaman ditandai が, bukan を.|私[わたし]は猫[ねこ]が好[す]きです。=Saya suka kucing.',
+  'N5-10|N が あります・います|ada N|あります untuk benda mati dan tumbuhan, います untuk manusia dan hewan.|机[つくえ]の上[うえ]に本[ほん]があります。=Ada buku di atas meja.',
+  'N5-13|V たいです|ingin V|Ganti ます dengan たい. Dipakai untuk keinginan diri sendiri.|日本[にほん]へ行[い]きたいです。=Saya ingin pergi ke Jepang.',
+  'N5-14|V て ください|tolong V|Bentuk て + ください untuk meminta dengan sopan.|ここに名前[なまえ]を書[か]いてください。=Tolong tulis nama di sini.',
+  'N5-14|V て います|sedang V|Menyatakan kegiatan yang sedang berlangsung.|今[いま]、雨[あめ]が降[ふ]っています。=Sekarang sedang hujan.',
+  'N5-15|V ても いいです|boleh V|Meminta atau memberi izin.|写真[しゃしん]を撮[と]ってもいいですか。=Bolehkah saya memotret?',
+  'N5-15|V ては いけません|tidak boleh V|Larangan yang tegas, sering di aturan dan rambu.|ここでたばこを吸[す]ってはいけません。=Dilarang merokok di sini.'
+];
+
+/* ---------- Bacaan (dokkai): id|level|id_bab|jenis|judul|teks|terjemahan */
+CC.SEED.bacaan = [
+  'BC-01|N5|N5-DK|pesan|Memo dari Rina|田中[たなか]さんへ　あしたの パーティーは 六時[ろくじ]から です。わたしの へやで します。のみものを かって きて ください。　リナ|Untuk Tanaka: Pesta besok mulai pukul enam di kamar saya. Tolong belikan minuman. — Rina',
+  'BC-02|N5|N5-DK|pengumuman|Pengumuman perpustakaan|としょかんの おしらせ　としょかんは 月曜日[げつようび]が やすみです。火曜日[かようび]から 日曜日[にちようび]まで、九時[くじ]から 五時[ごじ]まで あいて います。|Perpustakaan libur setiap Senin. Buka Selasa sampai Minggu pukul 09.00–17.00.',
+  'BC-03|N5|N5-DK|tanda|Tanda di taman|こうえんの きまり　ここで ボールを つかわないで ください。ごみは もって かえって ください。|Aturan taman: jangan bermain bola di sini. Bawa pulang sampah Anda.',
+  'BC-04|N4|N4-DK|pengumuman|Lowongan kerja paruh waktu|アルバイト募集[ぼしゅう]　コンビニで 働[はたら]く 人[ひと]を 探[さが]しています。週[しゅう]に 三日[みっか]以上[いじょう]、夜[よる]十時[じゅうじ]まで 働[はたら]ける 人[ひと]。日本語[にほんご]で 簡単[かんたん]な 会話[かいわ]が できる 人[ひと]。|Dicari pekerja paruh waktu di konbini: minimal 3 hari seminggu, bisa bekerja sampai pukul 22.00, bisa bercakap sederhana dalam bahasa Jepang.'
+];
+
+/* ---------- Audio (choukai): id|level|id_bab|jenis|judul|transkrip|durasi */
+CC.SEED.audio = [
+  'AU-01|N5|N5-CH|dialog|Menanyakan stasiun|女[おんな]：すみません、駅[えき]は どこですか。　男[おとこ]：駅[えき]ですか。あの 銀行[ぎんこう]の 右[みぎ]です。　女[おんな]：ありがとうございます。|18',
+  'AU-02|N5|N5-CH|dialog|Jam bangun|男[おとこ]：毎朝[まいあさ] 何時[なんじ]に 起[お]きますか。　女[おんな]：いつも 六時[ろくじ]に 起[お]きます。でも、日曜日[にちようび]は 八時[はちじ]です。|16',
+  'AU-03|N5|N5-CH|dialog|Di toko roti|店員[てんいん]：いらっしゃいませ。　客[きゃく]：この パンを 二[ふた]つ ください。　店員[てんいん]：はい、三百円[さんびゃくえん]です。|14',
+  'AU-04|N5|N5-SI|pengumuman|Pengumuman stasiun|まもなく、二番線[にばんせん]に 電車[でんしゃ]が まいります。あぶないですから、黄色[きいろ]い 線[せん]の 内側[うちがわ]まで お下[さ]がりください。|15',
+  'AU-05|N4|N4-CH|dialog|Jadwal rapat|男[おとこ]：あしたの 会議[かいぎ]、何時[なんじ]からでしたっけ。　女[おんな]：十時[じゅうじ]からです。でも、準備[じゅんび]が あるので 九時半[くじはん]に 来[き]て ください。|17'
+];
+
+/* ---------- Soal tulisan tangan: id|level|id_bab|kompetensi|tingkat|pertanyaan|A;B;C;D|kunci(0-3)|penjelasan|id_ref */
+CC.SEED.soal = [
+  'BP-001|N5|N5-01|bunpou|1|私[わたし]（　）学生[がくせい]です。|は;を;に;で|0|Topik kalimat ditandai は (dibaca wa).|',
+  'BP-002|N5|N5-01|bunpou|1|これは 私[わたし]（　）本[ほん]です。|の;が;を;へ|0|の menyatakan kepemilikan: buku milik saya.|',
+  'BP-003|N5|N5-01|bunpou|2|A：あなたは 先生[せんせい]ですか。B：いいえ、先生[せんせい]（　）。|じゃありません;です;でした;ですか|0|Jawaban いいえ memakai bentuk negatif じゃありません.|',
+  'BP-004|N5|N5-02|bunpou|1|（　）傘[かさ]は だれの ですか。|この;これ;ここ;どこ|0|この selalu diikuti kata benda; これ berdiri sendiri.|',
+  'BP-005|N5|N5-02|bunpou|2|A：それは 何[なん]ですか。B：（　）は 辞書[じしょ]です。|これ;あれ;どれ;その|0|Benda dekat lawan bicara disebut それ; pembicara menjawab dengan これ.|',
+  'BP-006|N5|N5-03|bunpou|1|トイレは（　）ですか。|どこ;だれ;なん;いつ|0|どこ menanyakan tempat.|',
+  'BP-007|N5|N5-03|bunpou|2|A：受付[うけつけ]は どこですか。B：（　）です。|あそこ;あれ;あの;あちらの|0|Penunjuk tempat: ここ・そこ・あそこ.|',
+  'BP-008|N5|N5-04|bunpou|1|毎朝[まいあさ] 六時[ろくじ]（　）起[お]きます。|に;で;を;へ|0|Waktu berangka ditandai に.|',
+  'BP-009|N5|N5-04|bunpou|2|昨日[きのう]は 勉強[べんきょう]（　）。|しませんでした;しません;します;しましょう|0|Masa lampau negatif: ませんでした.|',
+  'BP-010|N5|N5-04|bunpou|2|明日[あした]（　）休[やす]みます。|×（tanpa partikel）;に;を;で|0|明日・今日・昨日 tidak memakai に.|',
+  'BP-011|N5|N5-05|bunpou|1|来週[らいしゅう] 日本[にほん]（　）行[い]きます。|へ;を;が;の|0|へ menunjukkan arah tujuan.|',
+  'BP-012|N5|N5-05|bunpou|2|バス（　）学校[がっこう]へ 来[き]ました。|で;に;を;と|0|で menunjukkan kendaraan atau cara.|',
+  'BP-013|N5|N5-05|bunpou|2|友達[ともだち]（　）映画[えいが]を 見[み]ます。|と;を;へ;に|0|と berarti bersama.|',
+  'BP-014|N5|N5-06|bunpou|1|毎日[まいにち] 新聞[しんぶん]（　）読[よ]みます。|を;が;に;へ|0|Objek langsung ditandai を.|',
+  'BP-015|N5|N5-06|bunpou|2|図書館[としょかん]（　）本[ほん]を 読[よ]みます。|で;に;へ;を|0|Tempat kegiatan ditandai で.|',
+  'BP-016|N5|N5-06|bunpou|3|いっしょに 昼[ひる]ご飯[はん]を 食[た]べ（　）か。|ません;ます;ましょう;ました|0|Mengajak dengan halus: ～ませんか.|',
+  'BP-017|N5|N5-08|bunpou|2|ここは（　）部屋[へや]です。|静[しず]かな;静[しず]か;静[しず]かい;静[しず]かの|0|Kata sifat な memakai な sebelum kata benda.|',
+  'BP-018|N5|N5-09|bunpou|2|私[わたし]は 猫[ねこ]（　）好[す]きです。|が;を;に;で|0|好き ditandai が.|',
+  'BP-019|N5|N5-10|bunpou|2|教室[きょうしつ]に 先生[せんせい]が（　）。|います;あります;です;いきます|0|Manusia dan hewan: います.|',
+  'BP-020|N5|N5-10|bunpou|2|机[つくえ]の 上[うえ]に 本[ほん]が（　）。|あります;います;します;きます|0|Benda mati: あります.|',
+  'BP-021|N5|N5-13|bunpou|3|日本[にほん]で 働[はたら]き（　）です。|たい;ます;ない;て|0|Ingin = ～たい.|',
+  'BP-022|N5|N5-14|bunpou|3|ここに 名前[なまえ]を 書[か]いて（　）。|ください;います;あります;ほしい|0|Meminta tolong: ～てください.|',
+  'BP-023|N5|N5-14|bunpou|3|今[いま]、雨[あめ]が 降[ふ]って（　）。|います;あります;ください;みます|0|Sedang berlangsung: ～ています.|',
+  'BP-024|N5|N5-15|bunpou|3|ここで 写真[しゃしん]を 撮[と]っても（　）ですか。|いい;いけない;だめ;ない|0|Meminta izin: ～てもいいですか.|',
+  'BP-025|N5|N5-15|bunpou|4|美術館[びじゅつかん]の 中[なか]で 食[た]べ物[もの]を 食[た]べては（　）。|いけません;いいです;ください;います|0|Larangan: ～てはいけません.|',
+  'N4-001|N4|N4-26|bunpou|4|どうして 遅[おく]れた（　）か。|んです;のです;でした;ます|0|Meminta penjelasan: ～んですか.|',
+  'N4-002|N4|N4-27|bunpou|4|私[わたし]は 日本語[にほんご]が 少[すこ]し 話[はな]（　）。|せます;します;されます;させます|0|Bentuk potensial 話す → 話せる.|',
+  'N4-003|N4|N4-31|bunpou|4|来年[らいねん]、日本[にほん]で 働[はたら]こう（　）思[おも]っています。|と;を;に;が|0|Niat: ～(よ)うと思っています.|',
+  'N4-004|N4|N4-35|bunpou|4|安[やす]（　）、買[か]います。|ければ;いれば;かったら;くて|0|Bentuk ば kata sifat い: 安い → 安ければ.|',
+  'N4-005|N4|N4-37|bunpou|5|私[わたし]は 先生[せんせい]に ほめ（　）。|られました;させました;ました;ています|0|Pasif: ほめる → ほめられる.|',
+  'N4-006|N4|N4-43|bunpou|4|空[そら]が 暗[くら]いですね。雨[あめ]が 降[ふ]り（　）です。|そう;よう;らしい;みたい|0|Kesan dari penglihatan: ～そうです (bentuk ます tanpa ます).|',
+  'N4-007|N4|N4-44|bunpou|4|この 本[ほん]は 字[じ]が 大[おお]きくて 読[よ]み（　）です。|やすい;すぎ;にくい;たい|0|Mudah dibaca: ～やすい.|',
+  'N4-008|N4|N4-40|bunpou|5|明日[あした] 雨[あめ]が 降[ふ]る（　）分[わ]かりません。|かどうか;ので;のに;ために|0|Pertanyaan tidak langsung ya/tidak: ～かどうか.|',
+  'N3-001|N3|N3-03|bunpou|5|先生[せんせい]の（　）、試験[しけん]に 合格[ごうかく]できました。|おかげで;せいで;ために;ように|0|Akibat baik karena jasa seseorang: おかげで.|',
+  'N3-002|N3|N3-03|bunpou|5|雨[あめ]の（　）、試合[しあい]が 中止[ちゅうし]に なった。|せいで;おかげで;ように;くせに|0|Akibat buruk: せいで.|',
+  'N3-003|N3|N3-06|bunpou|5|天気[てんき]予報[よほう]（　）、明日[あした]は 雪[ゆき]だそうだ。|によると;について;に対して;として|0|Sumber kabar: ～によると.|',
+  'N3-004|N3|N3-09|bunpou|5|日本[にほん]の 文化[ぶんか]（　）レポートを 書[か]いた。|について;によって;にとって;に対して|0|Topik: ～について.|',
+  'N3-005|N3|N3-08|bunpou|5|毎日[まいにち] 野菜[やさい]を 食[た]べる（　）している。|ように;ことに;ために;そうに|0|Membiasakan diri: ～ようにする.|',
+  'N3-006|N3|N3-02|kotoba|5|この 仕事[しごと]は（　）が 高[たか]い。|責任[せきにん];留守[るす];都合[つごう];機会[きかい]|0|責任が高い/重い = tanggung jawab besar.|',
+  'SI-001|N5|N5-SI|situasi|2|コンビニで 店員[てんいん]が「袋[ふくろ]は いりますか」と 言[い]いました。意味[いみ]は？|Apakah perlu kantong?;Apakah mau dipanaskan?;Bayar pakai kartu?;Ada kartu poin?|0|袋 = kantong, いりますか = perlu?|',
+  'SI-002|N5|N5-SI|situasi|3|Anda demam dan pergi ke klinik. Kalimat yang tepat untuk dokter adalah …|熱[ねつ]が あります。;お腹[なか]が すきました。;元気[げんき]です。;薬[くすり]を 買[か]いました。|0|熱があります = saya demam.|',
+  'SI-003|N5|N5-SI|situasi|1|Papan bertuliskan「出口」artinya …|Pintu keluar;Pintu masuk;Toilet;Tangga darurat|0|出口 (でぐち) = pintu keluar; 入口 = pintu masuk.|',
+  'SI-004|N5|N5-SI|situasi|2|Anda terlambat masuk kerja. Ucapan yang tepat kepada atasan adalah …|遅[おく]れて、すみません。;いただきます。;お先[さき]に 失礼[しつれい]します。;いってきます。|0|Meminta maaf karena terlambat: 遅れて、すみません.|',
+  'SI-005|N5|N5-SI|situasi|3|「ゴミは 月曜日[げつようび]と 木曜日[もくようび]に 出[だ]して ください。」Kapan sampah dibuang?|Senin dan Kamis;Selasa dan Jumat;Setiap hari;Sabtu dan Minggu|0|月曜日 = Senin, 木曜日 = Kamis.|',
+  'SI-006|N5|N5-SI|situasi|2|Di loket stasiun Anda berkata「大阪[おおさか]までの 切符[きっぷ]を ください」. Maksudnya …|Minta tiket ke Osaka;Bertanya jalan ke Osaka;Minta peta Osaka;Membatalkan tiket|0|切符 = tiket, ～まで = sampai.|',
+  'SI-007|N5|N5-SI|situasi|3|Tanda「立入禁止」artinya …|Dilarang masuk;Dilarang merokok;Dilarang parkir;Hati-hati licin|0|立入禁止 (たちいりきんし) = dilarang masuk.|',
+  'SI-008|N5|N5-SI|situasi|2|Rekan kerja pulang lebih dulu dan berkata「お先[さき]に 失礼[しつれい]します」. Jawaban yang tepat …|お疲[つか]れさまでした。;いただきます。;はじめまして。;いらっしゃいませ。|0|Balasan umum untuk rekan yang pulang: お疲れさまでした.|'
+];
+
+/* Soal dokkai & choukai: id|level|id_bab|kompetensi|tingkat|ref|pertanyaan|A;B;C;D|kunci|penjelasan */
+CC.SEED.soalRef = [
+  'DK-001|N5|N5-DK|dokkai|3|BC-01|パーティーは 何時[なんじ]からですか。|6:00;5:00;7:00;8:00|0|Memo menulis 六時から.',
+  'DK-002|N5|N5-DK|dokkai|3|BC-01|田中[たなか]さんは 何[なに]を 買[か]いますか。|Minuman;Makanan;Kue;Bunga|0|のみものを かって きて ください = tolong belikan minuman.',
+  'DK-003|N5|N5-DK|dokkai|3|BC-02|としょかんが やすみの 日[ひ]は いつですか。|Senin;Selasa;Sabtu;Minggu|0|月曜日が やすみです.',
+  'DK-004|N5|N5-DK|dokkai|2|BC-03|こうえんで してはいけない ことは 何[なん]ですか。|Bermain bola;Makan bekal;Berjalan-jalan;Mengambil foto|0|ボールを つかわないで ください.',
+  'DK-005|N4|N4-DK|dokkai|4|BC-04|この アルバイトに 必要[ひつよう]な ことは 何[なん]ですか。|Bisa bekerja sampai pukul 22.00;Punya SIM;Bisa bahasa Inggris;Bekerja setiap hari|0|夜十時まで 働ける 人.',
+  'CH-001|N5|N5-CH|choukai|3|AU-01|駅[えき]は どこですか。|銀行[ぎんこう]の 右[みぎ];銀行[ぎんこう]の 左[ひだり];銀行[ぎんこう]の 前[まえ];銀行[ぎんこう]の 後[うし]ろ|0|あの 銀行の 右です.',
+  'CH-002|N5|N5-CH|choukai|3|AU-02|女[おんな]の 人[ひと]は 日曜日[にちようび] 何時[なんじ]に 起[お]きますか。|8時[はちじ];6時[ろくじ];7時[しちじ];9時[くじ]|0|日曜日は 八時です.',
+  'CH-003|N5|N5-CH|choukai|3|AU-03|客[きゃく]は パンを いくつ 買[か]いますか。|二[ふた]つ;一[ひと]つ;三[みっ]つ;四[よっ]つ|0|この パンを 二つ ください.',
+  'CH-004|N5|N5-SI|choukai|3|AU-04|電車[でんしゃ]は 何番線[なんばんせん]に 来[き]ますか。|2番線[にばんせん];1番線[いちばんせん];3番線[さんばんせん];4番線[よんばんせん]|0|二番線に 電車が まいります.',
+  'CH-005|N4|N4-CH|choukai|4|AU-05|男[おとこ]の 人[ひと]は 何時[なんじ]に 来[き]なければ なりませんか。|9:30;10:00;9:00;10:30|0|準備があるので 九時半に 来て ください.'
+];
+
+CC.SEED.sumber = [
+  'SK-01|Minna no Nihongo Shokyuu I & II|3A Corporation|buku komersial|berhak cipta penerbit|peta kurikulum|PDF tidak diunggah. Hanya nomor pelajaran sebagai acuan urutan (kolom acuan_minna).',
+  'SK-02|Soumatome N3 (Bunpou, Kotoba, Kanji)|Ask Publishing|buku komersial|berhak cipta penerbit|peta kurikulum|Hanya urutan topik mingguan untuk N3.',
+  'SK-03|Materi & soal Nalar|Nalar Language Academy|materi internal|milik sendiri|isi|Seluruh penjelasan, contoh kalimat, dan soal ditulis sendiri.',
+  'SK-04|Suara text-to-speech perangkat siswa|Browser/perangkat siswa|audio|tidak didistribusikan|rujukan|Dipakai sementara bila rekaman sendiri belum diunggah.'
+];
+
+/* ---------- Pembentuk baris tabel awal */
+CC.buatSeed = function () {
+  var S = CC.SEED, hasil = {}, now = '2026-12-01 08:00:00';
+  var levelBab = {};
+  hasil.Kurikulum = S.kurikulum.map(function (s, i) {
+    var f = s.split('|'); levelBab[f[0]] = f[1];
+    return CC.lengkapi('Kurikulum', { id: f[0], bahasa: 'jepang', level: f[1], nomor_bab: f[2], judul_bab: f[3], subbab: '', urutan: f[2], acuan_minna: f[4], target_ujian: f[5], status_terbit: f[6], jenis_bab: f[7], kompetensi_utama: f[8], deskripsi: f[9], estimasi_menit: f[7] === 'pelengkap' ? 30 : 45 });
+  });
+  hasil.Kosakata = S.kosakata.map(function (s, i) {
+    var f = s.split('|');
+    return CC.lengkapi('Kosakata', { id: 'KS-' + CC.u.pad(i + 1, 4), level: levelBab[f[0]] || 'N5', id_bab: f[0], kata: f[1], baca: f[2], romaji: f[3], arti_id: f[4], jenis_kata: f[5], tema: f[6], contoh_kalimat: '', status_validasi: 'terbit', id_sumber: 'SK-03' });
+  });
+  hasil.Kanji = S.kanji.map(function (s, i) {
+    var f = s.split('|');
+    return CC.lengkapi('Kanji', { id: 'KJ-' + CC.u.pad(i + 1, 4), level: 'N5', id_bab: f[0], kanji: f[1], kunyomi: f[2], onyomi: f[3], arti_id: f[4], contoh_kata: f[5], status_validasi: 'terbit', id_sumber: 'SK-03' });
+  });
+  hasil.PolaBunpou = S.bunpou.map(function (s, i) {
+    var f = s.split('|');
+    return CC.lengkapi('PolaBunpou', { id: 'PB-' + CC.u.pad(i + 1, 4), level: levelBab[f[0]] || 'N5', id_bab: f[0], pola: f[1], arti_id: f[2], penjelasan: f[3], contoh_kalimat: f[4], status_validasi: 'terbit', id_sumber: 'SK-03' });
+  });
+  hasil.Bacaan = S.bacaan.map(function (s) { var f = s.split('|'); return CC.lengkapi('Bacaan', { id: f[0], level: f[1], id_bab: f[2], jenis: f[3], judul: f[4], teks: f[5], terjemahan: f[6], status_validasi: 'terbit', id_sumber: 'SK-03' }); });
+  hasil.Audio = S.audio.map(function (s) { var f = s.split('|'); return CC.lengkapi('Audio', { id: f[0], level: f[1], id_bab: f[2], jenis: f[3], judul: f[4], tautan_drive: '', transkrip: f[5], durasi_detik: f[6], sumber_audio: 'TTS perangkat (sementara)', status_validasi: 'terbit' }); });
+  hasil.SumberKonten = S.sumber.map(function (s) { var f = s.split('|'); return CC.lengkapi('SumberKonten', { id: f[0], judul: f[1], penerbit_atau_penulis: f[2], jenis: f[3], status_lisensi: f[4], boleh_dipakai_untuk: f[5], catatan: f[6] }); });
+
+  /* Konten pengantar untuk bab terbit */
+  hasil.Konten = [];
+  hasil.Kurikulum.forEach(function (b) {
+    if (b.status_terbit !== 'terbit') return;
+    hasil.Konten.push(CC.lengkapi('Konten', { id: 'KT-' + b.id + '-V', id_bab: b.id, tahap: 'pengantar', jenis: 'video', judul: 'Video pengantar ' + b.judul_bab, tautan: '', durasi_menit: 8, urutan: 1, id_sumber: 'SK-03' }));
+    hasil.Konten.push(CC.lengkapi('Konten', { id: 'KT-' + b.id + '-T', id_bab: b.id, tahap: 'pengantar', jenis: 'teks', judul: 'Tujuan bab', isi: b.deskripsi + ' Ikuti urutan: tes retensi, pengantar, kotoba, bunpou, choukai & dokkai, lalu evaluasi. Bab dianggap tuntas bila nilai evaluasi mencapai ambang kelulusan.', durasi_menit: 2, urutan: 2, id_sumber: 'SK-03' }));
+  });
+
+  /* Bank soal */
+  var soal = [], n = 0;
+  function pilihan(benar, pool, k) {
+    var lain = CC.u.acak(pool.filter(function (x) { return x !== benar; })).slice(0, (k || 4) - 1);
+    var opsi = CC.u.acak([benar].concat(lain));
+    return { pilihan: opsi, kunci: String(opsi.indexOf(benar)) };
+  }
+  function acakOpsi(opsi, k) { var benar = opsi[k], ac = CC.u.acak(opsi); return { pilihan: ac, kunci: String(ac.indexOf(benar)) }; }
+  function tambah(o) {
+    n++;
+    soal.push(CC.lengkapi('BankSoal', {
+      id: o.id || ('Q-' + CC.u.pad(n, 4)), tahap: o.tahap || o.kompetensi, level: o.level, id_bab: o.id_bab || '', tag_ujian: o.tag || 'umum',
+      bagian_ujian: o.bagian, tingkat_kesulitan: o.tingkat || 1, id_referensi: o.ref || '', id_audio: o.audio || '', id_bacaan: o.bacaan || '',
+      sumber: o.sumber || 'manual', status: o.status || 'terbit', tipe: 'pg', pertanyaan: o.q, pilihan: JSON.stringify(o.pilihan), kunci_jawaban: o.kunci,
+      kompetensi: o.kompetensi, penjelasan: o.penjelasan || '', dibuat_oleh: 'seed', tgl_dibuat: now, catatan_validasi: ''
+    }));
+  }
+  var romajiAll = S.kanaDasar.concat(S.dakuten.romaji);
+  ['hira', 'kata'].forEach(function (jenis) {
+    var komp = jenis === 'hira' ? 'hiragana' : 'katakana', bab = jenis === 'hira' ? 'N0-01' : 'N0-03';
+    var huruf = S[jenis].split('');
+    huruf.forEach(function (h, i) {
+      var r = S.kanaDasar[i], babH = jenis === 'hira' ? (i < 15 ? 'N0-01' : 'N0-02') : bab;
+      var p = pilihan(r, S.kanaDasar);
+      tambah({ level: 'N0', id_bab: babH, kompetensi: komp, bagian: 'moji_goi', tingkat: i < 15 ? 1 : 2, q: 'Bagaimana cara membaca「' + h + '」?', pilihan: p.pilihan, kunci: p.kunci, penjelasan: h + ' dibaca "' + r + '".' });
+      if (i % 2 === 0) { var p2 = pilihan(h, huruf); tambah({ level: 'N0', id_bab: babH, kompetensi: komp, bagian: 'moji_goi', tingkat: i < 15 ? 1 : 2, q: 'Pilih ' + (jenis === 'hira' ? 'hiragana' : 'katakana') + ' untuk bunyi "' + r + '".', pilihan: p2.pilihan, kunci: p2.kunci, penjelasan: '"' + r + '" ditulis ' + h + '.' }); }
+    });
+    S.dakuten[jenis].split('').forEach(function (h, i) {
+      if (i % 2) return;
+      var r = S.dakuten.romaji[i], p = pilihan(r, romajiAll);
+      tambah({ level: 'N0', id_bab: jenis === 'hira' ? 'N0-02' : 'N0-03', kompetensi: komp, bagian: 'moji_goi', tingkat: 3, q: 'Bagaimana cara membaca「' + h + '」?', pilihan: p.pilihan, kunci: p.kunci, penjelasan: 'Tanda ゛/゜ mengubah bunyi: ' + h + ' = "' + r + '".' });
+    });
+  });
+  S.yoon.hira.forEach(function (h, i) { if (i % 2) return; var p = pilihan(S.yoon.romaji[i], S.yoon.romaji); tambah({ level: 'N0', id_bab: 'N0-02', kompetensi: 'hiragana', bagian: 'moji_goi', tingkat: 3, q: 'Bagaimana cara membaca「' + h + '」?', pilihan: p.pilihan, kunci: p.kunci, penjelasan: 'Huruf kecil ゃ/ゅ/ょ menggabungkan bunyi: ' + h + ' = "' + S.yoon.romaji[i] + '".' }); });
+
+  var arti = hasil.Kosakata.map(function (k) { return k.arti_id; });
+  hasil.Kosakata.forEach(function (k, i) {
+    var lv = k.level, bab = k.id_bab, t = lv === 'N0' ? 1 : (/0[1-3]$/.test(bab) ? 2 : 3);
+    var tanya = k.kata === k.baca ? k.kata : k.kata + '[' + k.baca + ']';
+    var p = pilihan(k.arti_id, arti);
+    tambah({ level: lv, id_bab: bab, kompetensi: 'kotoba', bagian: bab === 'N5-SI' ? 'situasi' : 'moji_goi', tag: bab === 'N5-SI' ? 'JFT' : 'umum', tingkat: t, ref: k.id, q: 'Apa arti「' + tanya + '」?', pilihan: p.pilihan, kunci: p.kunci, penjelasan: k.kata + ' (' + k.romaji + ') = ' + k.arti_id + '.' });
+    if (i % 2 === 0 && lv !== 'N0') {
+      var sejenis = hasil.Kosakata.filter(function (x) { return x.jenis_kata === k.jenis_kata && x.level !== 'N0'; }).map(function (x) { return x.kata === x.baca ? x.kata : x.kata + '[' + x.baca + ']'; });
+      var p2 = pilihan(tanya, sejenis);
+      tambah({ level: lv, id_bab: bab, kompetensi: 'kotoba', bagian: 'moji_goi', tingkat: t + 1, ref: k.id, q: 'Bahasa Jepang untuk "' + k.arti_id + '" adalah …', pilihan: p2.pilihan, kunci: p2.kunci, penjelasan: '"' + k.arti_id + '" = ' + k.kata + ' (' + k.baca + ').' });
+    }
+  });
+  var artiKanji = hasil.Kanji.map(function (k) { return k.arti_id; });
+  var bacaContoh = hasil.Kanji.map(function (k) { var m = k.contoh_kata.match(/\((.+)\)/); return m ? m[1] : ''; }).filter(String);
+  hasil.Kanji.forEach(function (k) {
+    var p = pilihan(k.arti_id, artiKanji);
+    tambah({ level: 'N5', id_bab: k.id_bab, kompetensi: 'kanji', bagian: 'moji_goi', tag: 'JLPT', tingkat: k.id_bab === 'N5-K1' ? 2 : 3, ref: k.id, q: 'Apa arti kanji「' + k.kanji + '」?', pilihan: p.pilihan, kunci: p.kunci, penjelasan: k.kanji + ' = ' + k.arti_id + ' (kun: ' + k.kunyomi + ', on: ' + k.onyomi + ').' });
+    var m = k.contoh_kata.match(/^(.+)\((.+)\)$/);
+    if (m) { var p2 = pilihan(m[2], bacaContoh); tambah({ level: 'N5', id_bab: k.id_bab, kompetensi: 'kanji', bagian: 'moji_goi', tag: 'JLPT', tingkat: k.id_bab === 'N5-K1' ? 3 : 4, ref: k.id, q: 'Bagaimana cara membaca「' + m[1] + '」?', pilihan: p2.pilihan, kunci: p2.kunci, penjelasan: m[1] + ' dibaca ' + m[2] + '.' }); }
+  });
+  S.soal.forEach(function (s) {
+    var f = s.split('|');
+    var ac = acakOpsi(f[6].split(';'), +f[7]);
+    tambah({ id: f[0], level: f[1], id_bab: f[2], kompetensi: f[3], tingkat: +f[4], q: f[5], pilihan: ac.pilihan, kunci: ac.kunci, penjelasan: f[8], ref: f[9], bagian: f[3] === 'kotoba' ? 'moji_goi' : (f[3] === 'situasi' ? 'situasi' : 'bunpou'), tag: f[3] === 'situasi' ? 'JFT' : 'JLPT' });
+  });
+  S.soalRef.forEach(function (s) {
+    var f = s.split('|'), ac2 = acakOpsi(f[7].split(';'), +f[8]);
+    tambah({ id: f[0], level: f[1], id_bab: f[2], kompetensi: f[3], tingkat: +f[4], bacaan: f[3] === 'dokkai' ? f[5] : '', audio: f[3] === 'choukai' ? f[5] : '', ref: f[5], q: f[6], pilihan: ac2.pilihan, kunci: ac2.kunci, penjelasan: f[9], bagian: f[3], tag: 'umum' });
+  });
+  /* contoh soal buatan AI yang menunggu validasi admin */
+  tambah({ id: 'AI-0001', level: 'N5', id_bab: 'N5-06', kompetensi: 'bunpou', bagian: 'bunpou', tingkat: 3, sumber: 'AI', status: 'menunggu_validasi', q: '毎晩[まいばん] 日本語[にほんご]の 本[ほん]（　）読[よ]みます。', pilihan: ['を', 'に', 'で', 'へ'], kunci: '0', penjelasan: 'Objek langsung ditandai を.' });
+  tambah({ id: 'AI-0002', level: 'N5', id_bab: 'N5-05', kompetensi: 'bunpou', bagian: 'bunpou', tingkat: 2, sumber: 'AI', status: 'menunggu_validasi', q: '母[はは]（　）デパートへ 行[い]きました。', pilihan: ['と', 'を', 'が', 'の'], kunci: '0', penjelasan: 'と = bersama.' });
+  tambah({ id: 'AI-0003', level: 'N5', id_bab: 'N5-K1', kompetensi: 'kanji', bagian: 'moji_goi', tingkat: 2, sumber: 'AI', status: 'draf', q: 'Bagaimana cara membaca「千円」?', pilihan: ['せんえん', 'せいえん', 'ちえん', 'せんねん'], kunci: '0', penjelasan: '千円 = せんえん.' });
+  hasil.BankSoal = soal;
+
+  hasil.Pengaturan = Object.keys(CC.DEFAULT_SET).map(function (k) { return CC.lengkapi('Pengaturan', { id: k, nilai: CC.DEFAULT_SET[k], keterangan: CC.KET_SET[k] || '' }); });
+  return hasil;
+};
+
+/* =====================================================================
+ * Logika_QR — pembuat QR Code mandiri (mode byte, koreksi galat M,
+ * versi 1–10). Tanpa pustaka luar. Dipakai kwitansi di browser (SVG)
+ * dan PDF di server (tabel HTML).
+ * ===================================================================== */
+var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
+CC.QR = (function () {
+  var ECC = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26], BLK = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
+  function rawModul(v) { var r = (16 * v + 128) * v + 64; if (v >= 2) { var n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; } return r; }
+  function dataCw(v) { return Math.floor(rawModul(v) / 8) - ECC[v] * BLK[v]; }
+  function kali(x, y) { var z = 0; for (var i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z & 0xFF; }
+  function pembagi(d) { var r = []; for (var i = 0; i < d - 1; i++) r.push(0); r.push(1); var root = 1; for (var i2 = 0; i2 < d; i2++) { for (var j = 0; j < r.length; j++) { r[j] = kali(r[j], root); if (j + 1 < r.length) r[j] ^= r[j + 1]; } root = kali(root, 2); } return r; }
+  function sisa(data, div) { var r = div.map(function () { return 0; }); data.forEach(function (b) { var f = b ^ r.shift(); r.push(0); div.forEach(function (c, i) { r[i] ^= kali(c, f); }); }); return r; }
+  function utf8(s) { var out = [], t = unescape(encodeURIComponent(String(s))); for (var i = 0; i < t.length; i++) out.push(t.charCodeAt(i)); return out; }
+  function posAlign(v) { if (v === 1) return []; var n = Math.floor(v / 7) + 2, step = Math.ceil((v * 4 + 4) / (n * 2 - 2)) * 2, r = [6]; for (var pos = v * 4 + 10; r.length < n; pos -= step) r.splice(1, 0, pos); return r; }
+  function buat(teks) {
+    var bytes = utf8(teks), v = 1;
+    for (; v <= 10; v++) { var cc = v < 10 ? 8 : 16; if (4 + cc + bytes.length * 8 <= dataCw(v) * 8) break; }
+    if (v > 10) throw new Error('Teks terlalu panjang untuk QR');
+    var bb = [], add = function (val, len) { for (var i = len - 1; i >= 0; i--) bb.push((val >>> i) & 1); };
+    add(4, 4); add(bytes.length, v < 10 ? 8 : 16); bytes.forEach(function (b) { add(b, 8); });
+    var cap = dataCw(v) * 8; add(0, Math.min(4, cap - bb.length)); add(0, (8 - bb.length % 8) % 8);
+    for (var pad = 0xEC; bb.length < cap; pad ^= 0xEC ^ 0x11) add(pad, 8);
+    var data = []; for (var i = 0; i < bb.length; i += 8) { var x = 0; for (var k = 0; k < 8; k++) x = (x << 1) | bb[i + k]; data.push(x); }
+    /* ECC + interleave */
+    var nb = BLK[v], el = ECC[v], raw = Math.floor(rawModul(v) / 8), nShort = nb - raw % nb, lenShort = Math.floor(raw / nb), blocks = [], div = pembagi(el);
+    for (var b = 0, kk = 0; b < nb; b++) { var dat = data.slice(kk, kk + lenShort - el + (b < nShort ? 0 : 1)); kk += dat.length; var ec = sisa(dat, div); if (b < nShort) dat.push(0); blocks.push(dat.concat(ec)); }
+    var cw = []; for (var ii = 0; ii < blocks[0].length; ii++) blocks.forEach(function (bl, j) { if (ii !== lenShort - el || j >= nShort) cw.push(bl[ii]); });
+    /* matriks */
+    var n = v * 4 + 17, m = [], fn = [];
+    for (var y = 0; y < n; y++) { m.push(new Array(n).fill(false)); fn.push(new Array(n).fill(false)); }
+    var set = function (x, y, d) { m[y][x] = d; fn[y][x] = true; };
+    for (var t = 0; t < n; t++) { set(6, t, t % 2 === 0); set(t, 6, t % 2 === 0); }
+    [[3, 3], [n - 4, 3], [3, n - 4]].forEach(function (c) { for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) { var xx = c[0] + dx, yy = c[1] + dy, d = Math.max(Math.abs(dx), Math.abs(dy)); if (xx >= 0 && xx < n && yy >= 0 && yy < n) set(xx, yy, d !== 2 && d !== 4); } });
+    var ap = posAlign(v), na = ap.length;
+    for (var a = 0; a < na; a++) for (var c2 = 0; c2 < na; c2++) { if ((a === 0 && c2 === 0) || (a === 0 && c2 === na - 1) || (a === na - 1 && c2 === 0)) continue; for (var dy2 = -2; dy2 <= 2; dy2++) for (var dx2 = -2; dx2 <= 2; dx2++) set(ap[a] + dx2, ap[c2] + dy2, Math.max(Math.abs(dx2), Math.abs(dy2)) !== 1); }
+    var format = function (mask) {
+      var d = (0 << 3) | mask, r = d; for (var i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      var bits = ((d << 10) | r) ^ 0x5412, g = function (i) { return ((bits >>> i) & 1) !== 0; };
+      for (var i1 = 0; i1 <= 5; i1++) set(8, i1, g(i1)); set(8, 7, g(6)); set(8, 8, g(7)); set(7, 8, g(8));
+      for (var i2 = 9; i2 < 15; i2++) set(14 - i2, 8, g(i2));
+      for (var i3 = 0; i3 < 8; i3++) set(n - 1 - i3, 8, g(i3));
+      for (var i4 = 8; i4 < 15; i4++) set(8, n - 15 + i4, g(i4));
+      set(8, n - 8, true);
+    };
+    format(0);
+    if (v >= 7) { var rv = v; for (var q = 0; q < 12; q++) rv = (rv << 1) ^ ((rv >>> 11) * 0x1F25); var vb = (v << 12) | rv; for (var q2 = 0; q2 < 18; q2++) { var bit = ((vb >>> q2) & 1) !== 0, aa = n - 11 + q2 % 3, bbp = Math.floor(q2 / 3); set(aa, bbp, bit); set(bbp, aa, bit); } }
+    var idx = 0;
+    for (var right = n - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (var vert = 0; vert < n; vert++) for (var jx = 0; jx < 2; jx++) {
+        var x2 = right - jx, up = ((right + 1) & 2) === 0, y2 = up ? n - 1 - vert : vert;
+        if (!fn[y2][x2] && idx < cw.length * 8) { m[y2][x2] = ((cw[idx >>> 3] >>> (7 - (idx & 7))) & 1) !== 0; idx++; }
+      }
+    }
+    var masker = [function (x, y) { return (x + y) % 2 === 0; }, function (x, y) { return y % 2 === 0; }, function (x) { return x % 3 === 0; }, function (x, y) { return (x + y) % 3 === 0; }, function (x, y) { return (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0; }, function (x, y) { return x * y % 2 + x * y % 3 === 0; }, function (x, y) { return (x * y % 2 + x * y % 3) % 2 === 0; }, function (x, y) { return ((x + y) % 2 + x * y % 3) % 2 === 0; }];
+    function terapkan(k) { for (var yy = 0; yy < n; yy++) for (var xx = 0; xx < n; xx++) if (!fn[yy][xx] && masker[k](xx, yy)) m[yy][xx] = !m[yy][xx]; }
+    function penalti() {
+      var p = 0, gelap = 0;
+      for (var yy = 0; yy < n; yy++) { var run = 1; for (var xx = 0; xx < n; xx++) { if (m[yy][xx]) gelap++; if (xx > 0) { if (m[yy][xx] === m[yy][xx - 1]) { run++; if (run === 5) p += 3; else if (run > 5) p++; } else run = 1; } } }
+      for (var x3 = 0; x3 < n; x3++) { var r2 = 1; for (var y3 = 1; y3 < n; y3++) { if (m[y3][x3] === m[y3 - 1][x3]) { r2++; if (r2 === 5) p += 3; else if (r2 > 5) p++; } else r2 = 1; } }
+      for (var y4 = 0; y4 < n - 1; y4++) for (var x4 = 0; x4 < n - 1; x4++) { var cc2 = m[y4][x4]; if (cc2 === m[y4][x4 + 1] && cc2 === m[y4 + 1][x4] && cc2 === m[y4 + 1][x4 + 1]) p += 3; }
+      var total = n * n; p += Math.floor(Math.abs(gelap * 20 - total * 10) / total) * 10;
+      return p;
+    }
+    var terbaik = 0, minP = Infinity;
+    for (var mk = 0; mk < 8; mk++) { terapkan(mk); format(mk); var pn = penalti(); if (pn < minP) { minP = pn; terbaik = mk; } terapkan(mk); }
+    terapkan(terbaik); format(terbaik);
+    return m;
+  }
+  function svg(teks, ukuran, warna) {
+    var m = buat(teks), n = m.length, q = 4, d = '';
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (m[y][x]) d += 'M' + (x + q) + ',' + (y + q) + 'h1v1h-1z';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (n + 2 * q) + ' ' + (n + 2 * q) + '" width="' + (ukuran || 140) + '" height="' + (ukuran || 140) + '" shape-rendering="crispEdges" role="img" aria-label="QR verifikasi"><rect width="100%" height="100%" fill="#fff"/><path d="' + d + '" fill="' + (warna || '#1C1C28') + '"/></svg>';
+  }
+  function tabel(teks, px) {
+    var m = buat(teks), n = m.length, s = '<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;border:' + (px * 4) + 'px solid #fff">';
+    for (var y = 0; y < n; y++) { s += '<tr>'; for (var x = 0; x < n; x++) s += '<td style="width:' + px + 'px;height:' + px + 'px;padding:0;background:' + (m[y][x] ? '#000' : '#fff') + '"></td>'; s += '</tr>'; }
+    return s + '</table>';
+  }
+  return { buat: buat, svg: svg, tabel: tabel };
+})();
+
+/* =====================================================================
+ * Logika_Belajar — kurikulum, placement test, jalur belajar per siswa,
+ * pemilihan soal personal (60/25/15, kesulitan adaptif, anti-ulang),
+ * koreksi otomatis, spaced repetition, dan status penguasaan bab.
+ * Semua aturan dihitung tanpa AI.
+ * ===================================================================== */
+var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
+CC.A = CC.A || {}; CC.daftar = CC.daftar || function (n, d) { CC.A[n] = d; };
+CC.TAHAP = [
+  { id: 'retensi', label: 'Tes retensi' }, { id: 'pengantar', label: 'Pengantar' }, { id: 'kotoba', label: 'Kotoba' },
+  { id: 'bunpou', label: 'Bunpou' }, { id: 'kaiwa', label: 'Kaiwa' }, { id: 'choukai_dokkai', label: 'Choukai & Dokkai' },
+  { id: 'evaluasi', label: 'Evaluasi' }, { id: 'remedial', label: 'Remedial' }
+];
+CC.BLOK_PLACEMENT = {
+  N0: { hiragana: 5, katakana: 5 },
+  N5: { kotoba: 3, bunpou: 3, kanji: 2, dokkai: 1, choukai: 1 },
+  N4: { kotoba: 2, bunpou: 4, kanji: 2, dokkai: 1, choukai: 1 },
+  N3: { kotoba: 2, bunpou: 5, kanji: 1, dokkai: 1, choukai: 1 }
+};
+CC.persenTahap = function (th, sudah) { if (sudah) return 100; var ids = CC.TAHAP.map(function (t) { return t.id; }); return Math.min(95, Math.round(th.filter(function (t) { return ids.indexOf(t) >= 0 && t !== 'kaiwa' && t !== 'remedial'; }).length / 6 * 100)); };
+CC.JENIS_SESI = { latihan: 'Latihan bab', remedial: 'Remedial', review: 'Review berkala', retensi: 'Tes retensi', evaluasi: 'Evaluasi bab', bagian: 'Latihan per bagian', simulasi: 'Simulasi ujian', placement: 'Placement test' };
+CC.SESI_DENGAN_KUNCI = { latihan: 1, remedial: 1, review: 1, bagian: 1 };
+
+/* ---------- Pembaca data (memo per permintaan) */
+CC.bab = function () {
+  if (!CC._m.bab) {
+    var li = { N0: 0, N5: 1, N4: 2, N3: 3 };
+    CC._m.bab = CC.semua('Kurikulum').slice().sort(function (a, b) { return (li[a.level] - li[b.level]) || (CC.u.num(a.urutan) - CC.u.num(b.urutan)); });
+  }
+  return CC._m.bab;
+};
+CC.petaBab = function () { if (!CC._m.petaBab) CC._m.petaBab = CC.peta(CC.bab()); return CC._m.petaBab; };
+CC.soalTerbit = function () { if (!CC._m.soal) CC._m.soal = CC.semua('BankSoal').filter(function (q) { return q.status === 'terbit'; }); return CC._m.soal; };
+CC.petaSoal = function () { if (!CC._m.petaSoal) CC._m.petaSoal = CC.peta(CC.semua('BankSoal')); return CC._m.petaSoal; };
+CC.levelIdx = function (l) { var i = CC.LEVEL.indexOf(l); return i < 0 ? 0 : i; };
+
+CC.profil = function (uid) {
+  var m = {};
+  CC.cari('ProfilKemampuan', function (r) { return r.id_siswa === uid; }).forEach(function (r) {
+    m[r.kompetensi] = { skor: CC.u.num(r.skor), jumlah: CC.u.num(r.jumlah_data), tingkat: CC.u.num(r.tingkat, 1) || 1, bb: CC.u.num(r.beruntun_benar), bs: CC.u.num(r.beruntun_salah) };
+  });
+  return m;
+};
+CC.jalurSiswa = function (uid) {
+  var r = CC.ambil('JalurBelajar', uid);
+  if (!r) return null;
+  var o = {}; Object.keys(r).forEach(function (k) { o[k] = r[k]; });
+  o.urutan = CC.u.json(r.urutan_unit, []); o.lewat = CC.u.json(r.dilewati, []); o.terakhir = CC.u.json(r.soal_terakhir, {});
+  return o;
+};
+CC.progresSiswa = function (uid) {
+  var m = {};
+  CC.cari('Progres', function (r) { return r.id_siswa === uid; }).forEach(function (r) { var o = {}; Object.keys(r).forEach(function (k) { o[k] = r[k]; }); o.tahap = CC.u.json(r.tahap_selesai, []); m[r.id_bab] = o; });
+  return m;
+};
+CC.logSiswa = function (uid) { return CC.cari('LogKesalahan', function (r) { return r.id_siswa === uid; }); };
+CC.statSiswa = function (uid) {
+  var r = CC.ambil('Statistik', uid) || {};
+  return {
+    riwayat: CC.u.json(r.riwayat, []), menit: CC.u.json(r.menit_harian, {}), simulasi: CC.u.json(r.simulasi, []),
+    total_menit: CC.u.num(r.total_menit), total_sesi: CC.u.num(r.total_sesi), total_soal: CC.u.num(r.total_soal), total_benar: CC.u.num(r.total_benar),
+    remedial_selesai: CC.u.num(r.remedial_selesai), streak: CC.u.num(r.streak), aktif: r.tgl_aktif_terakhir || '', ada: !!r.id
+  };
+};
+CC.simpanStat = function (uid, s) {
+  var hari = CC.u.hari(), batas = CC.u.tambahHari(hari, -90), menit = {};
+  Object.keys(s.menit).forEach(function (k) { if (k >= batas) menit[k] = s.menit[k]; });
+  CC.simpanBaris('Statistik', uid, {
+    id_siswa: uid, riwayat: JSON.stringify(s.riwayat.slice(-150)), menit_harian: JSON.stringify(menit), simulasi: JSON.stringify(s.simulasi.slice(-10)),
+    total_menit: s.total_menit, total_sesi: s.total_sesi, total_soal: s.total_soal, total_benar: s.total_benar, remedial_selesai: s.remedial_selesai,
+    streak: s.streak, tgl_aktif_terakhir: s.aktif, tgl_update: CC.u.waktu()
+  });
+};
+CC.catatAktif = function (s, menit) {
+  var hari = CC.u.hari();
+  if (s.aktif !== hari) { s.streak = (s.aktif && CC.u.selisihHari(s.aktif, hari) === 1) ? s.streak + 1 : 1; s.aktif = hari; }
+  if (menit) { s.menit[hari] = (s.menit[hari] || 0) + menit; s.total_menit += menit; }
+};
+
+/* ---------- Soal untuk klien (tanpa kunci kecuali latihan) */
+CC.urlAudio = function (t) {
+  t = String(t || '').trim(); if (!t) return '';
+  var m = t.match(/[-\w]{25,}/);
+  if (/^https?:/.test(t) && !/drive\.google\.com/.test(t)) return t;
+  return m ? 'https://drive.google.com/uc?export=download&id=' + m[0] : '';
+};
+CC.polos = function (s) { return String(s || '').replace(/\[[^\]]*\]/g, ''); };
+CC.soalKlien = function (q, kunci) {
+  var o = { id: q.id, q: q.pertanyaan, p: CC.u.json(q.pilihan, []), k: q.kompetensi, t: CC.u.num(q.tingkat_kesulitan, 1), b: q.bagian_ujian, tipe: q.tipe || 'pg' };
+  if (q.id_bacaan) { var bc = CC.ambil('Bacaan', q.id_bacaan); if (bc) o.bacaan = { judul: bc.judul, teks: bc.teks }; }
+  if (q.id_audio) { var au = CC.ambil('Audio', q.id_audio); if (au) o.audio = { judul: au.judul, url: CC.urlAudio(au.tautan_drive), tts: CC.polos(au.transkrip), durasi: CC.u.num(au.durasi_detik) }; }
+  if (kunci) { o.kunci = String(q.kunci_jawaban); o.jelas = q.penjelasan || ''; }
+  return o;
+};
+
+/* ---------- Jalur belajar */
+CC.skorKomp = function (profil, k) { var p = profil[k]; return p && p.jumlah > 0 ? p.skor : 50; };
+CC.susunJalur = function (jalur, profil) {
+  var target = jalur.target_ujian || 'UMUM', idxT = CC.levelIdx(CC.LEVEL_TARGET[target] || 'N3'), idxA = CC.levelIdx(jalur.level_awal || 'N0');
+  var bobot = CC.BOBOT[target] || CC.BOBOT.UMUM, urutan = [], lewat = (jalur.lewat || []).slice();
+  CC.LEVEL.forEach(function (lv, li) {
+    if (li > idxT) return;
+    var babs = CC.bab().filter(function (b) { return b.level === lv; });
+    var inti = babs.filter(function (b) { return b.jenis_bab !== 'pelengkap'; });
+    var plk = babs.filter(function (b) { return b.jenis_bab === 'pelengkap'; }).sort(function (a, b) {
+      var pa = (100 - CC.skorKomp(profil, a.kompetensi_utama)) * (bobot[a.kompetensi_utama] || 1), pb = (100 - CC.skorKomp(profil, b.kompetensi_utama)) * (bobot[b.kompetensi_utama] || 1);
+      return pb - pa;
+    });
+    var j = 0;
+    inti.forEach(function (b, i) { urutan.push(b.id); if ((i + 1) % 3 === 0 && j < plk.length) urutan.push(plk[j++].id); });
+    while (j < plk.length) urutan.push(plk[j++].id);
+    if (li < idxA) babs.forEach(function (b) { if (lewat.indexOf(b.id) < 0) lewat.push(b.id); });
+  });
+  return { urutan: urutan, lewat: lewat };
+};
+/* Status tiap bab untuk siswa: dikuasai, ulang, dilewati, sekarang, terkunci, segera */
+CC.statusJalur = function (uid, jalur, progres) {
+  jalur = jalur || CC.jalurSiswa(uid); progres = progres || CC.progresSiswa(uid);
+  var pb = CC.petaBab(), urutan = jalur ? jalur.urutan : CC.bab().map(function (b) { return b.id; }), lewat = jalur ? jalur.lewat : [];
+  var sekarang = null, hasil = [];
+  urutan.forEach(function (id) {
+    var b = pb[id]; if (!b) return;
+    var pr = progres[id] || null, st;
+    if (pr && pr.status_penguasaan === 'sudah') st = 'dikuasai';
+    else if (pr && pr.status_penguasaan === 'ulang') st = 'ulang';
+    else if (lewat.indexOf(id) >= 0) st = 'dilewati';
+    else if (b.status_terbit !== 'terbit') st = 'segera';
+    else if (!sekarang) { st = 'sekarang'; sekarang = id; }
+    else st = 'terkunci';
+    hasil.push({ id: id, st: st, b: b, pr: pr });
+  });
+  return { daftar: hasil, sekarang: sekarang };
+};
+CC.hitungTargetHarian = function (jalur, sisaUnit) {
+  if (jalur.tgl_ujian) { var hari = CC.u.selisihHari(CC.u.hari(), jalur.tgl_ujian); if (hari > 0) return Math.max(1, Math.min(5, Math.ceil(sisaUnit / hari))); }
+  return CC.setNum('TARGET_HARIAN') || 2;
+};
+CC.perbaruiJalur = function (uid, patch) {
+  var j = CC.jalurSiswa(uid) || { id: uid, id_siswa: uid, target_ujian: 'UMUM', level_awal: '', urutan: [], lewat: [], terakhir: {} };
+  Object.keys(patch || {}).forEach(function (k) { j[k] = patch[k]; });
+  var profil = CC.profil(uid);
+  if (String(j.ditimpa_admin) !== '1') { var s = CC.susunJalur(j, profil); j.urutan = s.urutan; j.lewat = s.lewat; }
+  var st = CC.statusJalur(uid, j, CC.progresSiswa(uid));
+  var sisa = st.daftar.filter(function (x) { return x.st !== 'dikuasai' && x.st !== 'dilewati'; }).length;
+  var cur = st.sekarang ? CC.petaBab()[st.sekarang] : null;
+  var baris = {
+    id_siswa: uid, target_ujian: j.target_ujian || 'UMUM', tgl_ujian: j.tgl_ujian || '', level_saat_ini: cur ? cur.level : (j.level_awal || 'N0'), level_awal: j.level_awal || '',
+    urutan_unit: JSON.stringify(j.urutan), dilewati: JSON.stringify(j.lewat), target_harian: CC.hitungTargetHarian(j, sisa), menit_harian: j.menit_harian || CC.set('MENIT_HARIAN'),
+    jam_belajar: j.jam_belajar || CC.set('JAM_BELAJAR'), soal_terakhir: JSON.stringify(j.terakhir || {}), ditimpa_admin: j.ditimpa_admin || '0', tgl_placement: j.tgl_placement || '', tgl_update: CC.u.waktu()
+  };
+  CC.simpanBaris('JalurBelajar', uid, baris);
+  return CC.jalurSiswa(uid);
+};
+
+CC.daftar('siswa.onboarding', { roles: ['siswa', 'admin'], tulis: true, fn: function (ctx, p) {
+  var t = String(p.target || '').toUpperCase(); if (!CC.TARGET[t]) throw CC.tolak('Pilih target belajar.', { target: 'Wajib dipilih' });
+  var tgl = p.tanpa_tgl ? '' : CC.u.teks(p.tgl_ujian, 10);
+  if (tgl && (!CC.u.tgl(tgl) || tgl <= CC.u.hari())) throw CC.tolak('Tanggal ujian harus setelah hari ini.', { tgl_ujian: 'Tanggal tidak valid' });
+  var patch = { target_ujian: t, tgl_ujian: tgl };
+  if (p.menit_harian) patch.menit_harian = Math.max(10, Math.min(240, CC.u.num(p.menit_harian, 25)));
+  if (p.jam_belajar && /^\d{2}:\d{2}$/.test(p.jam_belajar)) patch.jam_belajar = p.jam_belajar;
+  var j = CC.perbaruiJalur(ctx.u.id, patch);
+  return { target: j.target_ujian, tgl_ujian: j.tgl_ujian, target_harian: CC.u.num(j.target_harian), placement: !!j.tgl_placement };
+} });
+
+/* ---------- Placement test (adaptif per level, tanpa AI) */
+CC.blokPlacement = function (lv) {
+  var blok = CC.BLOK_PLACEMENT[lv] || {}, hasil = [];
+  Object.keys(blok).forEach(function (k) {
+    var c = CC.soalTerbit().filter(function (q) { return q.level === lv && q.kompetensi === k; });
+    c = CC.u.acak(c).sort(function (a, b) { return CC.u.num(a.tingkat_kesulitan) - CC.u.num(b.tingkat_kesulitan); });
+    var n = Math.min(blok[k], c.length);
+    for (var i = 0; i < n; i++) hasil.push(c[Math.floor(i * c.length / n)]);
+  });
+  return hasil.sort(function (a, b) { return CC.u.num(a.tingkat_kesulitan) - CC.u.num(b.tingkat_kesulitan); });
+};
+CC.daftar('placement.mulai', { roles: ['siswa', 'admin'], fn: function (ctx) {
+  var blok = CC.blokPlacement('N0');
+  var st = { u: ctx.u.id, l: 0, q: blok.map(function (q) { return q.id; }), h: {}, a: [], m: CC.env.now().getTime() };
+  return { state: CC.tanda(st), level: 'N0', langkah: 1, total_langkah: CC.LEVEL.length, soal: blok.map(function (q) { return CC.soalKlien(q, false); }) };
+} });
+CC.daftar('placement.jawab', { roles: ['siswa', 'admin'], tulis: true, fn: function (ctx, p) {
+  var st = CC.bacaTanda(p.state); if (!st || st.u !== ctx.u.id) throw CC.tolak('Sesi placement tidak valid. Mulai ulang.');
+  var ps = CC.petaSoal(), jw = p.jawaban || {}, lv = CC.LEVEL[st.l], h = { b: 0, n: 0, k: {} };
+  st.q.forEach(function (id) {
+    var q = ps[id]; if (!q) return;
+    var ans = jw[id], benar = ans !== undefined && ans !== null && ans !== '' && String(ans) === String(q.kunci_jawaban);
+    h.n++; if (benar) h.b++;
+    var k = h.k[q.kompetensi] = h.k[q.kompetensi] || [0, 0]; k[1]++; if (benar) k[0]++;
+    st.a.push([id, ans === undefined ? '' : String(ans), benar ? 1 : 0, q.kompetensi]);
+  });
+  st.h[lv] = h;
+  var acc = h.n ? h.b / h.n * 100 : 0, ambang = CC.setNum('AMBANG_PLACEMENT'), lanjut = st.l + 1;
+  if (acc >= ambang && lanjut < CC.LEVEL.length) {
+    var blok = CC.blokPlacement(CC.LEVEL[lanjut]);
+    if (blok.length >= 4) {
+      st.l = lanjut; st.q = blok.map(function (q) { return q.id; });
+      return { selesai: false, state: CC.tanda(st), level: CC.LEVEL[lanjut], langkah: lanjut + 1, total_langkah: CC.LEVEL.length, akurasi_sebelumnya: Math.round(acc), soal: blok.map(function (q) { return CC.soalKlien(q, false); }) };
+    }
+  }
+  /* selesai: tentukan level awal */
+  var levelAwal = acc >= ambang ? CC.LEVEL[Math.min(lanjut, CC.LEVEL.length - 1)] : lv;
+  var uid = ctx.u.id, komp = {};
+  Object.keys(st.h).forEach(function (l) { Object.keys(st.h[l].k).forEach(function (k) { var x = komp[k] = komp[k] || [0, 0]; x[0] += st.h[l].k[k][0]; x[1] += st.h[l].k[k][1]; }); });
+  var tingkatAwal = { N0: 1, N5: 2, N4: 3, N3: 4 }[levelAwal] || 1, now = CC.u.waktu();
+  Object.keys(komp).forEach(function (k) {
+    CC.simpanBaris('ProfilKemampuan', uid + '|' + k, { id_siswa: uid, kompetensi: k, skor: Math.round(komp[k][0] / komp[k][1] * 100), jumlah_data: komp[k][1], tingkat: tingkatAwal, beruntun_benar: 0, beruntun_salah: 0, tgl_update: now });
+  });
+  var lewat = [];
+  if (levelAwal === 'N0') CC.bab().forEach(function (b) { var x = komp[b.kompetensi_utama]; if (b.level === 'N0' && x && x[1] >= 4 && x[0] === x[1] && b.kompetensi_utama !== 'kotoba') lewat.push(b.id); });
+  var j = CC.perbaruiJalur(uid, { level_awal: levelAwal, lewat: lewat, tgl_placement: CC.u.hari() });
+  var idU = CC.id('UJN'), total = st.a.length, benar = st.a.filter(function (x) { return x[2]; }).length;
+  var dur = Math.round((CC.env.now().getTime() - st.m) / 1000);
+  CC.tambah('Ujian', { id: idU, id_siswa: uid, jenis: 'placement', target: j.target_ujian, tgl_mulai: CC.u.waktu(new Date(st.m)), tgl_selesai: now, nilai: total ? Math.round(benar / total * 100) : 0, mode: 'mandiri', jumlah_soal: total, benar: benar, hasil_bagian: JSON.stringify(st.h), level_hasil: levelAwal, durasi_detik: dur });
+  CC.tambahBanyak('Jawaban', st.a.map(function (x, i) { return { id: idU + '-' + (i + 1), id_ujian: idU, id_siswa: uid, id_soal: x[0], jawaban_siswa: x[1], benar: x[2] ? 'true' : 'false', waktu_detik: '', mode: 'mandiri', kompetensi: x[3], tgl: now }; }));
+  var s = CC.statSiswa(uid); CC.catatAktif(s, Math.max(1, Math.round(dur / 60)));
+  s.riwayat.push({ id: idU, t: now, j: 'placement', b: '', k: 'campur', n: total ? Math.round(benar / total * 100) : 0, m: 'mandiri', s: total - benar, d: Math.max(1, Math.round(dur / 60)), st: 'selesai' });
+  s.total_sesi++; s.total_soal += total; s.total_benar += benar; CC.simpanStat(uid, s);
+  var stJ = CC.statusJalur(uid, j);
+  return {
+    selesai: true, level_awal: levelAwal, ambang: ambang,
+    per_level: Object.keys(st.h).map(function (l) { return { level: l, persen: Math.round(st.h[l].b / st.h[l].n * 100), benar: st.h[l].b, total: st.h[l].n }; }),
+    profil: Object.keys(komp).map(function (k) { return { k: k, label: CC.LABEL_KOMP[k], persen: Math.round(komp[k][0] / komp[k][1] * 100) }; }),
+    dilewati: stJ.daftar.filter(function (x) { return x.st === 'dilewati'; }).length, bab_awal: stJ.sekarang ? CC.petaBab()[stJ.sekarang].judul_bab : '',
+    target_harian: CC.u.num(j.target_harian)
+  };
+} });
+
+/* ---------- Pemilihan soal personal */
+CC.pilihDari = function (pool, n, profil, sudah, terakhir, batasHari) {
+  if (n <= 0) return [];
+  var hari = CC.u.hari();
+  function jarak(q) { var t = (profil[q.kompetensi] || {}).tingkat || 1; return Math.abs(CC.u.num(q.tingkat_kesulitan, 1) - t); }
+  function ambilDari(filterUlang) {
+    var c = pool.filter(function (q) { return !sudah[q.id] && (!filterUlang || !terakhir[q.id] || CC.u.selisihHari(terakhir[q.id], hari) >= batasHari); });
+    return CC.u.acak(c).sort(function (a, b) { return Math.min(jarak(a), 2) - Math.min(jarak(b), 2); });
+  }
+  var c = batasHari ? ambilDari(true) : ambilDari(false);
+  if (c.length < n && batasHari) c = c.concat(ambilDari(false).filter(function (q) { return c.indexOf(q) < 0; }));
+  var hasil = c.slice(0, n); hasil.forEach(function (q) { sudah[q.id] = 1; });
+  return hasil;
+};
+CC.rencanaSoal = function (uid, o) {
+  var jalur = CC.jalurSiswa(uid) || { target_ujian: 'UMUM', level_saat_ini: 'N0', terakhir: {}, lewat: [] };
+  var profil = CC.profil(uid), progres = CC.progresSiswa(uid), semua = CC.soalTerbit(), ps = CC.petaSoal(), hari = CC.u.hari();
+  var n = o.jumlah || CC.setNum('JUMLAH_SOAL_LATIHAN'), sudah = {}, terakhir = jalur.terakhir || {}, batas = CC.setNum('NO_ULANG_HARI');
+  var lvl = o.level || jalur.level_saat_ini || 'N0', komp = o.komp || null;
+  var cocokKomp = function (q) { return !komp || komp.indexOf(q.kompetensi) >= 0; };
+  var log = CC.logSiswa(uid).filter(function (r) { return r.status !== 'selesai'; }).sort(function (a, b) { return String(a.tgl_ulang_berikutnya).localeCompare(String(b.tgl_ulang_berikutnya)); });
+  var remedialPool = log.map(function (r) { return ps[r.id_soal]; }).filter(function (q) { return q && q.status === 'terbit' && cocokKomp(q); });
+  var dueIds = {}; log.forEach(function (r) { if (r.tgl_ulang_berikutnya && r.tgl_ulang_berikutnya <= hari) dueIds[r.id_soal] = 1; });
+  var dikuasai = {}; Object.keys(progres).forEach(function (id) { if (progres[id].status_penguasaan === 'sudah' || progres[id].status_penguasaan === 'ulang') dikuasai[id] = 1; });
+  var reviewPool = semua.filter(function (q) { return q.id_bab && dikuasai[q.id_bab] && cocokKomp(q); });
+  var materiPool;
+  if (o.id_bab) materiPool = semua.filter(function (q) { return q.id_bab === o.id_bab; });
+  else materiPool = semua.filter(function (q) { return q.level === lvl && cocokKomp(q); });
+  var hasil = [], asal = {};
+  function masuk(arr, kode) { arr.forEach(function (q) { hasil.push(q); asal[q.id] = kode; }); }
+  if (o.mode === 'remedial') {
+    var due = remedialPool.filter(function (q) { return dueIds[q.id]; });
+    masuk(CC.pilihDari(due, n, profil, sudah, terakhir, 0), 'r');
+    masuk(CC.pilihDari(remedialPool, n - hasil.length, profil, sudah, terakhir, 0), 'r');
+  } else if (o.mode === 'review') {
+    masuk(CC.pilihDari(remedialPool.filter(function (q) { return dueIds[q.id]; }), Math.ceil(n / 2), profil, sudah, terakhir, 0), 'r');
+    masuk(CC.pilihDari(reviewPool, n - hasil.length, profil, sudah, terakhir, batas), 'v');
+  } else if (o.mode === 'murni') {
+    masuk(CC.pilihDari(materiPool, n, profil, sudah, terakhir, batas), 'm');
+  } else {
+    var k = CC.setDaftar('KOMPOSISI_SOAL').map(Number), nR = Math.round(n * (k[1] || 25) / 100), nV = Math.round(n * (k[2] || 15) / 100);
+    masuk(CC.pilihDari(remedialPool, nR, profil, sudah, terakhir, 0), 'r');
+    masuk(CC.pilihDari(reviewPool, nV, profil, sudah, terakhir, batas), 'v');
+    masuk(CC.pilihDari(materiPool, n - hasil.length, profil, sudah, terakhir, batas), 'm');
+  }
+  if (hasil.length < n && o.mode !== 'remedial') {
+    var cadangan = semua.filter(function (q) { return CC.levelIdx(q.level) <= CC.levelIdx(lvl) && cocokKomp(q) && (!o.id_bab || q.id_bab === o.id_bab || (CC.petaBab()[o.id_bab] && q.kompetensi === CC.petaBab()[o.id_bab].kompetensi_utama && q.level === CC.petaBab()[o.id_bab].level)); });
+    masuk(CC.pilihDari(cadangan, n - hasil.length, profil, sudah, terakhir, batas), 'm');
+  }
+  return { soal: CC.u.acak(hasil), asal: asal, jalur: jalur };
+};
+CC.rencanaSimulasi = function (target) {
+  var str = CC.setJson('STRUKTUR_SIMULASI')[target]; if (!str) throw CC.tolak('Target simulasi tidak dikenal.');
+  var lvT = target === 'JFT' ? 'N4' : target, idxT = CC.levelIdx(lvT), sudah = {}, soal = [], bagian = [];
+  str.bagian.forEach(function (bg) {
+    var c = CC.soalTerbit().filter(function (q) { return bg.komp.indexOf(q.kompetensi) >= 0 && CC.levelIdx(q.level) <= idxT && CC.levelIdx(q.level) >= 1 && !sudah[q.id] && (target !== 'JFT' || q.tag_ujian !== 'JLPT' || q.kompetensi !== 'kanji'); });
+    c = CC.u.acak(c).sort(function (a, b) { return (a.level === lvT ? 0 : 1) - (b.level === lvT ? 0 : 1); });
+    var pilih = c.slice(0, bg.soal).sort(function (a, b) { return CC.u.num(a.tingkat_kesulitan) - CC.u.num(b.tingkat_kesulitan); });
+    pilih.forEach(function (q) { sudah[q.id] = 1; });
+    bagian.push({ id: bg.id, judul: bg.judul, menit: bg.menit, grup: bg.grup || '', mulai: soal.length, jumlah: pilih.length, rencana: bg.soal });
+    soal = soal.concat(pilih);
+  });
+  return { judul: str.judul, soal: soal, bagian: bagian, menit: str.bagian.reduce(function (a, b) { return a + b.menit; }, 0) };
+};
+
+/* ---------- Mulai sesi latihan/ujian (status disimpan dalam token bertanda tangan) */
+CC.daftar('sesi.mulai', { roles: ['siswa', 'admin'], tulis: true, fn: function (ctx, p) {
+  var uid = ctx.u.id, jenis = String(p.jenis || 'latihan'), pb = CC.petaBab(), hasil, judul = CC.JENIS_SESI[jenis] || 'Latihan', bagian = null, batas = 0, idBab = p.id_bab || '';
+  if (!CC.JENIS_SESI[jenis] || jenis === 'placement') throw CC.tolak('Jenis sesi tidak dikenal.');
+  if (jenis === 'simulasi') {
+    var target = String(p.target || 'N5').toUpperCase(), r = CC.rencanaSimulasi(target);
+    if (r.soal.length < 5) throw CC.tolak('Bank soal untuk simulasi ' + CC.TARGET[target] + ' belum cukup. Admin perlu menambah soal.');
+    hasil = { soal: r.soal, asal: {} }; judul = r.judul; bagian = r.bagian; batas = r.menit * 60; p.target = target;
+  } else if (jenis === 'evaluasi' || jenis === 'retensi' || jenis === 'latihan') {
+    var b = pb[idBab]; if (!b) throw CC.tolak('Bab tidak ditemukan.');
+    if (jenis !== 'retensi' && ctx.u.peran !== 'admin') {
+      var stJ = CC.statusJalur(uid), x = stJ.daftar.filter(function (d) { return d.id === idBab; })[0];
+      if (x && (x.st === 'terkunci' || x.st === 'segera')) throw CC.tolak('Bab ini masih terkunci. Selesaikan bab sebelumnya dulu.');
+    }
+    var nn = jenis === 'evaluasi' ? CC.setNum('JUMLAH_SOAL_EVALUASI') : jenis === 'retensi' ? CC.setNum('JUMLAH_SOAL_RETENSI') : (p.jumlah || CC.setNum('JUMLAH_SOAL_LATIHAN'));
+    hasil = CC.rencanaSoal(uid, { id_bab: idBab, jumlah: nn, mode: jenis === 'latihan' ? 'campur' : 'murni' });
+    judul = CC.JENIS_SESI[jenis] + ' · ' + b.judul_bab;
+    if (jenis === 'evaluasi') batas = Math.max(5, hasil.soal.length) * 90;
+  } else if (jenis === 'bagian') {
+    var bg = CC.BAGIAN_PRAKTIK.filter(function (x) { return x.id === p.bagian; })[0]; if (!bg) throw CC.tolak('Bagian ujian tidak dikenal.');
+    var tg = String(p.target || '').toUpperCase(), jl = CC.jalurSiswa(uid), cur = jl ? (jl.level_saat_ini || 'N0') : 'N0';
+    var lvl = (tg === 'N5' || tg === 'N4' || tg === 'N3') ? tg : ((cur === 'N0' && bg.id !== 'moji_goi') ? 'N5' : cur);
+    if (tg === 'JFT' && CC.levelIdx(lvl) > CC.levelIdx('N4')) lvl = 'N4';
+    hasil = CC.rencanaSoal(uid, { komp: bg.komp, level: lvl, jumlah: p.jumlah || CC.setNum('JUMLAH_SOAL_LATIHAN'), mode: 'campur' });
+    judul = 'Latihan ' + bg.judul;
+  } else {
+    hasil = CC.rencanaSoal(uid, { mode: jenis, jumlah: p.jumlah || CC.setNum('JUMLAH_SOAL_LATIHAN'), komp: p.kompetensi ? [p.kompetensi] : null });
+    if (!hasil.soal.length) throw CC.tolak(jenis === 'remedial' ? 'Tidak ada soal remedial aktif. Bagus!' : 'Belum ada soal untuk direview.');
+  }
+  if (!hasil.soal.length) throw CC.tolak('Soal untuk sesi ini belum tersedia.');
+  var idU = CC.id('UJN'), hari = CC.u.hari(), now = CC.u.waktu(), denganKunci = !!CC.SESI_DENGAN_KUNCI[jenis];
+  /* catat soal yang diberikan (anti-ulang 7 hari) */
+  var j = CC.jalurSiswa(uid);
+  if (j) {
+    var tr = j.terakhir || {}, batasTgl = CC.u.tambahHari(hari, -CC.setNum('NO_ULANG_HARI'));
+    Object.keys(tr).forEach(function (k) { if (tr[k] < batasTgl) delete tr[k]; });
+    hasil.soal.forEach(function (q) { tr[q.id] = hari; });
+    CC.ubah('JalurBelajar', uid, { soal_terakhir: JSON.stringify(tr) });
+  }
+  var asalLabel = { m: 'materi', r: 'remedial', v: 'review' };
+  CC.tambahBanyak('SoalSiswa', hasil.soal.map(function (q, i) { return { id: idU + '-' + (i + 1), id_siswa: uid, id_soal: q.id, tgl_diberikan: now, asal: asalLabel[hasil.asal[q.id]] || jenis, status: 'diberikan' }; }));
+  var st = { i: idU, u: uid, j: jenis, b: idBab, g: p.target || '', q: hasil.soal.map(function (q) { return q.id; }), a: hasil.soal.map(function (q) { return hasil.asal[q.id] || 'm'; }).join(''), m: CC.env.now().getTime(), d: batas };
+  if (bagian) st.bg = bagian.map(function (x) { return [x.id, x.mulai, x.jumlah, x.grup]; });
+  return {
+    sesi: CC.tanda(st), id: idU, jenis: jenis, judul: judul, id_bab: idBab, target: p.target || '', umpan_balik: denganKunci, batas_detik: batas, bagian: bagian,
+    soal: hasil.soal.map(function (q) { return CC.soalKlien(q, denganKunci); }),
+    komposisi: { materi: st.a.split('m').length - 1, remedial: st.a.split('r').length - 1, review: st.a.split('v').length - 1 }
+  };
+} });
+
+/* ---------- Skor simulasi & kesiapan ujian (perkiraan, bukan skor resmi) */
+CC.skorSimulasi = function (target, perBagian) {
+  var amb = CC.setJson('AMBANG_UJIAN')[target] || {}, totB = 0, totN = 0;
+  perBagian.forEach(function (b) { totB += b.benar; totN += b.total; });
+  if (target === 'JFT') {
+    var skala = amb.skala || [10, 250], skor = Math.round(skala[0] + (skala[1] - skala[0]) * (totN ? totB / totN : 0)), label = 'Di bawah A1';
+    (amb.level || []).forEach(function (l) { if (skor >= l.min) label = l.label; });
+    return { skor: skor, maks: skala[1], lulus: skor >= (amb.lulus || 200), label: label, grup: [] };
+  }
+  var grup = [], total = 0, semuaLulus = true;
+  Object.keys(amb.grup || {}).forEach(function (g) {
+    var bb = perBagian.filter(function (b) { return b.grup === g; }), b = 0, n = 0;
+    bb.forEach(function (x) { b += x.benar; n += x.total; });
+    var s = Math.round((n ? b / n : 0) * amb.grup[g].maks), lulus = s >= amb.grup[g].min;
+    if (!lulus) semuaLulus = false; total += s;
+    grup.push({ id: g, label: { gengo: 'Pengetahuan bahasa' + (target === 'N3' ? '' : ' + Bacaan'), dokkai: 'Bacaan', choukai: 'Mendengarkan' }[g], skor: s, maks: amb.grup[g].maks, min: amb.grup[g].min, lulus: lulus });
+  });
+  return { skor: total, maks: 180, lulus: semuaLulus && total >= amb.total, label: total >= amb.total ? 'Di atas ambang' : 'Di bawah ambang', ambang: amb.total, grup: grup };
+};
+CC.kesiapan = function (stat, target) {
+  var sims = stat.simulasi.filter(function (s) { return s.g === target; }).slice(-3);
+  if (!sims.length) return { status: 'Belum', ket: 'Belum ada simulasi. Kerjakan minimal 3 simulasi.', jumlah: 0 };
+  var lulus = sims.filter(function (s) { return s.l; }).length, rata = Math.round(CC.u.rata(sims.map(function (s) { return s.p; })));
+  var status = (lulus === 3) ? 'Siap' : (lulus >= 1 || rata >= 70) ? 'Hampir' : 'Belum';
+  return { status: status, ket: lulus + ' dari ' + sims.length + ' simulasi terakhir di atas ambang. Rata-rata benar ' + rata + '%.', jumlah: sims.length, rata: rata };
+};
+
+/* ---------- Selesai sesi: koreksi, SRS, profil, progres, statistik */
+CC.daftar('sesi.selesai', { roles: ['siswa', 'admin'], tulis: true, fn: function (ctx, p) {
+  var st = CC.bacaTanda(p.sesi); if (!st || st.u !== ctx.u.id) throw CC.tolak('Sesi tidak valid. Mulai ulang latihan.');
+  var kunciCache = 'sesi_' + st.i, lama = CC.env.cache.get(kunciCache);
+  if (lama) return JSON.parse(lama);
+  var uid = ctx.u.id, ps = CC.petaSoal(), now = CC.u.waktu(), hari = CC.u.hari(), jw = {};
+  (p.jawaban || []).forEach(function (x) { if (x && x.id) jw[x.id] = x; });
+  var lewatWaktu = st.d && (CC.env.now().getTime() - st.m) > (st.d + 300) * 1000;
+  var interval = CC.setDaftar('SRS_INTERVAL').map(Number), naik = CC.setNum('NAIK_BENAR'), turun = CC.setNum('TURUN_SALAH');
+  var profil = CC.profil(uid), logPeta = CC.peta(CC.logSiswa(uid), 'id_soal'), perK = {}, detail = [], benarTot = 0, dibantu = false, baruSelesai = 0;
+  var jawabRows = [];
+  st.q.forEach(function (id, i) {
+    var q = ps[id]; if (!q) return;
+    var x = jw[id] || {}, ans = x.j === undefined || x.j === null ? '' : String(x.j), benar = ans !== '' && ans === String(q.kunci_jawaban), bantu = !!x.d && !!CC.SESI_DENGAN_KUNCI[st.j];
+    if (bantu) dibantu = true;
+    if (benar) benarTot++;
+    var k = q.kompetensi, pk = perK[k] = perK[k] || { b: 0, n: 0, bm: 0, nm: 0 };
+    pk.n++; if (benar) pk.b++;
+    if (!bantu) { pk.nm++; if (benar) pk.bm++; }
+    detail.push({ id: id, j: ans, kunci: String(q.kunci_jawaban), benar: benar, jelas: q.penjelasan || '', k: k });
+    jawabRows.push({ id: st.i + '-' + (i + 1), id_ujian: st.i, id_siswa: uid, id_soal: id, jawaban_siswa: ans, benar: benar ? 'true' : 'false', waktu_detik: CC.u.num(x.w), mode: bantu ? 'dibantu' : 'mandiri', kompetensi: k, tgl: now });
+    /* spaced repetition */
+    var lg = logPeta[id], lid = uid + '|' + id;
+    if (!benar) {
+      CC.simpanBaris('LogKesalahan', lid, { id_siswa: uid, id_soal: id, kompetensi: k, jumlah_salah: (lg ? CC.u.num(lg.jumlah_salah) : 0) + 1, interval_ke: 0, tgl_ulang_berikutnya: CC.u.tambahHari(hari, interval[0] || 1), status: 'aktif', tgl_update: now });
+    } else if (lg && lg.status !== 'selesai' && !bantu) {
+      var ik = CC.u.num(lg.interval_ke) + 1;
+      if (ik >= interval.length) { CC.ubah('LogKesalahan', lid, { interval_ke: ik, status: 'selesai', tgl_update: now }); baruSelesai++; }
+      else CC.ubah('LogKesalahan', lid, { interval_ke: ik, tgl_ulang_berikutnya: CC.u.tambahHari(hari, interval[ik]), tgl_update: now });
+    }
+    /* kesulitan adaptif (hanya jawaban mandiri) */
+    if (!bantu) {
+      var pr = profil[k] = profil[k] || { skor: 0, jumlah: 0, tingkat: 1, bb: 0, bs: 0 };
+      if (benar) { pr.bb++; pr.bs = 0; if (pr.bb >= naik) { pr.tingkat = Math.min(5, pr.tingkat + 1); pr.bb = 0; } }
+      else { pr.bs++; pr.bb = 0; if (pr.bs >= turun) { pr.tingkat = Math.max(1, pr.tingkat - 1); pr.bs = 0; } }
+    }
+  });
+  var total = detail.length, nilai = total ? Math.round(benarTot / total * 100) : 0;
+  /* profil kemampuan: sesi terbaru berbobot 60% */
+  Object.keys(perK).forEach(function (k) {
+    var pk = perK[k], pr = profil[k]; if (!pr) return;
+    if (pk.nm > 0) { var s = pk.bm / pk.nm * 100; pr.skor = pr.jumlah > 0 ? Math.round(0.6 * s + 0.4 * pr.skor) : Math.round(s); pr.jumlah += pk.nm; }
+    CC.simpanBaris('ProfilKemampuan', uid + '|' + k, { id_siswa: uid, kompetensi: k, skor: pr.skor, jumlah_data: pr.jumlah, tingkat: pr.tingkat, beruntun_benar: pr.bb, beruntun_salah: pr.bs, tgl_update: now });
+  });
+  /* progres bab */
+  var ambang = CC.setNum('AMBANG_LULUS'), status = 'selesai', naikBab = null, pb = CC.petaBab();
+  if (st.b && pb[st.b]) {
+    var prg = CC.ambil('Progres', uid + '|' + st.b), tahap = prg ? CC.u.json(prg.tahap_selesai, []) : [], patch = { id_siswa: uid, id_bab: st.b, tgl_update: now };
+    var stSebelum = prg ? prg.status_penguasaan : 'belum';
+    if (st.j === 'evaluasi') {
+      var lulus = nilai >= ambang && !lewatWaktu;
+      patch.nilai_evaluasi = nilai; patch.status_penguasaan = lulus ? 'sudah' : (stSebelum === 'sudah' ? 'sudah' : 'belum');
+      if (lulus && tahap.indexOf('evaluasi') < 0) tahap.push('evaluasi');
+      if (!lulus && tahap.indexOf('remedial') >= 0) tahap.splice(tahap.indexOf('remedial'), 1);
+      status = lulus ? 'lulus' : 'belum lulus';
+      if (lulus && stSebelum !== 'sudah') naikBab = { dari: st.b };
+    } else if (st.j === 'retensi') {
+      patch.nilai_retensi = nilai;
+      if (nilai < CC.setNum('AMBANG_RETENSI') && stSebelum === 'sudah') { patch.status_penguasaan = 'ulang'; status = 'dijadwalkan ulang'; }
+      else if (nilai >= ambang && stSebelum === 'ulang') { patch.status_penguasaan = 'sudah'; status = 'lulus'; }
+      else status = nilai >= CC.setNum('AMBANG_RETENSI') ? 'lulus' : 'belum lulus';
+    }
+    if (!patch.status_penguasaan) patch.status_penguasaan = stSebelum || 'belum';
+    patch.tahap_selesai = JSON.stringify(tahap); patch.tahap_terakhir = st.j;
+    patch.persen = CC.persenTahap(tahap, patch.status_penguasaan === 'sudah');
+    CC.simpanBaris('Progres', uid + '|' + st.b, patch);
+  }
+  if (st.j === 'retensi' && p.untuk_bab) {
+    var pg = CC.ambil('Progres', uid + '|' + p.untuk_bab), th = pg ? CC.u.json(pg.tahap_selesai, []) : [];
+    if (th.indexOf('retensi') < 0) th.push('retensi');
+    CC.simpanBaris('Progres', uid + '|' + p.untuk_bab, { id_siswa: uid, id_bab: p.untuk_bab, tahap_selesai: JSON.stringify(th), tahap_terakhir: 'retensi', persen: CC.persenTahap(th, pg && pg.status_penguasaan === 'sudah'), status_penguasaan: pg ? pg.status_penguasaan : 'belum', tgl_update: now });
+  }
+  /* simulasi */
+  var skorUjian = null, perBagian = [];
+  if (st.j === 'simulasi' && st.bg) {
+    st.bg.forEach(function (bg) {
+      var b = 0; for (var i = bg[1]; i < bg[1] + bg[2]; i++) if (detail[i] && detail[i].benar) b++;
+      perBagian.push({ id: bg[0], benar: b, total: bg[2], grup: bg[3], persen: bg[2] ? Math.round(b / bg[2] * 100) : 0 });
+    });
+    skorUjian = CC.skorSimulasi(st.g, perBagian);
+    status = skorUjian.lulus ? 'di atas ambang' : 'di bawah ambang';
+  }
+  var durasi = Math.max(1, Math.round(Math.min(CC.u.num(p.durasi, 0) || (CC.env.now().getTime() - st.m) / 1000, 4 * 3600) / 60));
+  CC.tambah('Ujian', { id: st.i, id_siswa: uid, id_bab: st.b, jenis: st.j, target: st.g, tgl_mulai: CC.u.waktu(new Date(st.m)), tgl_selesai: now, nilai: nilai, mode: dibantu ? 'dibantu' : 'mandiri', jumlah_soal: total, benar: benarTot, hasil_bagian: perBagian.length ? JSON.stringify({ bagian: perBagian, skor: skorUjian }) : '', level_hasil: '', durasi_detik: durasi * 60 });
+  CC.tambahBanyak('Jawaban', jawabRows);
+  /* statistik */
+  var s = CC.statSiswa(uid); CC.catatAktif(s, durasi);
+  var kDom = Object.keys(perK).sort(function (a, b) { return perK[b].n - perK[a].n; });
+  s.riwayat.push({ id: st.i, t: now, j: st.j, b: st.b, g: st.g, k: kDom.length === 1 ? kDom[0] : (kDom.length ? 'campur' : ''), n: nilai, m: dibantu ? 'dibantu' : 'mandiri', s: total - benarTot, d: durasi, st: status });
+  s.total_sesi++; s.total_soal += total; s.total_benar += benarTot; s.remedial_selesai += baruSelesai;
+  if (skorUjian) s.simulasi.push({ t: now, g: st.g, s: skorUjian.skor, p: nilai, l: skorUjian.lulus ? 1 : 0, b: perBagian.map(function (x) { return [x.id, x.persen]; }) });
+  CC.simpanStat(uid, s);
+  var jalurBaru = null;
+  if (naikBab || st.j === 'retensi') { jalurBaru = CC.perbaruiJalur(uid, {}); if (naikBab) { var sj = CC.statusJalur(uid, jalurBaru); naikBab.ke = sj.sekarang; naikBab.judul_ke = sj.sekarang ? pb[sj.sekarang].judul_bab : ''; } }
+  var res = {
+    id: st.i, jenis: st.j, nilai: nilai, benar: benarTot, total: total, status: status, mode: dibantu ? 'dibantu' : 'mandiri', ambang: ambang, lewat_waktu: !!lewatWaktu,
+    per_komp: Object.keys(perK).map(function (k) { return { k: k, label: CC.LABEL_KOMP[k] || k, benar: perK[k].b, total: perK[k].n, persen: Math.round(perK[k].b / perK[k].n * 100) }; }),
+    detail: detail, naik_bab: naikBab, remedial_selesai: baruSelesai, durasi_menit: durasi,
+    simulasi: skorUjian ? { skor: skorUjian, bagian: perBagian, kesiapan: CC.kesiapan(s, st.g), catatan: 'Perkiraan dari latihan, bukan skor resmi. Skor resmi JLPT/JFT-Basic memakai metode penskalaan (equating).' } : null
+  };
+  CC.env.cache.put(kunciCache, JSON.stringify(res), 21600);
+  return res;
+} });
+
+/* ---------- Detail bab untuk halaman belajar */
+CC.kanaBab = function (id) {
+  var S = CC.SEED, h = S.hira.split(''), k = S.kata.split(''), r = S.kanaDasar, out = [];
+  if (id === 'N0-01') for (var i = 0; i < 25; i++) out.push({ c: h[i], r: r[i] });
+  if (id === 'N0-02') { for (var j = 25; j < h.length; j++) out.push({ c: h[j], r: r[j] }); S.dakuten.hira.split('').forEach(function (c, x) { out.push({ c: c, r: S.dakuten.romaji[x] }); }); S.yoon.hira.forEach(function (c, x) { out.push({ c: c, r: S.yoon.romaji[x] }); }); }
+  if (id === 'N0-03') { k.forEach(function (c, x) { out.push({ c: c, r: r[x] }); }); S.dakuten.kata.split('').forEach(function (c, x) { out.push({ c: c, r: S.dakuten.romaji[x] }); }); }
+  return out;
+};
+CC.tahapBab = function (b, isi) {
+  var ada = { retensi: !!isi.sebelumnya, pengantar: true, kotoba: isi.kosakata.length > 0 || isi.kana.length > 0 || isi.kanji.length > 0, bunpou: isi.bunpou.length > 0, kaiwa: b.level !== 'N0' && b.jenis_bab !== 'pelengkap', choukai_dokkai: isi.audio.length > 0 || isi.bacaan.length > 0, evaluasi: true, remedial: true };
+  return CC.TAHAP.filter(function (t) { return ada[t.id]; });
+};
+CC.daftar('bab.detail', { roles: ['siswa', 'admin'], fn: function (ctx, p) {
+  var uid = CC.siswaId(ctx, p), b = CC.petaBab()[p.id_bab]; if (!b) throw CC.galat('NOT_FOUND', 'Bab tidak ditemukan.');
+  var stJ = CC.statusJalur(uid), info = stJ.daftar.filter(function (x) { return x.id === b.id; })[0], st = info ? info.st : (b.status_terbit === 'terbit' ? 'sekarang' : 'segera');
+  if (ctx.u.peran !== 'admin' && (st === 'terkunci' || st === 'segera')) throw CC.galat('FORBIDDEN', st === 'segera' ? 'Bab ini belum diterbitkan.' : 'Bab ini masih terkunci. Selesaikan bab sebelumnya dulu.');
+  var milik = function (r) { return r.id_bab === b.id && (r.status_validasi === 'terbit' || r.status_validasi === ''); };
+  var idx = stJ.daftar.map(function (x) { return x.id; }).indexOf(b.id), sebelumnya = null;
+  for (var i = idx - 1; i >= 0; i--) { var d = stJ.daftar[i]; if (d.st === 'dikuasai' || d.st === 'ulang') { sebelumnya = { id: d.id, judul: d.b.judul_bab }; break; } }
+  var isi = {
+    kosakata: CC.cari('Kosakata', milik).map(function (k) { return { id: k.id, kata: k.kata, baca: k.baca, romaji: k.romaji, arti: k.arti_id, jenis: k.jenis_kata, contoh: k.contoh_kalimat }; }),
+    kanji: CC.cari('Kanji', milik).map(function (k) { return { id: k.id, kanji: k.kanji, kun: k.kunyomi, on: k.onyomi, arti: k.arti_id, contoh: k.contoh_kata }; }),
+    bunpou: CC.cari('PolaBunpou', milik).map(function (k) { return { id: k.id, pola: k.pola, arti: k.arti_id, jelas: k.penjelasan, contoh: k.contoh_kalimat }; }),
+    bacaan: CC.cari('Bacaan', milik).map(function (k) { return { id: k.id, judul: k.judul, teks: k.teks, terjemahan: k.terjemahan, jenis: k.jenis }; }),
+    audio: CC.cari('Audio', milik).map(function (k) { return { id: k.id, judul: k.judul, url: CC.urlAudio(k.tautan_drive), tts: CC.polos(k.transkrip), transkrip: k.transkrip, durasi: CC.u.num(k.durasi_detik) }; }),
+    kana: CC.kanaBab(b.id), sebelumnya: sebelumnya
+  };
+  var pr = CC.ambil('Progres', uid + '|' + b.id);
+  return {
+    bab: { id: b.id, level: b.level, nomor: b.nomor_bab, judul: b.judul_bab, deskripsi: b.deskripsi, jenis: b.jenis_bab, komp: b.kompetensi_utama, acuan: b.acuan_minna, estimasi: CC.u.num(b.estimasi_menit, 45), target: b.target_ujian },
+    status: st, tahap: CC.tahapBab(b, isi), progres: pr ? { nilai: pr.nilai_evaluasi, status: pr.status_penguasaan, tahap: CC.u.json(pr.tahap_selesai, []), persen: CC.u.num(pr.persen), retensi: pr.nilai_retensi } : { tahap: [], persen: 0, status: 'belum' },
+    konten: CC.cari('Konten', function (k) { return k.id_bab === b.id; }).sort(function (a, c) { return CC.u.num(a.urutan) - CC.u.num(c.urutan); }).map(function (k) { return { id: k.id, tahap: k.tahap, jenis: k.jenis, judul: k.judul, tautan: k.tautan, isi: k.isi, durasi: CC.u.num(k.durasi_menit) }; }),
+    isi: isi, jumlah_soal: CC.soalTerbit().filter(function (q) { return q.id_bab === b.id; }).length
+  };
+} });
+CC.daftar('bab.tahap', { roles: ['siswa', 'admin'], tulis: true, fn: function (ctx, p) {
+  var uid = ctx.u.id, b = CC.petaBab()[p.id_bab]; if (!b) throw CC.tolak('Bab tidak ditemukan.');
+  var t = String(p.tahap || ''); if (!CC.TAHAP.some(function (x) { return x.id === t; })) throw CC.tolak('Tahap tidak dikenal.');
+  var pr = CC.ambil('Progres', uid + '|' + b.id), th = pr ? CC.u.json(pr.tahap_selesai, []) : [];
+  if (th.indexOf(t) < 0) th.push(t);
+  var sudah = pr && pr.status_penguasaan === 'sudah';
+  CC.simpanBaris('Progres', uid + '|' + b.id, { id_siswa: uid, id_bab: b.id, tahap_selesai: JSON.stringify(th), tahap_terakhir: t, persen: CC.persenTahap(th, sudah), status_penguasaan: pr ? pr.status_penguasaan : 'belum', tgl_update: CC.u.waktu() });
+  var menit = Math.max(0, Math.min(120, CC.u.num(p.menit)));
+  if (menit) { var s = CC.statSiswa(uid); CC.catatAktif(s, menit); CC.simpanStat(uid, s); }
+  return { tahap: th, persen: CC.persenTahap(th, sudah) };
+} });
+
+/* =====================================================================
+ * Logika_Auth — registrasi, login (sandi hash+salt), akses darurat,
+ * lupa sandi (tautan sekali pakai), boot satu panggilan, profil,
+ * dan kelola akun oleh admin.
+ * ===================================================================== */
+var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
+CC.A = CC.A || {}; CC.daftar = CC.daftar || function (n, d) { CC.A[n] = d; };
+
+CC.cariEmail = function (email) { email = String(email || '').toLowerCase(); return CC.cari('Pengguna', function (u) { return String(u.email).toLowerCase() === email; })[0] || null; };
+CC.uDarurat = function () { return { id: 'darurat', nama: 'Akses Darurat', email: 'darurat', peran: 'admin', status: 'aktif', no_wa: '' }; };
+CC.batasPercobaan = function (kunci) {
+  var c = CC.env.cache, k = 'gagal_' + CC.u.hash(kunci), n = Number(c.get(k) || 0);
+  if (n >= 5) throw CC.galat('RATE_LIMIT', 'Terlalu banyak percobaan gagal. Coba lagi 15 menit lagi.');
+  return { gagal: function () { c.put(k, String(n + 1), 900); }, reset: function () { c.remove(k); } };
+};
+
+CC.daftar('auth.register', { publik: true, tulis: true, fn: function (ctx, p) {
+  var nama = CC.u.teks(p.nama, 80), email = CC.u.email(p.email), wa = CC.u.hp(p.no_wa), sandi = String(p.sandi || ''), f = {};
+  if (nama.length < 2) f.nama = 'Nama wajib diisi';
+  if (!email) f.email = 'Email tidak valid';
+  if (!wa) f.no_wa = 'Nomor WhatsApp tidak valid (contoh 0812xxxx)';
+  if (sandi.length < 8) f.sandi = 'Minimal 8 karakter';
+  if (Object.keys(f).length) throw CC.tolak('Periksa kembali isian Anda.', f);
+  if (CC.cariEmail(email)) throw CC.tolak('Email sudah terdaftar. Silakan masuk.', { email: 'Sudah terdaftar' });
+  var salt = CC.env.acak(16), now = CC.u.waktu();
+  var u = CC.tambah('Pengguna', { id: CC.id('USR'), nama: nama, email: email, no_wa: wa, peran: 'siswa', status: 'aktif', tgl_daftar: now, hash_sandi: CC.env.hashSandi(sandi, salt), salt: salt, kontak_wali: CC.u.teks(p.kontak_wali, 120), tgl_login: now });
+  return { token: CC.buatToken(u), me: CC.publikUser(u) };
+} });
+
+CC.daftar('auth.login', { publik: true, tulis: true, fn: function (ctx, p) {
+  var email = String(p.email || '').trim().toLowerCase(), sandi = String(p.sandi || '');
+  if (!email || !sandi) throw CC.tolak('Isi email dan kata sandi.');
+  var batas = CC.batasPercobaan(email);
+  var R = CC.env.rahasia;
+  if (email === String(R.get('EMERGENCY_USER') || 'darurat') && R.get('EMERGENCY_PASS_HASH')) {
+    if (!CC.env.samaAman(CC.env.hashSandi(sandi, R.get('EMERGENCY_SALT')), R.get('EMERGENCY_PASS_HASH'))) { batas.gagal(); throw CC.galat('AUTH_FAILED', 'Email atau kata sandi salah.'); }
+    batas.reset(); var d = CC.uDarurat();
+    return { token: CC.buatToken(d), me: d };
+  }
+  var u = CC.cariEmail(email);
+  if (!u || !CC.env.samaAman(CC.env.hashSandi(sandi, u.salt), u.hash_sandi)) { batas.gagal(); throw CC.galat('AUTH_FAILED', 'Email atau kata sandi salah.'); }
+  if (u.status !== 'aktif') throw CC.galat('FORBIDDEN', 'Akun Anda dinonaktifkan. Hubungi admin.');
+  batas.reset();
+  CC.ubah('Pengguna', u.id, { tgl_login: CC.u.waktu() });
+  return { token: CC.buatToken(u), me: CC.publikUser(u) };
+} });
+
+CC.daftar('auth.lupa', { publik: true, fn: function (ctx, p) {
+  var email = CC.u.email(p.email), pesan = 'Bila email terdaftar, tautan atur ulang sandi sudah dikirim. Periksa kotak masuk dan folder spam.';
+  if (!email) throw CC.tolak('Email tidak valid.', { email: 'Email tidak valid' });
+  var c = CC.env.cache, kk = 'lupa_' + CC.u.hash(email), n = Number(c.get(kk) || 0);
+  if (n >= 3) return { pesan: pesan };
+  c.put(kk, String(n + 1), 3600);
+  var u = CC.cariEmail(email); if (!u || u.status !== 'aktif') return { pesan: pesan };
+  var token = CC.env.acak(40); c.put('reset_' + CC.u.hash(token), u.id, 3600);
+  var url = String(CC.set('APP_URL') || '').replace(/\/+$/, '');
+  var link = (url || '[alamat aplikasi]') + '/#/reset?t=' + token;
+  CC.env.kirim('email', u.email, 'Atur ulang kata sandi ' + CC.set('NAMA_LEMBAGA'), 'Halo ' + u.nama + ',\n\nKlik tautan berikut untuk membuat kata sandi baru (berlaku 1 jam, sekali pakai):\n' + link + '\n\nAbaikan email ini bila Anda tidak meminta.\n\n' + CC.set('NAMA_LEMBAGA'));
+  return { pesan: pesan, demo_tautan: CC.env.demo ? link : undefined };
+} });
+
+CC.daftar('auth.reset', { publik: true, tulis: true, fn: function (ctx, p) {
+  var token = String(p.token || ''), sandi = String(p.sandi || '');
+  if (sandi.length < 8) throw CC.tolak('Kata sandi minimal 8 karakter.', { sandi: 'Minimal 8 karakter' });
+  var k = 'reset_' + CC.u.hash(token), uid = CC.env.cache.get(k);
+  if (!token || !uid) throw CC.tolak('Tautan sudah kedaluwarsa atau sudah dipakai. Minta tautan baru.');
+  var u = CC.ambil('Pengguna', uid); if (!u) throw CC.tolak('Akun tidak ditemukan.');
+  var salt = CC.env.acak(16);
+  CC.ubah('Pengguna', uid, { salt: salt, hash_sandi: CC.env.hashSandi(sandi, salt) });
+  CC.env.cache.remove(k); CC.env.revoke(uid);
+  return { pesan: 'Kata sandi berhasil diganti. Silakan masuk.' };
+} });
+
+/* Boot: semua yang dibutuhkan kerangka aplikasi dalam satu panggilan */
+CC.daftar('auth.boot', { roles: ['siswa', 'admin'], fn: function (ctx) {
+  var u = ctx.u.id === 'darurat' ? CC.uDarurat() : CC.ambil('Pengguna', ctx.u.id);
+  if (!u || u.status !== 'aktif') throw CC.galat('AUTH_REQUIRED', 'Akun tidak aktif. Silakan masuk lagi.');
+  var setelan = {}; CC.SET_PUBLIK.forEach(function (k) { setelan[k] = CC.set(k); });
+  var hari = CC.u.hari(), out = { me: CC.publikUser(u) || u, lembaga: CC.set('NAMA_LEMBAGA'), setelan: setelan, versi: CC.VERSI, notif: [] };
+  if (u.peran === 'siswa') {
+    var j = CC.jalurSiswa(u.id), tg = CC.cari('Tagihan', function (t) { return t.id_siswa === u.id && (t.status === 'terbit' || t.status === 'menunggu_verifikasi'); });
+    var telat = tg.filter(function (t) { return t.status === 'terbit' && t.jatuh_tempo && t.jatuh_tempo < hari; }).length;
+    var due = CC.logSiswa(u.id).filter(function (r) { return r.status !== 'selesai' && r.tgl_ulang_berikutnya <= hari; }).length;
+    out.siswa = { onboarding: !!j, placement: !!(j && j.tgl_placement), level: j ? j.level_saat_ini : 'N0', target: j ? j.target_ujian : '', target_label: j ? CC.TARGET[j.target_ujian] : '', target_harian: j ? CC.u.num(j.target_harian) : 0, tagihan_aktif: tg.filter(function (t) { return t.status === 'terbit'; }).length, tagihan_terlambat: telat, review_hari_ini: due };
+    if (telat) out.notif.push({ jenis: 'bahaya', judul: telat + ' tagihan terlambat', teks: 'Segera lakukan pembayaran dan unggah bukti.', href: '#/tagihan' });
+    if (due) out.notif.push({ jenis: 'info', judul: due + ' soal siap direview', teks: 'Jadwal spaced repetition hari ini.', href: '#/latihan' });
+    if (j && !j.tgl_placement) out.notif.push({ jenis: 'info', judul: 'Placement test belum dikerjakan', teks: 'Kerjakan agar jalur belajar sesuai kemampuan.', href: '#/placement' });
+  } else {
+    var grup = {}; CC.cari('Pembayaran', function (x) { return x.status_verifikasi === 'menunggu'; }).forEach(function (x) { grup[x.grup_bayar] = 1; });
+    var nv = Object.keys(grup).length, ns = CC.cari('BankSoal', function (q) { return q.status === 'menunggu_validasi'; }).length;
+    out.admin = { verifikasi: nv, soal_validasi: ns, siswa_aktif: CC.cari('Pengguna', function (x) { return x.peran === 'siswa' && x.status === 'aktif'; }).length };
+    if (nv) out.notif.push({ jenis: 'peringatan', judul: nv + ' bukti bayar menunggu verifikasi', teks: 'Verifikasi dengan satu klik.', href: '#/admin/tagihan' });
+    if (ns) out.notif.push({ jenis: 'info', judul: ns + ' soal menunggu validasi', teks: 'Soal buatan AI wajib divalidasi sebelum terbit.', href: '#/admin/soal' });
+    if (ctx.u.id === 'darurat') out.notif.push({ jenis: 'peringatan', judul: 'Anda masuk dengan akses darurat', teks: 'Buat akun admin pribadi di menu Pengguna, lalu pakai akun itu.', href: '#/admin/siswa' });
+  }
+  return out;
+} });
+
+CC.daftar('auth.profil', { roles: ['siswa', 'admin'], tulis: true, fn: function (ctx, p) {
+  if (ctx.u.id === 'darurat') throw CC.tolak('Akun darurat tidak punya profil. Buat akun admin pribadi.');
+  var u = CC.ambil('Pengguna', ctx.u.id); if (!u) throw CC.galat('AUTH_REQUIRED', 'Akun tidak ditemukan.');
+  var patch = {}, f = {};
+  if (p.nama !== undefined) { patch.nama = CC.u.teks(p.nama, 80); if (patch.nama.length < 2) f.nama = 'Nama wajib diisi'; }
+  if (p.no_wa !== undefined) { patch.no_wa = CC.u.hp(p.no_wa); if (!patch.no_wa) f.no_wa = 'Nomor tidak valid'; }
+  if (p.kontak_wali !== undefined) patch.kontak_wali = CC.u.teks(p.kontak_wali, 120);
+  if (p.sandi_baru) {
+    if (!CC.env.samaAman(CC.env.hashSandi(String(p.sandi_lama || ''), u.salt), u.hash_sandi)) f.sandi_lama = 'Sandi lama salah';
+    if (String(p.sandi_baru).length < 8) f.sandi_baru = 'Minimal 8 karakter';
+    if (!f.sandi_lama && !f.sandi_baru) { patch.salt = CC.env.acak(16); patch.hash_sandi = CC.env.hashSandi(String(p.sandi_baru), patch.salt); }
+  }
+  if (Object.keys(f).length) throw CC.tolak('Periksa kembali isian.', f);
+  var baru = CC.ubah('Pengguna', u.id, patch), res = { me: CC.publikUser(baru) };
+  if (patch.hash_sandi) { CC.env.revoke(u.id); res.token = CC.buatToken(baru); }
+  return res;
+} });
+
+/* ---------- Kelola pengguna (admin) */
+CC.daftar('admin.pengguna.list', { roles: ['admin'], fn: function (ctx, p) {
+  var jalur = CC.peta(CC.semua('JalurBelajar')), stat = CC.peta(CC.semua('Statistik')), hari = CC.u.hari();
+  var tunggak = {}; CC.semua('Tagihan').forEach(function (t) { if (t.status === 'terbit' && t.jatuh_tempo < hari) tunggak[t.id_siswa] = (tunggak[t.id_siswa] || 0) + CC.u.num(t.jumlah); });
+  return CC.semua('Pengguna').filter(function (u) { return !p.peran || u.peran === p.peran; }).map(function (u) {
+    var j = jalur[u.id], s = stat[u.id];
+    var o = CC.publikUser(u); o.tgl_login = u.tgl_login;
+    if (u.peran === 'siswa') { o.level = j ? j.level_saat_ini : '-'; o.target = j ? CC.TARGET[j.target_ujian] : '-'; o.placement = !!(j && j.tgl_placement); o.sesi = s ? CC.u.num(s.total_sesi) : 0; o.aktif_terakhir = s ? s.tgl_aktif_terakhir : ''; o.tunggakan = tunggak[u.id] || 0; }
+    return o;
+  }).sort(function (a, b) { return String(a.nama).localeCompare(String(b.nama)); });
+} });
+CC.daftar('admin.pengguna.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var f = {}, nama = CC.u.teks(p.nama, 80), email = CC.u.email(p.email), wa = p.no_wa ? CC.u.hp(p.no_wa) : '', peran = p.peran === 'admin' ? 'admin' : 'siswa';
+  if (nama.length < 2) f.nama = 'Nama wajib diisi'; if (!email) f.email = 'Email tidak valid'; if (p.no_wa && !wa) f.no_wa = 'Nomor tidak valid';
+  var ada = CC.cariEmail(email); if (ada && ada.id !== p.id) f.email = 'Email sudah dipakai';
+  if (Object.keys(f).length) throw CC.tolak('Periksa kembali isian.', f);
+  var patch = { nama: nama, email: email, no_wa: wa, peran: peran, status: p.status === 'nonaktif' ? 'nonaktif' : 'aktif', kontak_wali: CC.u.teks(p.kontak_wali, 120), biaya_bulanan: p.biaya_bulanan === '' || p.biaya_bulanan === undefined ? '' : CC.u.num(p.biaya_bulanan), catatan: CC.u.teks(p.catatan, 300) };
+  var sandiAwal = '';
+  if (p.id) {
+    var u = CC.ambil('Pengguna', p.id); if (!u) throw CC.tolak('Pengguna tidak ditemukan.');
+    if (p.id === ctx.u.id && patch.status === 'nonaktif') throw CC.tolak('Tidak bisa menonaktifkan akun sendiri.');
+    CC.ubah('Pengguna', p.id, patch);
+    if (patch.status === 'nonaktif' || patch.peran !== u.peran) CC.env.revoke(p.id);
+    return { id: p.id };
+  }
+  sandiAwal = CC.env.acak(10); var salt = CC.env.acak(16);
+  patch.id = CC.id('USR'); patch.salt = salt; patch.hash_sandi = CC.env.hashSandi(sandiAwal, salt); patch.tgl_daftar = CC.u.waktu();
+  CC.tambah('Pengguna', patch);
+  return { id: patch.id, sandi_awal: sandiAwal };
+} });
+CC.daftar('admin.pengguna.resetSandi', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var u = CC.ambil('Pengguna', p.id); if (!u) throw CC.tolak('Pengguna tidak ditemukan.');
+  var s = CC.env.acak(10), salt = CC.env.acak(16);
+  CC.ubah('Pengguna', u.id, { salt: salt, hash_sandi: CC.env.hashSandi(s, salt) }); CC.env.revoke(u.id);
+  return { sandi_baru: s };
+} });
+
+/* ---------- Antrean notifikasi (dikirim di luar lock oleh notif.kuras / pemicu) */
+CC.antreNotif = function (o) {
+  if (String(CC.set('NOTIF_AKTIF')) !== '1' && o.jenis !== 'kwitansi' && o.jenis !== 'verifikasi') return 0;
+  var kanal = o.kanal ? [o.kanal] : CC.setDaftar('KANAL_NOTIF'), u = CC.ambil('Pengguna', o.id_siswa), n = 0;
+  if (!u) return 0;
+  var ada = {}; if (o.kunci) CC.semua('Notifikasi').forEach(function (r) { if (r.kunci) ada[r.kunci] = 1; });
+  kanal.forEach(function (k) {
+    var tujuan = k === 'wa' ? u.no_wa : u.email; if (!tujuan) return;
+    var kunci = o.kunci ? o.kunci + '|' + k : ''; if (kunci && ada[kunci]) return;
+    CC.tambah('Notifikasi', { id: CC.id('NTF'), id_siswa: u.id, kanal: k, jenis: o.jenis, kunci: kunci, tujuan: tujuan, subjek: o.subjek || CC.set('NAMA_LEMBAGA'), pesan: o.pesan, waktu_antri: CC.u.waktu(), status: 'antri', percobaan: 0 });
+    n++;
+  });
+  if (n && CC.env.antre) CC.env.antre(n);
+  return n;
+};
+CC.daftar('notif.kuras', { roles: ['siswa', 'admin'], kunciSendiri: true, fn: function () { return CC.kurasNotif(15); } });
+CC.kurasNotif = function (maks) {
+  var c = CC.env.cache; if (c.get('kuras_jalan')) return { dikirim: 0, lewati: true };
+  c.put('kuras_jalan', '1', 120);
+  try {
+    var antri = CC.cari('Notifikasi', function (r) { return r.status === 'antri' && CC.u.num(r.percobaan) < 3; }).slice(0, maks || 15), hasil = [];
+    antri.forEach(function (r) {
+      var res; try { res = CC.env.kirim(r.kanal, r.tujuan, r.subjek, r.pesan); } catch (e) { res = { ok: false, galat: String(e.message || e) }; }
+      hasil.push({ id: r.id, ok: !!(res && res.ok), galat: res && res.galat ? String(res.galat).slice(0, 200) : '', percobaan: CC.u.num(r.percobaan) + 1 });
+    });
+    if (hasil.length) CC.tulis(function () {
+      hasil.forEach(function (h) { CC.ubah('Notifikasi', h.id, { status: h.ok ? 'terkirim' : (h.percobaan >= 3 ? 'gagal' : 'antri'), waktu_kirim: CC.u.waktu(), percobaan: h.percobaan, galat: h.galat }); });
+    });
+    return { dikirim: hasil.filter(function (h) { return h.ok; }).length, gagal: hasil.filter(function (h) { return !h.ok; }).length };
+  } finally { c.remove('kuras_jalan'); }
+};
+CC.daftar('admin.notif.list', { roles: ['admin'], fn: function (ctx, p) {
+  var nama = {}; CC.semua('Pengguna').forEach(function (u) { nama[u.id] = u.nama; });
+  return CC.semua('Notifikasi').slice(-300).reverse().map(function (r) { return { id: r.id, nama: nama[r.id_siswa] || r.id_siswa, kanal: r.kanal, jenis: r.jenis, waktu: r.waktu_kirim || r.waktu_antri, status: r.status, galat: r.galat, pesan: r.pesan }; });
+} });
+CC.daftar('admin.notif.ulang', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var r = CC.ambil('Notifikasi', p.id); if (!r) throw CC.tolak('Notifikasi tidak ditemukan.');
+  CC.ubah('Notifikasi', r.id, { status: 'antri', percobaan: 0, galat: '' }); if (CC.env.antre) CC.env.antre(1);
+  return { ok: true };
+} });
+
+/* =====================================================================
+ * Logika_Ringkasan — dashboard siswa, jalur belajar, latihan per bagian,
+ * jadwal, laporan perkembangan (grafik + tabel), dan ekspor PDF.
+ * ===================================================================== */
+var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
+CC.A = CC.A || {}; CC.daftar = CC.daftar || function (n, d) { CC.A[n] = d; };
+CC.STRATEGI = {
+  hiragana: 'Baca 10 hiragana dengan suara keras, lalu tulis ulang tanpa melihat.',
+  katakana: 'Latih katakana lewat kata serapan: nama makanan dan negara.',
+  kotoba: 'Ulangi kartu kotoba 10 menit, ucapkan, lalu buat satu kalimat tiap kata.',
+  bunpou: 'Fokus partikel は・が・を・に. Kerjakan 10 soal isian lalu baca penjelasannya.',
+  kanji: 'Pelajari 5 kanji per hari: bacaan kun, on, dan satu contoh kata.',
+  dokkai: 'Baca satu pengumuman pendek. Tandai kata kerja, waktu, dan tempat.',
+  choukai: 'Dengarkan dialog dua kali: pertama inti, kedua detail angka dan tempat.',
+  situasi: 'Latih ungkapan konbini, stasiun, dan klinik dengan bermain peran.'
+};
+CC.KOMP_LEVEL = { N0: ['hiragana', 'katakana', 'kotoba'], N5: ['kotoba', 'bunpou', 'kanji', 'choukai', 'dokkai', 'situasi'], N4: ['kotoba', 'bunpou', 'kanji', 'choukai', 'dokkai', 'situasi'], N3: ['kotoba', 'bunpou', 'kanji', 'choukai', 'dokkai'] };
+CC.HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+CC.rencanaMingguan = function (level, target, profil, menitHarian) {
+  var komp = CC.KOMP_LEVEL[level] || CC.KOMP_LEVEL.N5, bobot = CC.BOBOT[target] || CC.BOBOT.UMUM;
+  komp = komp.filter(function (k) { return (bobot[k] || 1) >= 0.5; });
+  var w = komp.map(function (k) { return (bobot[k] || 1) * (1 + (100 - CC.skorKomp(profil, k)) / 100); }), tw = w.reduce(function (a, b) { return a + b; }, 0) || 1;
+  var total = (Number(menitHarian) || 25) * 7;
+  return komp.map(function (k, i) { return { k: k, label: CC.LABEL_KOMP[k], jam: Math.max(0.5, Math.round(total * w[i] / tw / 30) / 2) }; });
+};
+CC.jadwalHariIni = function (uid, j, stJ, log, progres) {
+  var jam = String(j.jam_belajar || CC.set('JAM_BELAJAR')), hm = jam.split(':'), m0 = (+hm[0] || 19) * 60 + (+hm[1] || 0), hari = CC.u.hari(), item = [];
+  var due = log.filter(function (r) { return r.status !== 'selesai' && r.tgl_ulang_berikutnya <= hari; });
+  var cur = stJ.sekarang ? CC.petaBab()[stJ.sekarang] : null, pr = cur ? progres[cur.id] : null, th = pr ? pr.tahap : [];
+  function tambah(judul, ikon, href, menit) { var h = Math.floor(m0 / 60) % 24, mm = m0 % 60; item.push({ judul: judul, ikon: ikon, href: href, jam: CC.u.pad(h) + ':' + CC.u.pad(mm) }); m0 += menit; }
+  if (due.length) tambah('Review ' + due.length + ' soal (spaced repetition)', 'repeat', '#/kerjakan?jenis=review', 10);
+  if (cur) {
+    var iCur = stJ.daftar.map(function (x) { return x.id; }).indexOf(cur.id), adaSblm = stJ.daftar.slice(0, Math.max(0, iCur)).some(function (x) { return x.st === 'dikuasai' || x.st === 'ulang'; });
+    var berikut = CC.TAHAP.filter(function (t) { return th.indexOf(t.id) < 0 && t.id !== 'kaiwa' && t.id !== 'remedial' && (t.id !== 'retensi' || adaSblm); })[0];
+    tambah((berikut ? berikut.label + ' · ' : 'Lanjut · ') + cur.judul_bab, 'book', '#/bab/' + cur.id, 25);
+  }
+  var aktif = log.filter(function (r) { return r.status !== 'selesai'; });
+  if (aktif.length) {
+    var hit = {}; aktif.forEach(function (r) { hit[r.kompetensi] = (hit[r.kompetensi] || 0) + 1; });
+    var k = Object.keys(hit).sort(function (a, b) { return hit[b] - hit[a]; })[0];
+    tambah('Remedial ' + (CC.LABEL_KOMP[k] || k), 'target', '#/kerjakan?jenis=remedial&kompetensi=' + k, 15);
+  }
+  if (item.length < 3) tambah('Latihan ' + (cur && cur.level === 'N0' ? 'kana' : 'kanji') + ' 10 soal', 'pen', '#/kerjakan?jenis=bagian&bagian=moji_goi', 10);
+  return item;
+};
+
+CC.daftar('dash.data', { roles: ['siswa', 'admin'], fn: function (ctx, p) {
+  var uid = CC.siswaId(ctx, p), j = CC.jalurSiswa(uid);
+  if (!j) return { onboarding: false };
+  var progres = CC.progresSiswa(uid), stJ = CC.statusJalur(uid, j, progres), profil = CC.profil(uid), s = CC.statSiswa(uid), log = CC.logSiswa(uid), pb = CC.petaBab();
+  var level = j.level_saat_ini || 'N0', perLevel = {};
+  stJ.daftar.forEach(function (x) { var o = perLevel[x.b.level] = perLevel[x.b.level] || { total: 0, tuntas: 0 }; o.total++; if (x.st === 'dikuasai' || x.st === 'dilewati') o.tuntas++; });
+  function garis(fn) { var g = s.riwayat.filter(fn).slice(-8).map(function (r) { return r.n; }); return g.length > 1 ? g : [40, 55, 50, 62, 70]; }
+  var lv = perLevel[level] || { total: 0, tuntas: 0 };
+  var komps = Object.keys(profil).filter(function (k) { return profil[k].jumlah > 0; }).sort(function (a, b) { return profil[a].skor - profil[b].skor; });
+  var lemah = komps[0] || (level === 'N0' ? 'hiragana' : 'kotoba'), kuat = komps[komps.length - 1];
+  var retensi = Object.keys(progres).map(function (k) { return progres[k].nilai_retensi; }).filter(function (v) { return v !== '' && v !== undefined; }).map(Number);
+  var kartu = [
+    { judul: 'Penguasaan ' + level, label: lv.tuntas + '/' + lv.total + ' bab', persen: lv.total ? Math.round(lv.tuntas / lv.total * 100) : 0, garis: garis(function (r) { return r.j === 'evaluasi' || r.j === 'latihan'; }), strategi: stJ.sekarang ? 'Selesaikan ' + pb[stJ.sekarang].judul_bab + ' sampai evaluasi ≥ ' + CC.set('AMBANG_LULUS') + '%.' : 'Semua bab level ini tuntas.', warna: 'peach' },
+    { judul: 'Kompetensi terlemah', label: CC.LABEL_KOMP[lemah], persen: profil[lemah] ? profil[lemah].skor : 0, garis: garis(function (r) { return r.k === lemah; }), strategi: CC.STRATEGI[lemah], warna: 'lavender' },
+    { judul: 'Retensi materi', label: retensi.length + ' tes', persen: retensi.length ? Math.round(CC.u.rata(retensi)) : 0, garis: garis(function (r) { return r.j === 'retensi' || r.j === 'review'; }), strategi: 'Tes retensi otomatis di awal setiap bab menjaga materi lama tetap diingat.', warna: 'pink' }
+  ];
+  if (kuat && kuat !== lemah) kartu.push({ judul: 'Kompetensi terkuat', label: CC.LABEL_KOMP[kuat], persen: profil[kuat].skor, garis: garis(function (r) { return r.k === kuat; }), strategi: 'Pertahankan dengan review berkala 15%.', warna: 'blue' });
+  /* kursus populer: bab terbit yang paling banyak dikerjakan, rating = nilai rata-rata seluruh siswa / 20 */
+  var nilaiBab = {}, hitungBab = {};
+  CC.semua('Progres').forEach(function (r) { hitungBab[r.id_bab] = (hitungBab[r.id_bab] || 0) + 1; if (r.nilai_evaluasi !== '') { var x = nilaiBab[r.id_bab] = nilaiBab[r.id_bab] || []; x.push(CC.u.num(r.nilai_evaluasi)); } });
+  var bisa = stJ.daftar.filter(function (x) { return x.st === 'sekarang' || x.st === 'dikuasai' || x.st === 'ulang' || x.st === 'dilewati'; });
+  var populer = bisa.slice().sort(function (a, b) { return (hitungBab[b.id] || 0) - (hitungBab[a.id] || 0) || (a.st === 'sekarang' ? -1 : 1); }).slice(0, 3).map(function (x) {
+    var n = nilaiBab[x.id]; return { id: x.id, judul: x.b.judul_bab, level: x.b.level, komp: x.b.kompetensi_utama, rating: n && n.length ? Math.round(CC.u.rata(n) / 20 * 10) / 10 : null, siswa: hitungBab[x.id] || 0, st: x.st };
+  });
+  var rencana = {}; CC.LEVEL.forEach(function (l) { rencana[l] = CC.rencanaMingguan(l, j.target_ujian, profil, j.menit_harian); });
+  var cur = stJ.sekarang ? pb[stJ.sekarang] : null, prc = cur ? progres[cur.id] : null;
+  var tuntas = stJ.daftar.filter(function (x) { return x.st === 'dikuasai'; }).length;
+  var hari = CC.u.hari(), menitHariIni = s.menit[hari] || 0, targetMenit = CC.u.num(j.menit_harian, 25) || 25;
+  var rek = [];
+  if (!j.tgl_placement) rek.push('Kerjakan placement test agar jalurmu sesuai kemampuan.');
+  var dueN = log.filter(function (r) { return r.status !== 'selesai' && r.tgl_ulang_berikutnya <= hari; }).length;
+  if (dueN) rek.push('Ada ' + dueN + ' soal yang jadwal review-nya hari ini. Kerjakan dulu sebelum materi baru.');
+  if (profil[lemah] && profil[lemah].jumlah) rek.push(CC.LABEL_KOMP[lemah] + ' masih ' + profil[lemah].skor + '%. ' + CC.STRATEGI[lemah]);
+  if (j.tgl_ujian) { var sisa = CC.u.selisihHari(hari, j.tgl_ujian); if (sisa >= 0) rek.push(sisa + ' hari menuju ' + CC.TARGET[j.target_ujian] + '. Target harian: ' + j.target_harian + ' unit.'); }
+  return {
+    onboarding: true, placement: !!j.tgl_placement, level: level, target: j.target_ujian, target_label: CC.TARGET[j.target_ujian], target_harian: CC.u.num(j.target_harian),
+    kartu: kartu, populer: populer, rencana: rencana, jadwal: CC.jadwalHariIni(uid, j, stJ, log, progres),
+    sorotan: cur ? { id: cur.id, judul: cur.judul_bab, deskripsi: cur.deskripsi, level: cur.level, persen: prc ? CC.u.num(prc.persen) : 0, komp: cur.kompetensi_utama } : null,
+    jam: Math.round(s.total_menit / 6) / 10, pelajaran: tuntas, pencapaian: { tuntas: tuntas, streak: s.streak, soal: s.total_soal, akurasi: s.total_soal ? Math.round(s.total_benar / s.total_soal * 100) : 0 },
+    harian: { menit: menitHariIni, target: targetMenit, persen: Math.min(100, Math.round(menitHariIni / targetMenit * 100)) },
+    rekomendasi: rek, remedial_aktif: log.filter(function (r) { return r.status !== 'selesai'; }).length
+  };
+} });
+
+CC.daftar('jalur.data', { roles: ['siswa', 'admin'], fn: function (ctx, p) {
+  var uid = CC.siswaId(ctx, p), j = CC.jalurSiswa(uid); if (!j) return { onboarding: false };
+  var progres = CC.progresSiswa(uid), stJ = CC.statusJalur(uid, j, progres), profil = CC.profil(uid), s = CC.statSiswa(uid), hari = CC.u.hari();
+  var levelAda = []; stJ.daftar.forEach(function (x) { if (levelAda.indexOf(x.b.level) < 0) levelAda.push(x.b.level); });
+  var level = p.level && levelAda.indexOf(p.level) >= 0 ? p.level : (j.level_saat_ini || levelAda[0]);
+  var daftar = stJ.daftar.filter(function (x) { return x.b.level === level; }).map(function (x) {
+    var pr = x.pr || {}, th = CC.u.json(pr.tahap_selesai, []);
+    return { id: x.id, judul: x.b.judul_bab, deskripsi: x.b.deskripsi, nomor: x.b.nomor_bab, jenis: x.b.jenis_bab, komp: x.b.kompetensi_utama, st: x.st, persen: x.st === 'dikuasai' ? 100 : CC.u.num(pr.persen), nilai: pr.nilai_evaluasi === undefined ? '' : pr.nilai_evaluasi, tahap_ke: th.length, acuan: x.b.acuan_minna };
+  });
+  var sisa = j.tgl_ujian ? CC.u.selisihHari(hari, j.tgl_ujian) : null, menit = s.menit[hari] || 0, target = CC.u.num(j.menit_harian, 25) || 25;
+  var rencana = CC.rencanaMingguan(level, j.target_ujian, profil, j.menit_harian);
+  return {
+    target: j.target_ujian, target_label: CC.TARGET[j.target_ujian], tgl_ujian: j.tgl_ujian, sisa_hari: sisa, persen_harian: Math.min(100, Math.round(menit / target * 100)),
+    level: level, level_ada: levelAda, daftar: daftar, minggu: rencana, total_jam: Math.round(rencana.reduce(function (a, b) { return a + b.jam; }, 0) * 10) / 10,
+    ringkas: { tuntas: stJ.daftar.filter(function (x) { return x.st === 'dikuasai'; }).length, dilewati: stJ.daftar.filter(function (x) { return x.st === 'dilewati'; }).length, total: stJ.daftar.length }, ditimpa_admin: String(j.ditimpa_admin) === '1'
+  };
+} });
+
+CC.labelJatuh = function (tgl) {
+  var d = CC.u.selisihHari(CC.u.hari(), tgl);
+  if (d < 0) return { teks: 'Terlambat ' + (-d) + ' hari', jenis: 'telat' };
+  if (d === 0) return { teks: 'Hari ini', jenis: 'hari' };
+  return { teks: 'Dalam ' + d + ' hari', jenis: 'nanti' };
+};
+CC.daftar('praktik.data', { roles: ['siswa', 'admin'], fn: function (ctx, p) {
+  var uid = CC.siswaId(ctx, p), j = CC.jalurSiswa(uid), profil = CC.profil(uid), ps = CC.petaSoal(), s = CC.statSiswa(uid);
+  var target = String(p.target || (j ? j.target_ujian : 'N5')).toUpperCase(); if (target === 'UMUM') target = 'N5';
+  var kartu = CC.BAGIAN_PRAKTIK.map(function (bg) {
+    var w = 0, t = 0; bg.komp.forEach(function (k) { if (profil[k] && profil[k].jumlah) { w += profil[k].skor * profil[k].jumlah; t += profil[k].jumlah; } });
+    return { id: bg.id, judul: bg.judul, ket: bg.ket, warna: bg.warna, ikon: bg.ikon, akurasi: t ? Math.round(w / t) : null };
+  });
+  var ada = kartu.filter(function (k) { return k.akurasi !== null; }).sort(function (a, b) { return a.akurasi - b.akurasi; });
+  var rek = ada.length ? ada[0].id : 'moji_goi'; kartu.forEach(function (k) { k.rekomendasi = k.id === rek; });
+  var grup = {};
+  CC.logSiswa(uid).filter(function (r) { return r.status !== 'selesai'; }).sort(function (a, b) { return String(a.tgl_ulang_berikutnya).localeCompare(String(b.tgl_ulang_berikutnya)); }).forEach(function (r) {
+    var q = ps[r.id_soal]; if (!q) return;
+    var bg = CC.BAGIAN_PRAKTIK.filter(function (b) { return b.komp.indexOf(r.kompetensi) >= 0; })[0] || CC.BAGIAN_PRAKTIK[0];
+    var g = grup[bg.id] = grup[bg.id] || { id: bg.id, judul: bg.judul, komp: r.kompetensi, item: [] };
+    var jt = CC.labelJatuh(r.tgl_ulang_berikutnya);
+    g.item.push({ id: r.id_soal, teks: CC.polos(q.pertanyaan).slice(0, 60), salah: CC.u.num(r.jumlah_salah), jatuh: jt.teks, jenis: jt.jenis, bab: q.id_bab });
+  });
+  var sims = ['JFT', 'N5', 'N4', 'N3'].map(function (g) { var x = s.simulasi.filter(function (r) { return r.g === g; }), l = x[x.length - 1]; return { id: g, label: CC.TARGET[g], terakhir: l ? { skor: l.s, persen: l.p, lulus: !!l.l, t: l.t } : null, kesiapan: CC.kesiapan(s, g) }; });
+  var due = 0; Object.keys(grup).forEach(function (k) { grup[k].item.forEach(function (i) { if (i.jenis !== 'nanti') due++; }); });
+  return { target: target, kartu: kartu, remedial: Object.keys(grup).map(function (k) { return grup[k]; }), jatuh_tempo: due, simulasi: sims };
+} });
+
+CC.daftar('jadwal.data', { roles: ['siswa', 'admin'], fn: function (ctx, p) {
+  var uid = CC.siswaId(ctx, p), j = CC.jalurSiswa(uid); if (!j) return { onboarding: false };
+  var log = CC.logSiswa(uid), progres = CC.progresSiswa(uid), stJ = CC.statusJalur(uid, j, progres), s = CC.statSiswa(uid), hari = CC.u.hari(), minggu = [];
+  for (var i = 0; i < 7; i++) {
+    var t = CC.u.tambahHari(hari, i), d = CC.u.tgl(t);
+    minggu.push({ tgl: t, hari: CC.HARI[d.getDay()], tanggal: d.getDate(), review: log.filter(function (r) { return r.status !== 'selesai' && (i === 0 ? r.tgl_ulang_berikutnya <= t : r.tgl_ulang_berikutnya === t); }).length, menit: i === 0 ? (s.menit[t] || 0) : 0, ujian: j.tgl_ujian === t });
+  }
+  var lalu = []; for (var k = 6; k >= 0; k--) { var tt = CC.u.tambahHari(hari, -k); lalu.push({ tgl: tt, menit: s.menit[tt] || 0 }); }
+  return {
+    hari_ini: CC.jadwalHariIni(uid, j, stJ, log, progres), minggu: minggu, tujuh_hari: lalu, target: j.target_ujian, target_label: CC.TARGET[j.target_ujian], tgl_ujian: j.tgl_ujian,
+    sisa_hari: j.tgl_ujian ? CC.u.selisihHari(hari, j.tgl_ujian) : null, jam_belajar: j.jam_belajar || CC.set('JAM_BELAJAR'), menit_harian: CC.u.num(j.menit_harian, 25), target_harian: CC.u.num(j.target_harian), streak: s.streak
+  };
+} });
+
+/* ---------- Laporan perkembangan */
+CC.dataLaporan = function (uid) {
+  var u = CC.ambil('Pengguna', uid); if (!u) throw CC.tolak('Siswa tidak ditemukan.');
+  var j = CC.jalurSiswa(uid) || {}, profil = CC.profil(uid), s = CC.statSiswa(uid), log = CC.logSiswa(uid), progres = CC.progresSiswa(uid), pb = CC.petaBab(), ps = CC.petaSoal(), hari = CC.u.hari();
+  var ambang = CC.setNum('AMBANG_LULUS'), urutK = ['hiragana', 'katakana', 'kotoba', 'bunpou', 'kanji', 'choukai', 'dokkai', 'situasi'];
+  var kompetensi = urutK.filter(function (k) { return profil[k]; }).map(function (k) { return { k: k, label: CC.LABEL_KOMP[k], skor: profil[k].skor, jumlah: profil[k].jumlah, tingkat: profil[k].tingkat }; });
+  var evals = s.riwayat.filter(function (r) { return r.j === 'evaluasi' || r.j === 'simulasi' || r.j === 'latihan' || r.j === 'bagian'; }).slice(-12);
+  var aktif = log.filter(function (r) { return r.status !== 'selesai'; }), salahK = {}, salahTipe = {};
+  log.forEach(function (r) { var n = CC.u.num(r.jumlah_salah); salahK[r.kompetensi] = (salahK[r.kompetensi] || 0) + n; var q = ps[r.id_soal]; var t = q ? (CC.LABEL_KOMP[q.kompetensi] + ' · ' + (q.id_bab && pb[q.id_bab] ? pb[q.id_bab].judul_bab : q.level)) : r.kompetensi; salahTipe[t] = (salahTipe[t] || 0) + n; });
+  var durasi = []; for (var i = 6; i >= 0; i--) { var t = CC.u.tambahHari(hari, -i); durasi.push({ tgl: t, label: CC.HARI[CC.u.tgl(t).getDay()].slice(0, 3), menit: s.menit[t] || 0 }); }
+  var retensi = Object.keys(progres).filter(function (k) { return progres[k].nilai_retensi !== '' && progres[k].nilai_retensi !== undefined; }).map(function (k) { return { bab: pb[k] ? pb[k].judul_bab : k, id: k, nilai: CC.u.num(progres[k].nilai_retensi) }; });
+  var tgt = j.target_ujian && j.target_ujian !== 'UMUM' ? j.target_ujian : 'N5', kes = CC.kesiapan(s, tgt), simT = s.simulasi.filter(function (x) { return x.g === tgt; }), last = simT[simT.length - 1];
+  var struktur = CC.setJson('STRUKTUR_SIMULASI')[tgt] || { bagian: [] };
+  var kesiapanBagian = struktur.bagian.map(function (bg) { var v = last ? (last.b.filter(function (x) { return x[0] === bg.id; })[0] || [0, null])[1] : null; return { id: bg.id, label: bg.judul, persen: v, ambang: tgt === 'JFT' ? 79 : Math.round((CC.setJson('AMBANG_UJIAN')[tgt] || { total: 80 }).total / 180 * 100) }; });
+  var rows = s.riwayat.slice().reverse().map(function (r) {
+    return { id: r.id, tgl: String(r.t).slice(0, 16), bab: r.b && pb[r.b] ? pb[r.b].judul_bab : (r.g ? CC.TARGET[r.g] : '-'), level: r.b && pb[r.b] ? pb[r.b].level : (r.g || ''), jenis: CC.JENIS_SESI[r.j] || r.j, jenis_id: r.j, kompetensi: CC.LABEL_KOMP[r.k] || (r.k === 'campur' ? 'Campuran' : '-'), kompetensi_id: r.k, nilai: r.n, mode: r.m, salah: r.s, durasi: r.d, status: r.st };
+  });
+  var rek = [];
+  kompetensi.slice().sort(function (a, b) { return a.skor - b.skor; }).slice(0, 2).forEach(function (k) { if (k.skor < ambang) rek.push(k.label + ' (' + k.skor + '%): ' + CC.STRATEGI[k.k]); });
+  aktif.slice().sort(function (a, b) { return CC.u.num(b.jumlah_salah) - CC.u.num(a.jumlah_salah); }).slice(0, 2).forEach(function (r) { var q = ps[r.id_soal]; if (q && CC.u.num(r.jumlah_salah) > 1) rek.push('Kesalahan berulang ' + r.jumlah_salah + '×: "' + CC.polos(q.pertanyaan).slice(0, 50) + '". Ulangi lewat remedial.'); });
+  if (!rek.length) rek.push('Semua kompetensi di atas ambang. Lanjutkan bab berikutnya dan kerjakan simulasi ' + CC.TARGET[tgt] + '.');
+  return {
+    siswa: { id: u.id, nama: u.nama, level: j.level_saat_ini || '-', target: CC.TARGET[j.target_ujian] || '-', tgl_ujian: j.tgl_ujian || '' }, ambang: ambang, dibuat: CC.u.waktu(),
+    kompetensi: kompetensi, nilai: evals.map(function (r) { return { t: String(r.t).slice(0, 10), n: r.n, j: r.j }; }),
+    kesalahan: Object.keys(salahK).map(function (k) { return { k: k, label: CC.LABEL_KOMP[k] || k, jumlah: salahK[k] }; }).sort(function (a, b) { return b.jumlah - a.jumlah; }),
+    kesalahan_tipe: Object.keys(salahTipe).map(function (k) { return { tipe: k, jumlah: salahTipe[k] }; }).sort(function (a, b) { return b.jumlah - a.jumlah; }).slice(0, 10),
+    durasi: durasi, total_menit_7: durasi.reduce(function (a, b) { return a + b.menit; }, 0), total_menit: s.total_menit,
+    retensi: retensi, retensi_rata: retensi.length ? Math.round(CC.u.rata(retensi.map(function (r) { return r.nilai; }))) : null,
+    remedial: { aktif: aktif.length, selesai: s.remedial_selesai },
+    kesiapan: { target: tgt, label: CC.TARGET[tgt], status: kes.status, ket: kes.ket, skor: last ? last.s : null, bagian: kesiapanBagian, catatan: 'Perkiraan dari simulasi latihan, bukan skor resmi JLPT/JFT-Basic.' },
+    rows: rows, rekomendasi: rek
+  };
+};
+CC.daftar('laporan.data', { roles: ['siswa', 'admin'], fn: function (ctx, p) { return CC.dataLaporan(CC.siswaId(ctx, p)); } });
+CC.daftar('laporan.semua', { roles: ['admin'], fn: function () {
+  var jalur = CC.peta(CC.semua('JalurBelajar')), stat = CC.semua('Statistik'), statP = CC.peta(stat), prof = {}, hari = CC.u.hari(), minggu = CC.u.tambahHari(hari, -6), rem = {};
+  CC.semua('ProfilKemampuan').forEach(function (r) { var x = prof[r.id_siswa] = prof[r.id_siswa] || []; x.push(CC.u.num(r.skor)); });
+  CC.semua('LogKesalahan').forEach(function (r) { if (r.status !== 'selesai') rem[r.id_siswa] = (rem[r.id_siswa] || 0) + 1; });
+  return CC.cari('Pengguna', function (u) { return u.peran === 'siswa'; }).map(function (u) {
+    var j = jalur[u.id] || {}, s = statP[u.id] ? CC.statSiswa(u.id) : null, rw = s ? s.riwayat : [];
+    var mg = rw.filter(function (r) { return String(r.t).slice(0, 10) >= minggu; });
+    var menit7 = 0; if (s) Object.keys(s.menit).forEach(function (t) { if (t >= minggu) menit7 += s.menit[t]; });
+    var tgt = j.target_ujian && j.target_ujian !== 'UMUM' ? j.target_ujian : 'N5';
+    return { id: u.id, nama: u.nama, status: u.status, level: j.level_saat_ini || '-', target: CC.TARGET[j.target_ujian] || '-', penguasaan: prof[u.id] ? Math.round(CC.u.rata(prof[u.id])) : null, sesi_minggu: mg.length, menit_minggu: menit7, nilai_terakhir: rw.length ? rw[rw.length - 1].n : null, remedial: rem[u.id] || 0, kesiapan: s ? CC.kesiapan(s, tgt).status : 'Belum', aktif_terakhir: s ? s.aktif : '' };
+  });
+} });
+CC.htmlLaporan = function (d) {
+  var e = function (s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var bar = function (v, amb) { v = Math.max(0, Math.min(100, Number(v) || 0)); return '<div style="background:#EEF0F6;border-radius:6px;height:10px;position:relative"><div style="width:' + v + '%;height:10px;border-radius:6px;background:' + (v >= amb ? '#22C55E' : v >= amb - 15 ? '#F59E0B' : '#EF4444') + '"></div></div>'; };
+  var h = '<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;color:#1C1C28;font-size:11px;margin:24px}h1{font-size:20px;margin:0}h2{font-size:13px;margin:18px 0 6px;border-bottom:1px solid #ddd;padding-bottom:4px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #eee;padding:4px 6px;text-align:left;font-size:10px}th{background:#F5F2FF}.muted{color:#667}</style></head><body>';
+  h += '<h1>Laporan Perkembangan Belajar</h1><div class="muted">' + e(CC.set('NAMA_LEMBAGA')) + ' · dibuat ' + e(d.dibuat) + '</div>';
+  h += '<p><b>' + e(d.siswa.nama) + '</b> · Level ' + e(d.siswa.level) + ' · Target ' + e(d.siswa.target) + (d.siswa.tgl_ujian ? ' (' + e(CC.u.tglLabel(d.siswa.tgl_ujian)) + ')' : '') + '</p>';
+  h += '<h2>Penguasaan per kompetensi (ambang ' + d.ambang + '%)</h2><table>' + d.kompetensi.map(function (k) { return '<tr><td style="width:90px">' + e(k.label) + '</td><td>' + bar(k.skor, d.ambang) + '</td><td style="width:40px">' + k.skor + '%</td></tr>'; }).join('') + '</table>';
+  h += '<h2>Ringkasan</h2><table><tr><th>Durasi 7 hari</th><th>Total durasi</th><th>Retensi rata-rata</th><th>Remedial aktif</th><th>Remedial selesai</th><th>Kesiapan ' + e(d.kesiapan.label) + '</th></tr><tr><td>' + d.total_menit_7 + ' menit</td><td>' + d.total_menit + ' menit</td><td>' + (d.retensi_rata === null ? '-' : d.retensi_rata + '%') + '</td><td>' + d.remedial.aktif + '</td><td>' + d.remedial.selesai + '</td><td>' + e(d.kesiapan.status) + '</td></tr></table>';
+  h += '<p class="muted">' + e(d.kesiapan.catatan) + '</p>';
+  h += '<h2>Kesalahan per tipe</h2><table>' + d.kesalahan_tipe.map(function (t) { return '<tr><td>' + e(t.tipe) + '</td><td style="width:60px">' + t.jumlah + '×</td></tr>'; }).join('') + '</table>';
+  h += '<h2>Rekomendasi berikutnya</h2><ol>' + d.rekomendasi.map(function (r) { return '<li>' + e(r) + '</li>'; }).join('') + '</ol>';
+  h += '<h2>Riwayat sesi</h2><table><tr><th>Tanggal</th><th>Bab</th><th>Jenis</th><th>Kompetensi</th><th>Nilai</th><th>Mode</th><th>Salah</th><th>Durasi</th><th>Status</th></tr>' + d.rows.slice(0, 60).map(function (r) { return '<tr><td>' + e(r.tgl) + '</td><td>' + e(r.bab) + '</td><td>' + e(r.jenis) + '</td><td>' + e(r.kompetensi) + '</td><td>' + r.nilai + '%</td><td>' + e(r.mode) + '</td><td>' + r.salah + '</td><td>' + r.durasi + ' mnt</td><td>' + e(r.status) + '</td></tr>'; }).join('') + '</table>';
+  return h + '</body></html>';
+};
+CC.daftar('laporan.pdf', { roles: ['siswa', 'admin'], fn: function (ctx, p) {
+  var d = CC.dataLaporan(CC.siswaId(ctx, p)), nama = 'Laporan-' + d.siswa.nama.replace(/[^\w]+/g, '-') + '-' + CC.u.hari() + '.pdf';
+  var b64 = CC.env.pdf ? CC.env.pdf(CC.htmlLaporan(d), nama) : null;
+  return b64 ? { nama: nama, data: b64 } : { nama: nama, data: null, html: CC.htmlLaporan(d) };
+} });
+CC.daftar('siswa.pengaturan', { roles: ['siswa'], tulis: true, fn: function (ctx, p) {
+  var patch = {};
+  if (p.target && CC.TARGET[String(p.target).toUpperCase()]) patch.target_ujian = String(p.target).toUpperCase();
+  if (p.tgl_ujian !== undefined) { var t = CC.u.teks(p.tgl_ujian, 10); if (t && (!CC.u.tgl(t) || t <= CC.u.hari())) throw CC.tolak('Tanggal ujian harus setelah hari ini.', { tgl_ujian: 'Tidak valid' }); patch.tgl_ujian = t; }
+  if (p.menit_harian) patch.menit_harian = Math.max(10, Math.min(240, CC.u.num(p.menit_harian)));
+  if (p.jam_belajar && /^\d{2}:\d{2}$/.test(p.jam_belajar)) patch.jam_belajar = p.jam_belajar;
+  var j = CC.perbaruiJalur(ctx.u.id, patch);
+  return { target: j.target_ujian, tgl_ujian: j.tgl_ujian, menit_harian: CC.u.num(j.menit_harian), jam_belajar: j.jam_belajar, target_harian: CC.u.num(j.target_harian) };
+} });
+
+/* =====================================================================
+ * Logika_AI — gateway AI Sensei. Urutan cek: cache bersama → kuota siswa
+ * → kuota global → mode tanpa AI → penyedia sesuai prioritas (failover).
+ * Panggilan HTTP selalu di LUAR lock; pencatatan kuota di dalam lock.
+ * Kunci API hanya di Script Properties (CC.env.rahasia), tidak pernah ke browser.
+ * ===================================================================== */
+var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
+CC.A = CC.A || {}; CC.daftar = CC.daftar || function (n, d) { CC.A[n] = d; };
+CC.PENYEDIA = {
+  gemini: { label: 'Gemini', kunci: 'GEMINI_API_KEY', model: 'AI_MODEL_GEMINI', limit: 'AI_LIMIT_GEMINI', peran: 'Rute utama' },
+  groq: { label: 'Groq', kunci: 'GROQ_API_KEY', model: 'AI_MODEL_GROQ', limit: 'AI_LIMIT_GROQ', peran: 'Cadangan cepat' },
+  openrouter: { label: 'OpenRouter', kunci: 'OPENROUTER_API_KEY', model: 'AI_MODEL_OPENROUTER', limit: 'AI_LIMIT_OPENROUTER', peran: 'Cadangan kedua' }
+};
+CC.sistemSensei = function (level) {
+  return 'Kamu adalah AI Sensei di ' + CC.set('NAMA_LEMBAGA') + ', guru bahasa Jepang yang ramah untuk pelajar Indonesia level ' + (level || 'pemula') + '. ' +
+    'Jawab dalam bahasa Indonesia sederhana, maksimal 120 kata. Saat memberi contoh, tulis kalimat Jepang, lalu cara baca (romaji) dalam kurung, lalu artinya. ' +
+    'Jangan memberi jawaban kunci soal ujian; jelaskan konsepnya. Bila pertanyaan di luar belajar bahasa Jepang, JLPT, atau JFT-Basic, arahkan kembali dengan sopan.';
+};
+CC.kuotaHari = function (uid) { var id = uid + '|' + CC.u.hari(), r = CC.ambil('KuotaAI', id) || {}; return { id: id, tanya: CC.u.num(r.jumlah_tanya_ai), analisis: CC.u.num(r.jumlah_analisis) }; };
+CC.globalHari = function (tgl) { var id = 'GLOBAL|' + (tgl || CC.u.hari()), r = CC.ambil('KuotaAI', id) || {}; return { id: id, total: CC.u.num(r.jumlah_tanya_ai), per: CC.u.json(r.per_penyedia, {}), cache: CC.u.num(r.cache_hit) }; };
+CC.pakaiPenyedia = function (g, p) { var x = g.per[p] || {}; return CC.u.num(x.ok) + CC.u.num(x.gagal); };
+CC.statusPenyedia = function (p, g) {
+  var d = CC.PENYEDIA[p], mati = CC.setDaftar('AI_NONAKTIF').indexOf(p) >= 0, limit = CC.setNum(d.limit), pakai = CC.pakaiPenyedia(g, p);
+  if (!CC.env.rahasia.get(d.kunci)) return { kode: 'tanpa_kunci', label: 'Belum ada kunci' };
+  if (mati) return { kode: 'nonaktif', label: 'Nonaktif' };
+  if (p === 'gemini' && String(CC.set('MODE_ANAK')) === '1') return { kode: 'nonaktif', label: 'Dimatikan (mode anak)' };
+  if (p === 'openrouter' && String(CC.set('AI_GRATIS_SAJA')) === '1' && !/:free$/.test(String(CC.set(d.model)))) return { kode: 'nonaktif', label: 'Model bukan gratis' };
+  if (pakai >= limit) return { kode: 'habis', label: 'Limit tercapai' };
+  if (pakai >= limit * 0.85) return { kode: 'dekat', label: 'Mendekati limit' };
+  return { kode: 'ok', label: 'Tersedia' };
+};
+CC.urutanPenyedia = function () {
+  var g = CC.globalHari();
+  return CC.setDaftar('AI_URUTAN').filter(function (p) { if (!CC.PENYEDIA[p]) return false; var s = CC.statusPenyedia(p, g).kode; return s === 'ok' || s === 'dekat'; });
+};
+/* Panggil AI (di luar lock). Mengembalikan hasil + catatan log untuk ditulis kemudian. */
+CC.panggilAI = function (fitur, o) {
+  var daftar = CC.urutanPenyedia(), log = [];
+  if (String(CC.set('AI_MODE')) === 'tanpa_ai') return { ok: false, alasan: 'tanpa_ai', log: log };
+  if (!daftar.length) return { ok: false, alasan: 'habis', log: log };
+  for (var i = 0; i < daftar.length; i++) {
+    var p = daftar[i], t0 = Date.now();
+    try {
+      var teks = CC.env.ai(p, { model: CC.set(CC.PENYEDIA[p].model), sistem: o.sistem, prompt: o.prompt, maks: o.maks || 600, json: !!o.json });
+      teks = String(teks || '').trim(); if (!teks) throw CC.galat('KOSONG', 'Balasan kosong');
+      log.push({ p: p, s: 'sukses', ms: Date.now() - t0 });
+      return { ok: true, teks: teks, penyedia: p, log: log };
+    } catch (e) { log.push({ p: p, s: 'gagal', ms: Date.now() - t0, g: String(e.code || '') + ' ' + String(e.message || e).slice(0, 160) }); }
+  }
+  return { ok: false, alasan: 'gagal', log: log };
+};
+/* Tulis log AI + kuota global/siswa (di dalam lock) */
+CC.catatAI = function (fitur, uid, hasil, opsi) {
+  opsi = opsi || {};
+  var g = CC.globalHari(), now = CC.u.waktu();
+  (hasil.log || []).forEach(function (l) {
+    var x = g.per[l.p] = g.per[l.p] || { ok: 0, gagal: 0 }; x[l.s === 'sukses' ? 'ok' : 'gagal']++;
+    CC.tambah('LogAI', { id: CC.id('LAI'), waktu: now, penyedia: l.p, fitur: fitur, status: l.s, perkiraan_request: 1, id_siswa: uid, ms: l.ms, galat: l.g || '' });
+  });
+  if (opsi.cache) CC.tambah('LogAI', { id: CC.id('LAI'), waktu: now, penyedia: 'cache', fitur: fitur, status: 'cache', perkiraan_request: 0, id_siswa: uid, ms: 0 });
+  if (opsi.fallback) CC.tambah('LogAI', { id: CC.id('LAI'), waktu: now, penyedia: '-', fitur: fitur, status: 'fallback', perkiraan_request: 0, id_siswa: uid, ms: 0, galat: opsi.fallback });
+  CC.simpanBaris('KuotaAI', g.id, { id_siswa: 'GLOBAL', tanggal: CC.u.hari(), jumlah_tanya_ai: g.total + (hasil.ok ? 1 : 0), jumlah_analisis: '', per_penyedia: JSON.stringify(g.per), cache_hit: g.cache + (opsi.cache ? 1 : 0) });
+  if (opsi.kuota && uid) {
+    var k = CC.kuotaHari(uid), patch = { id_siswa: uid, tanggal: CC.u.hari(), jumlah_tanya_ai: k.tanya, jumlah_analisis: k.analisis };
+    patch[opsi.kuota === 'analisis' ? 'jumlah_analisis' : 'jumlah_tanya_ai'] += 1;
+    CC.simpanBaris('KuotaAI', k.id, patch);
+  }
+};
+/* Jawaban tersimpan saat AI tidak tersedia: cari di materi yang sudah divalidasi */
+CC.jawabanTersimpan = function (q) {
+  var t = String(q || ''), hasil = [];
+  CC.semua('PolaBunpou').forEach(function (b) { var kunci = CC.polos(b.pola).replace(/N\d?|V|～|\s/g, ''); if ((kunci && kunci.length >= 1 && t.indexOf(kunci) >= 0) || t.toLowerCase().indexOf(String(b.arti_id).toLowerCase()) >= 0) hasil.push('• ' + b.pola + ' — ' + b.arti_id + '. ' + b.penjelasan + ' Contoh: ' + CC.polos(b.contoh_kalimat)); });
+  CC.semua('Kosakata').forEach(function (k) { if (hasil.length < 5 && k.kata.length > 1 && (t.indexOf(k.kata) >= 0 || t.indexOf(k.baca) >= 0)) hasil.push('• ' + k.kata + ' (' + k.baca + ', ' + k.romaji + ') = ' + k.arti_id); });
+  CC.semua('Kanji').forEach(function (k) { if (hasil.length < 5 && t.indexOf(k.kanji) >= 0) hasil.push('• ' + k.kanji + ' = ' + k.arti_id + ' (kun: ' + k.kunyomi + ', on: ' + k.onyomi + ')'); });
+  return hasil.slice(0, 4);
+};
+CC.pesanFallback = function (alasan, q) {
+  var cat = CC.jawabanTersimpan(q), awal = { tanpa_ai: 'Mode belajar tanpa AI sedang aktif.', habis: 'Kuota AI hari ini sudah habis.', gagal: 'AI Sensei sedang tidak tersedia.', kuota_siswa: 'Kuota pertanyaan baru Anda hari ini sudah habis.', global: 'Batas AI harian aplikasi sudah tercapai.' }[alasan] || 'AI Sensei sedang tidak tersedia.';
+  return awal + (cat.length ? ' Ini catatan tersimpan yang relevan:\n' + cat.join('\n') : ' Lanjutkan belajar lewat materi bab, atau tanyakan lagi besok. Pertanyaan yang sudah pernah dijawab tetap bisa dibuka.');
+};
+
+CC.daftar('ai.tanya', { roles: ['siswa', 'admin'], kunciSendiri: true, fn: function (ctx, p) {
+  var q = CC.u.teks(p.q, 600); if (q.length < 2) throw CC.tolak('Tulis pertanyaan Anda.');
+  var uid = ctx.u.id, admin = ctx.u.peran === 'admin', j = admin ? null : CC.jalurSiswa(uid), level = j ? j.level_saat_ini : 'N5';
+  var kunci = CC.u.normal(q), cid = 'C-' + CC.u.hash(kunci + '|' + level), c = CC.ambil('AICache', cid), maks = CC.setNum('AI_KUOTA_SISWA');
+  var k = CC.kuotaHari(uid), sisa = admin ? null : Math.max(0, maks - k.tanya);
+  if (c && c.kunci_pertanyaan === kunci && String(c.tervalidasi) !== '-1') {
+    CC.tulis(function () { CC.ubah('AICache', cid, { jumlah_pakai: CC.u.num(c.jumlah_pakai) + 1 }); CC.catatAI('tanya', uid, { log: [] }, { cache: true }); });
+    return { jawaban: c.jawaban_tervalidasi, sumber: 'cache', tervalidasi: String(c.tervalidasi) === '1', sisa: sisa, maks: maks };
+  }
+  var alasan = null;
+  if (!admin && k.tanya >= maks) alasan = 'kuota_siswa';
+  else if (CC.globalHari().total >= CC.setNum('AI_KUOTA_GLOBAL')) alasan = 'global';
+  var hasil = alasan ? { ok: false, alasan: alasan, log: [] } : null;
+  if (!hasil) {
+    var konteks = '';
+    if (p.id_bab && CC.petaBab()[p.id_bab]) konteks = 'Siswa sedang mempelajari bab: ' + CC.petaBab()[p.id_bab].judul_bab + '. ';
+    var rw = CC.ambil('RiwayatAI', uid); if (rw && rw.catatan_penjelasan) konteks += 'Catatan kelemahan siswa: ' + String(rw.catatan_penjelasan).slice(0, 200) + '. ';
+    hasil = CC.panggilAI('tanya', { sistem: CC.sistemSensei(level), prompt: konteks + 'Pertanyaan: ' + q, maks: 500 });
+  }
+  if (!hasil.ok) {
+    CC.tulis(function () { CC.catatAI('tanya', uid, hasil, { fallback: hasil.alasan }); });
+    return { jawaban: CC.pesanFallback(hasil.alasan, q), sumber: 'tersimpan', alasan: hasil.alasan, sisa: sisa, maks: maks };
+  }
+  CC.tulis(function () {
+    CC.catatAI('tanya', uid, hasil, { kuota: admin ? null : 'tanya' });
+    CC.simpanBaris('AICache', cid, { kunci_pertanyaan: kunci, pertanyaan: q, jawaban_tervalidasi: hasil.teks, penyedia: hasil.penyedia, tervalidasi: 0, tgl_dibuat: CC.u.waktu(), jumlah_pakai: 1, level: level });
+  });
+  return { jawaban: hasil.teks, sumber: hasil.penyedia, sisa: admin ? null : Math.max(0, sisa - 1), maks: maks };
+} });
+
+CC.ambilJson = function (teks) {
+  var s = String(teks || '').replace(/```json|```/g, ''), a = s.indexOf('{'), b = s.lastIndexOf('}'), a2 = s.indexOf('['), b2 = s.lastIndexOf(']');
+  try { if (a2 >= 0 && (a2 < a || a < 0)) return JSON.parse(s.slice(a2, b2 + 1)); return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
+};
+CC.daftar('ai.koreksi', { roles: ['siswa', 'admin'], kunciSendiri: true, fn: function (ctx, p) {
+  var kal = CC.u.teks(p.kalimat, 300), tugas = CC.u.teks(p.tugas, 300); if (kal.length < 2) throw CC.tolak('Tulis kalimat bahasa Jepang Anda.');
+  var uid = ctx.u.id, admin = ctx.u.peran === 'admin', k = CC.kuotaHari(uid), maks = CC.setNum('AI_KUOTA_SISWA');
+  if (!admin && k.tanya >= maks) return { nilai: null, sumber: 'tersimpan', alasan: 'kuota_siswa', penjelasan: 'Kuota koreksi AI hari ini habis. Bandingkan kalimat Anda dengan contoh di materi bab.', sisa: 0 };
+  var hasil = CC.panggilAI('koreksi', { sistem: CC.sistemSensei(), json: true, maks: 400, prompt: 'Koreksi kalimat bahasa Jepang siswa.' + (tugas ? ' Tugas: ' + tugas + '.' : '') + ' Kalimat siswa: "' + kal + '". Balas HANYA JSON: {"nilai":0-100,"benar":true/false,"perbaikan":"kalimat yang benar","penjelasan":"maks 60 kata bahasa Indonesia"}' });
+  if (!hasil.ok) { CC.tulis(function () { CC.catatAI('koreksi', uid, hasil, { fallback: hasil.alasan }); }); return { nilai: null, sumber: 'tersimpan', alasan: hasil.alasan, penjelasan: CC.pesanFallback(hasil.alasan, kal) }; }
+  var j = CC.ambilJson(hasil.teks) || { nilai: null, benar: null, perbaikan: '', penjelasan: hasil.teks };
+  CC.tulis(function () { CC.catatAI('koreksi', uid, hasil, { kuota: admin ? null : 'tanya' }); });
+  return { nilai: j.nilai, benar: j.benar, perbaikan: j.perbaikan, penjelasan: j.penjelasan, sumber: hasil.penyedia, sisa: admin ? null : Math.max(0, maks - k.tanya - 1) };
+} });
+
+CC.daftar('ai.analisis', { roles: ['siswa', 'admin'], kunciSendiri: true, fn: function (ctx, p) {
+  var uid = CC.siswaId(ctx, p), admin = ctx.u.peran === 'admin', k = CC.kuotaHari(uid), ps = CC.petaSoal(), profil = CC.profil(uid);
+  var log = CC.logSiswa(uid).filter(function (r) { return r.status !== 'selesai'; }).sort(function (a, b) { return CC.u.num(b.jumlah_salah) - CC.u.num(a.jumlah_salah); }).slice(0, 15);
+  var lemah = Object.keys(profil).filter(function (x) { return profil[x].jumlah; }).sort(function (a, b) { return profil[a].skor - profil[b].skor; });
+  var ringkas = lemah.slice(0, 3).map(function (x) { return { k: x, label: CC.LABEL_KOMP[x], skor: profil[x].skor }; });
+  var aturan = ringkas.map(function (r) { return r.label + ' ' + r.skor + '%: ' + CC.STRATEGI[r.k]; }).join('\n') || 'Belum ada data kesalahan yang cukup.';
+  if (!log.length) return { ringkasan: ringkas, catatan: aturan, sumber: 'aturan' };
+  if (!admin && k.analisis >= CC.setNum('AI_KUOTA_ANALISIS')) { var lama = CC.ambil('RiwayatAI', uid); return { ringkasan: ringkas, catatan: lama ? lama.catatan_penjelasan : aturan, sumber: lama ? 'riwayat' : 'aturan', alasan: 'kuota' }; }
+  var daftar = log.map(function (r) { var q = ps[r.id_soal]; return q ? '- [' + r.kompetensi + '] ' + CC.polos(q.pertanyaan).slice(0, 80) + ' (salah ' + r.jumlah_salah + '×)' : ''; }).filter(String).join('\n');
+  var hasil = CC.panggilAI('analisis', { sistem: CC.sistemSensei(), maks: 500, prompt: 'Analisis pola kesalahan siswa berikut dalam SATU paragraf (maks 90 kata), lalu 3 langkah latihan konkret bernomor. Skor kompetensi: ' + JSON.stringify(ringkas) + '. Soal yang sering salah:\n' + daftar });
+  var catatan = hasil.ok ? hasil.teks : aturan;
+  CC.tulis(function () {
+    CC.catatAI('analisis', uid, hasil, hasil.ok ? { kuota: admin ? null : 'analisis' } : { fallback: hasil.alasan });
+    CC.simpanBaris('RiwayatAI', uid, { id_siswa: uid, ringkasan_kelemahan: JSON.stringify(ringkas), catatan_penjelasan: catatan, tgl: CC.u.waktu() });
+  });
+  return { ringkasan: ringkas, catatan: catatan, sumber: hasil.ok ? hasil.penyedia : 'aturan' };
+} });
+
+CC.daftar('ai.status', { roles: ['siswa', 'admin'], fn: function (ctx) {
+  var k = CC.kuotaHari(ctx.u.id), maks = CC.setNum('AI_KUOTA_SISWA'), rw = CC.ambil('RiwayatAI', ctx.u.id);
+  return { mode: CC.set('AI_MODE'), maks: maks, sisa: ctx.u.peran === 'admin' ? null : Math.max(0, maks - k.tanya), tersedia: CC.set('AI_MODE') !== 'tanpa_ai' && CC.urutanPenyedia().length > 0, catatan: rw ? rw.catatan_penjelasan : '', tgl_catatan: rw ? rw.tgl : '' };
+} });
+
+/* ---------- Menu Manajemen AI (admin) */
+CC.simpanSet = function (k, v) { CC.simpanBaris('Pengaturan', k, { nilai: String(v), keterangan: CC.KET_SET[k] || '' }); if (CC._m.set) CC._m.set[k] = String(v); };
+CC.daftar('admin.ai.data', { roles: ['admin'], fn: function () {
+  var g = CC.globalHari(), urut = CC.setDaftar('AI_URUTAN');
+  Object.keys(CC.PENYEDIA).forEach(function (p) { if (urut.indexOf(p) < 0) urut.push(p); });
+  var penyedia = urut.map(function (p, i) {
+    var d = CC.PENYEDIA[p], limit = CC.setNum(d.limit), x = g.per[p] || {}, pakai = CC.pakaiPenyedia(g, p), st = CC.statusPenyedia(p, g);
+    return { id: p, label: d.label, prioritas: i + 1, peran: d.peran, model: CC.set(d.model), limit: limit, pakai: pakai, ok: CC.u.num(x.ok), gagal: CC.u.num(x.gagal), persen: limit ? Math.min(100, Math.round(pakai / limit * 100)) : 0, status: st.kode, status_label: st.label, kunci: CC.env.rahasia.samar(CC.env.rahasia.get(d.kunci)), ada_kunci: !!CC.env.rahasia.get(d.kunci) };
+  });
+  var tujuh = []; for (var i = 6; i >= 0; i--) { var t = CC.u.tambahHari(CC.u.hari(), -i), gg = CC.globalHari(t); tujuh.push({ tgl: t, live: gg.total, cache: gg.cache }); }
+  var live = tujuh.reduce(function (a, b) { return a + b.live; }, 0), cache = tujuh.reduce(function (a, b) { return a + b.cache; }, 0);
+  var cacheRows = CC.semua('AICache').filter(function (c) { return String(c.tervalidasi) !== '-1'; });
+  return {
+    penyedia: penyedia, hari_ini: { live: g.total, cache: g.cache }, tujuh_hari: tujuh,
+    cache: { hit: cache, live: live, persen: live + cache ? Math.round(cache / (live + cache) * 100) : 0, hemat_token: cache * 650, entri: cacheRows.length, tervalidasi: cacheRows.filter(function (c) { return String(c.tervalidasi) === '1'; }).length },
+    kontrol: { mode: CC.set('AI_MODE'), kuota_siswa: CC.setNum('AI_KUOTA_SISWA'), kuota_analisis: CC.setNum('AI_KUOTA_ANALISIS'), kuota_global: CC.setNum('AI_KUOTA_GLOBAL'), gratis_saja: String(CC.set('AI_GRATIS_SAJA')) === '1', mode_anak: String(CC.set('MODE_ANAK')) === '1' },
+    log: (CC.env.db.tail ? CC.env.db.tail('LogAI', 25) : []).reverse().map(function (l) { return { waktu: l.waktu, penyedia: l.penyedia, fitur: l.fitur, status: l.status, ms: l.ms, galat: l.galat }; }),
+    semua_operasional: penyedia.filter(function (x) { return x.status === 'ok' || x.status === 'dekat'; }).length > 0
+  };
+} });
+CC.daftar('admin.ai.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  if (p.urutan) { var u = p.urutan.filter(function (x) { return CC.PENYEDIA[x]; }); if (u.length) CC.simpanSet('AI_URUTAN', u.join(',')); }
+  if (p.nonaktif) CC.simpanSet('AI_NONAKTIF', p.nonaktif.filter(function (x) { return CC.PENYEDIA[x]; }).join(','));
+  if (p.kuota_siswa !== undefined) CC.simpanSet('AI_KUOTA_SISWA', Math.max(0, Math.min(50, CC.u.num(p.kuota_siswa, 5))));
+  if (p.kuota_analisis !== undefined) CC.simpanSet('AI_KUOTA_ANALISIS', Math.max(0, Math.min(10, CC.u.num(p.kuota_analisis, 1))));
+  if (p.kuota_global !== undefined) CC.simpanSet('AI_KUOTA_GLOBAL', Math.max(0, CC.u.num(p.kuota_global, 300)));
+  if (p.mode) CC.simpanSet('AI_MODE', p.mode === 'tanpa_ai' ? 'tanpa_ai' : 'aktif');
+  if (p.gratis_saja !== undefined) CC.simpanSet('AI_GRATIS_SAJA', p.gratis_saja ? '1' : '0');
+  if (p.mode_anak !== undefined) CC.simpanSet('MODE_ANAK', p.mode_anak ? '1' : '0');
+  Object.keys(p.model || {}).forEach(function (x) { if (CC.PENYEDIA[x] && p.model[x]) CC.simpanSet(CC.PENYEDIA[x].model, CC.u.teks(p.model[x], 120)); });
+  Object.keys(p.limit || {}).forEach(function (x) { if (CC.PENYEDIA[x]) CC.simpanSet(CC.PENYEDIA[x].limit, Math.max(0, CC.u.num(p.limit[x]))); });
+  /* kunci API: hanya kunci dalam allowlist; kosong = tidak berubah; __HAPUS__ = hapus */
+  Object.keys(p.kunci || {}).forEach(function (x) {
+    var d = CC.PENYEDIA[x], v = String(p.kunci[x] || '').trim(); if (!d || !v) return;
+    if (v === '__HAPUS__') CC.env.rahasia.hapus(d.kunci); else CC.env.rahasia.set(d.kunci, v);
+  });
+  return { ok: true };
+} });
+CC.daftar('admin.ai.uji', { roles: ['admin'], fn: function (ctx, p) {
+  var d = CC.PENYEDIA[p.penyedia]; if (!d) throw CC.tolak('Penyedia tidak dikenal.');
+  if (!CC.env.rahasia.get(d.kunci)) throw CC.tolak('Kunci API ' + d.label + ' belum diisi.');
+  var t0 = Date.now();
+  try { var t = CC.env.ai(p.penyedia, { model: CC.set(d.model), sistem: 'Balas singkat.', prompt: 'Balas dengan satu kata: siap', maks: 10 }); return { ok: true, ms: Date.now() - t0, balasan: String(t).slice(0, 60) }; }
+  catch (e) { return { ok: false, ms: Date.now() - t0, galat: String(e.message || e).slice(0, 200) }; }
+} });
+CC.daftar('admin.ai.buatSoal', { roles: ['admin'], kunciSendiri: true, fn: function (ctx, p) {
+  var level = CC.LEVEL.indexOf(p.level) >= 0 ? p.level : 'N5', komp = CC.KOMPETENSI.indexOf(p.kompetensi) >= 0 ? p.kompetensi : 'bunpou', n = Math.max(1, Math.min(10, CC.u.num(p.jumlah, 5))), tk = Math.max(1, Math.min(5, CC.u.num(p.tingkat, 2)));
+  var hasil = CC.panggilAI('buat_soal', { sistem: 'Kamu penulis soal bahasa Jepang orisinal untuk pelajar Indonesia. Jangan menyalin soal dari buku atau ujian resmi.', json: true, maks: 1800,
+    prompt: 'Buat ' + n + ' soal pilihan ganda ORISINAL kompetensi ' + komp + ' level JLPT ' + level + ' tingkat kesulitan ' + tk + ' dari 5. Untuk furigana pakai format 漢字[かんじ]. Balas HANYA JSON array: [{"pertanyaan":"...","pilihan":["A","B","C","D"],"kunci":0,"penjelasan":"bahasa Indonesia, maks 25 kata"}]' });
+  if (!hasil.ok) { CC.tulis(function () { CC.catatAI('buat_soal', ctx.u.id, hasil, { fallback: hasil.alasan }); }); throw CC.tolak(hasil.alasan === 'tanpa_ai' ? 'Mode tanpa AI aktif.' : 'Penyedia AI tidak tersedia: ' + ((hasil.log[0] || {}).g || hasil.alasan)); }
+  var arr = CC.ambilJson(hasil.teks); if (!arr || !arr.length) arr = [];
+  var bersih = arr.filter(function (x) { return x && x.pertanyaan && x.pilihan && x.pilihan.length === 4 && CC.u.num(x.kunci, -1) >= 0 && CC.u.num(x.kunci) < 4; }).slice(0, n);
+  var ids = [];
+  CC.tulis(function () {
+    CC.catatAI('buat_soal', ctx.u.id, hasil, {});
+    bersih.forEach(function (x) { var id = CC.id('AI'); ids.push(id); CC.tambah('BankSoal', { id: id, tahap: komp, level: level, id_bab: p.id_bab || '', tag_ujian: 'umum', bagian_ujian: komp === 'kotoba' || komp === 'kanji' ? 'moji_goi' : komp, tingkat_kesulitan: tk, sumber: 'AI', status: 'menunggu_validasi', tipe: 'pg', pertanyaan: CC.u.teks(x.pertanyaan, 400), pilihan: JSON.stringify(x.pilihan.map(function (o) { return CC.u.teks(o, 120); })), kunci_jawaban: String(CC.u.num(x.kunci)), kompetensi: komp, penjelasan: CC.u.teks(x.penjelasan, 300), dibuat_oleh: hasil.penyedia, tgl_dibuat: CC.u.waktu() }); });
+  });
+  return { dibuat: ids.length, ditolak: arr.length - bersih.length, ids: ids, penyedia: hasil.penyedia };
+} });
+CC.daftar('admin.ai.cache', { roles: ['admin'], fn: function (ctx, p) {
+  var q = String(p.q || '').toLowerCase();
+  return CC.semua('AICache').filter(function (c) { return String(c.tervalidasi) !== '-1' && (!q || String(c.pertanyaan).toLowerCase().indexOf(q) >= 0); }).slice(-150).reverse().map(function (c) { return { id: c.id, pertanyaan: c.pertanyaan, jawaban: c.jawaban_tervalidasi, penyedia: c.penyedia, tervalidasi: String(c.tervalidasi) === '1', pakai: CC.u.num(c.jumlah_pakai), tgl: c.tgl_dibuat, level: c.level }; });
+} });
+CC.daftar('admin.ai.cache.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var c = CC.ambil('AICache', p.id); if (!c) throw CC.tolak('Entri cache tidak ditemukan.');
+  var patch = {}; if (p.jawaban !== undefined) patch.jawaban_tervalidasi = CC.u.teks(p.jawaban, 4000);
+  patch.tervalidasi = p.hapus ? -1 : (p.tervalidasi ? 1 : 0);
+  CC.ubah('AICache', c.id, patch); return { ok: true };
+} });
+
+/* =====================================================================
+ * Logika_Tagihan — tagihan bulanan (terbit banyak bulan sekali klik,
+ * tetap 1 baris per bulan), sekali bayar, potongan/beasiswa, 1 bukti untuk
+ * banyak tagihan (grup_bayar), verifikasi 1 klik semua-atau-tidak,
+ * kwitansi bernomor dengan QR HMAC, batal terbit aman, pengingat H-3/H-0/terlambat.
+ * Status: terbit → menunggu_verifikasi → lunas · batal · gratis (terlambat dihitung saat dibaca)
+ * ===================================================================== */
+var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
+CC.A = CC.A || {}; CC.daftar = CC.daftar || function (n, d) { CC.A[n] = d; };
+CC.LABEL_STATUS_TG = { terbit: 'Belum bayar', terlambat: 'Terlambat', menunggu_verifikasi: 'Menunggu verifikasi', lunas: 'Lunas', batal: 'Dibatalkan', gratis: 'Gratis' };
+CC.statusTagihan = function (t) { if (t.status === 'terbit' && t.jatuh_tempo && t.jatuh_tempo < CC.u.hari()) return 'terlambat'; return t.status; };
+CC.tagihanKlien = function (t, nama) {
+  var s = CC.statusTagihan(t);
+  return { id: t.id, id_siswa: t.id_siswa, nama: nama || '', jenis: t.jenis, periode: t.periode, kode: t.kode_tagihan, nama_tagihan: t.nama_tagihan, jumlah_asal: CC.u.num(t.jumlah_asal), potongan: CC.u.num(t.potongan), jumlah: CC.u.num(t.jumlah), alasan_potongan: t.alasan_potongan, tgl_terbit: t.tgl_terbit, jatuh_tempo: t.jatuh_tempo, status: s, status_label: CC.LABEL_STATUS_TG[s] || s, tgl_lunas: t.tgl_lunas, keterangan: t.keterangan };
+};
+CC.hargaBulanan = function (u) { var b = CC.u.num(u.biaya_bulanan, NaN); return isNaN(b) || u.biaya_bulanan === '' ? CC.setNum('HARGA_BULANAN') : b; };
+CC.potonganUntuk = function (idSiswa, jenis, kode, tgl) {
+  var aktif = CC.cari('PotonganTagihan', function (r) {
+    if (r.id_siswa !== idSiswa || String(r.aktif) !== '1') return false;
+    if (r.mulai && tgl < r.mulai) return false; if (r.sampai && tgl > r.sampai) return false;
+    var b = String(r.berlaku || 'semua'); return b === 'semua' || b === jenis || b === 'KODE:' + kode;
+  });
+  return aktif[0] || null;
+};
+CC.hitungPotongan = function (asal, pot) {
+  if (!pot) return { potongan: 0, jumlah: asal, alasan: '' };
+  var nilai = CC.u.num(pot.nilai), x = pot.tipe === 'gratis' ? asal : pot.tipe === 'persen' ? Math.round(asal * Math.min(100, nilai) / 100) : Math.min(asal, nilai);
+  return { potongan: x, jumlah: asal - x, alasan: pot.alasan || ('Potongan ' + pot.tipe) };
+};
+CC.namaPeta = function () { var m = {}; CC.semua('Pengguna').forEach(function (u) { m[u.id] = u.nama; }); return m; };
+
+/* ---------- Siswa */
+CC.daftar('billing.mine', { roles: ['siswa'], fn: function (ctx) {
+  var uid = ctx.u.id, tg = CC.cari('Tagihan', function (t) { return t.id_siswa === uid && t.status !== 'batal'; }).map(function (t) { return CC.tagihanKlien(t); });
+  tg.sort(function (a, b) { return String(b.jatuh_tempo).localeCompare(String(a.jatuh_tempo)); });
+  var grup = {};
+  CC.cari('Pembayaran', function (x) { return x.id_siswa === uid; }).forEach(function (x) {
+    var g = grup[x.grup_bayar] = grup[x.grup_bayar] || { grup: x.grup_bayar, tgl: x.tgl_bayar, metode: x.metode, status: x.status_verifikasi, no_kwitansi: x.no_kwitansi, catatan: x.catatan, total: 0, tagihan: [] };
+    g.total = CC.u.num(x.jumlah) > 0 ? g.total + CC.u.num(x.jumlah) : g.total; g.tagihan.push(x.id_tagihan);
+  });
+  var belum = tg.filter(function (t) { return t.status === 'terbit' || t.status === 'terlambat'; });
+  return { tagihan: tg, pembayaran: Object.keys(grup).map(function (k) { return grup[k]; }).sort(function (a, b) { return String(b.tgl).localeCompare(String(a.tgl)); }), total_belum: belum.reduce(function (a, b) { return a + b.jumlah; }, 0), rekening: CC.set('INFO_REKENING') };
+} });
+CC.daftar('billing.submitProof', { roles: ['siswa'], kunciSendiri: true, fn: function (ctx, p) {
+  var uid = ctx.u.id, ids = (p.ids || []).map(String).slice(0, 24), f = {};
+  if (!ids.length) f.ids = 'Pilih tagihan yang dibayar';
+  if (!p.metode) f.metode = 'Pilih metode';
+  var berkas = p.berkas || {};
+  if (!berkas.data) f.berkas = 'Unggah foto/PDF bukti transfer';
+  else if (!/^(image\/(png|jpe?g|webp)|application\/pdf)$/.test(berkas.mime || '')) f.berkas = 'Format harus JPG, PNG, WEBP, atau PDF';
+  else if (String(berkas.data).length > 7e6) f.berkas = 'Ukuran maksimal ±5 MB';
+  if (Object.keys(f).length) throw CC.tolak('Lengkapi data pembayaran.', f);
+  var cek = function () {
+    return ids.map(function (id) {
+      var t = CC.ambil('Tagihan', id);
+      if (!t || t.id_siswa !== uid) throw CC.galat('FORBIDDEN', 'Tagihan tidak ditemukan.');
+      var s = CC.statusTagihan(t); if (s !== 'terbit' && s !== 'terlambat') throw CC.tolak('Tagihan ' + t.nama_tagihan + ' berstatus ' + CC.LABEL_STATUS_TG[s] + '.');
+      return t;
+    });
+  };
+  cek();
+  var idBerkas = CC.env.simpanBerkas({ nama: 'Bukti-' + uid + '-' + CC.u.hari() + '-' + (berkas.nama || 'bukti'), mime: berkas.mime, data: berkas.data, folder: 'BUKTI' });
+  return CC.tulis(function () {
+    var tg = cek(), now = CC.u.waktu(), total = CC.u.num(p.jumlah), grup = null, sisa = total, rows = [];
+    tg.sort(function (a, b) { return String(a.jatuh_tempo).localeCompare(String(b.jatuh_tempo)); });
+    tg.forEach(function (t, i) {
+      var id = CC.id('PBY'); if (!grup) grup = id;
+      var bagian = i === tg.length - 1 ? sisa : Math.min(sisa, CC.u.num(t.jumlah)); sisa -= bagian;
+      rows.push({ id: id, id_tagihan: t.id, id_siswa: uid, tgl_bayar: CC.u.teks(p.tgl_bayar, 10) || CC.u.hari(), metode: CC.u.teks(p.metode, 40), no_referensi: CC.u.teks(p.no_referensi, 60), jumlah: bagian, tautan_bukti: idBerkas, status_verifikasi: 'menunggu', grup_bayar: grup, catatan: CC.u.teks(p.catatan, 200) });
+      CC.ubah('Tagihan', t.id, { status: 'menunggu_verifikasi' });
+    });
+    CC.tambahBanyak('Pembayaran', rows);
+    return { grup: grup, jumlah_tagihan: rows.length, pesan: 'Bukti terkirim. Admin akan memverifikasi.' };
+  });
+} });
+CC.aksesGrup = function (ctx, grup) {
+  var rows = CC.cari('Pembayaran', function (x) { return x.grup_bayar === grup; });
+  if (!rows.length) throw CC.galat('NOT_FOUND', 'Pembayaran tidak ditemukan.');
+  if (ctx.u.peran !== 'admin' && rows[0].id_siswa !== ctx.u.id) throw CC.galat('FORBIDDEN', 'Bukan pembayaran Anda.');
+  return rows;
+};
+CC.kodeKwitansi = function (no) { return no + '.' + CC.env.hmac(no, 'QR').slice(0, 10); };
+CC.daftar('billing.receipt', { roles: ['siswa', 'admin'], fn: function (ctx, p) {
+  var rows = CC.aksesGrup(ctx, p.grup), x = rows[0];
+  if (x.status_verifikasi !== 'terverifikasi' || !x.no_kwitansi) throw CC.tolak('Kwitansi tersedia setelah pembayaran diverifikasi.');
+  var u = CC.ambil('Pengguna', x.id_siswa) || {}, verif = x.id_verifikator === 'darurat' ? 'Admin' : CC.namaSiswa(x.id_verifikator);
+  var item = rows.map(function (r) { var t = CC.ambil('Tagihan', r.id_tagihan) || {}; return { nama: t.nama_tagihan, periode: t.periode, jumlah_asal: CC.u.num(t.jumlah_asal), potongan: CC.u.num(t.potongan), jumlah: CC.u.num(t.jumlah) }; });
+  var kode = CC.kodeKwitansi(x.no_kwitansi), url = String(CC.set('APP_URL') || '').replace(/\/+$/, '');
+  return { no: x.no_kwitansi, kode: kode, url_verifikasi: (url || '') + '/#/verifikasi?k=' + encodeURIComponent(kode), tgl_bayar: x.tgl_bayar, tgl_verifikasi: x.tgl_verifikasi, metode: x.metode, no_referensi: x.no_referensi, nama: u.nama, email: u.email, item: item, total_tagihan: item.reduce(function (a, b) { return a + b.jumlah; }, 0), dibayar: rows.reduce(function (a, b) { return a + CC.u.num(b.jumlah); }, 0), verifikator: verif, lembaga: CC.set('NAMA_LEMBAGA'), rekening: CC.set('INFO_REKENING') };
+} });
+CC.daftar('billing.bukti', { roles: ['siswa', 'admin'], fn: function (ctx, p) {
+  var rows = CC.aksesGrup(ctx, p.grup), b = CC.env.ambilBerkas(rows[0].tautan_bukti);
+  if (!b) throw CC.tolak('Berkas bukti tidak ditemukan.');
+  return b;
+} });
+CC.daftar('kwitansi.verify', { publik: true, fn: function (ctx, p) {
+  var kode = String(p.kode || '').trim(), bag = kode.split('.'), no = bag[0];
+  if (bag.length !== 2 || !CC.env.samaAman(CC.env.hmac(no, 'QR').slice(0, 10), bag[1])) return { valid: false, pesan: 'Kode kwitansi tidak valid atau telah diubah.' };
+  var rows = CC.cari('Pembayaran', function (x) { return x.no_kwitansi === no; });
+  if (!rows.length) return { valid: false, pesan: 'Kwitansi tidak ditemukan.' };
+  var u = CC.ambil('Pengguna', rows[0].id_siswa) || {};
+  return { valid: rows[0].status_verifikasi === 'terverifikasi', no: no, nama: CC.u.samaran(u.nama), tgl: rows[0].tgl_verifikasi, jumlah: rows.reduce(function (a, b) { return a + CC.u.num(b.jumlah); }, 0), tagihan: rows.length, lembaga: CC.set('NAMA_LEMBAGA'), pesan: rows[0].status_verifikasi === 'terverifikasi' ? 'Kwitansi asli dan tercatat lunas.' : 'Pembayaran ini tidak berstatus terverifikasi.' };
+} });
+
+/* ---------- Admin */
+CC.daftar('billing.list', { roles: ['admin'], fn: function (ctx, p) {
+  var nama = CC.namaPeta(), q = String(p.q || '').toLowerCase();
+  var rows = CC.semua('Tagihan').map(function (t) { return CC.tagihanKlien(t, nama[t.id_siswa]); }).filter(function (t) {
+    if (p.status && p.status !== 'semua' && t.status !== p.status) return false;
+    if (p.periode && t.periode !== p.periode) return false;
+    if (p.id_siswa && t.id_siswa !== p.id_siswa) return false;
+    if (q && (t.nama + ' ' + t.nama_tagihan + ' ' + t.kode).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  }).sort(function (a, b) { return String(b.tgl_terbit).localeCompare(String(a.tgl_terbit)) || String(a.nama).localeCompare(String(b.nama)); });
+  var sum = { terbit: 0, terlambat: 0, menunggu_verifikasi: 0, lunas: 0 }, jml = { terbit: 0, terlambat: 0, menunggu_verifikasi: 0, lunas: 0 };
+  CC.semua('Tagihan').forEach(function (t) { var s = CC.statusTagihan(t); if (sum[s] !== undefined) { sum[s] += CC.u.num(t.jumlah); jml[s]++; } });
+  return { rows: rows.slice(0, 500), total: rows.length, ringkas: { nominal: sum, jumlah: jml } };
+} });
+CC.rencanaTerbit = function (p) {
+  var jenis = p.jenis === 'sekali' ? 'sekali' : 'bulanan', periode = (p.periode || []).filter(function (x) { return /^\d{4}-\d{2}$/.test(x); }).slice(0, 24);
+  var kode = jenis === 'sekali' ? CC.u.teks(p.kode, 30).toUpperCase().replace(/[^A-Z0-9\-]/g, '') : '';
+  if (jenis === 'bulanan' && !periode.length) throw CC.tolak('Pilih minimal satu bulan.', { periode: 'Wajib' });
+  if (jenis === 'sekali' && (!kode || !p.nama_tagihan)) throw CC.tolak('Isi kode dan nama tagihan.', { kode: 'Wajib', nama_tagihan: 'Wajib' });
+  var siswa = CC.cari('Pengguna', function (u) { return u.peran === 'siswa' && u.status === 'aktif' && (p.semua || (p.siswa || []).indexOf(u.id) >= 0); });
+  var ada = {}; CC.semua('Tagihan').forEach(function (t) { if (t.status !== 'batal') ada[t.id_siswa + '|' + t.kode_tagihan] = 1; });
+  var tglJT = CC.u.num(CC.set('TGL_JATUH_TEMPO'), 10), rencana = [];
+  siswa.forEach(function (u) {
+    var daftarKode = jenis === 'bulanan' ? periode : [kode];
+    daftarKode.forEach(function (kd) {
+      var asal = jenis === 'bulanan' ? (p.jumlah ? CC.u.num(p.jumlah) : CC.hargaBulanan(u)) : CC.u.num(p.jumlah);
+      var jt = jenis === 'bulanan' ? kd + '-' + CC.u.pad(Math.min(28, tglJT)) : (CC.u.teks(p.jatuh_tempo, 10) || CC.u.tambahHari(CC.u.hari(), 14));
+      var pot = CC.hitungPotongan(asal, CC.potonganUntuk(u.id, jenis, kd, jt));
+      rencana.push({ id_siswa: u.id, nama: u.nama, kode: kd, nama_tagihan: jenis === 'bulanan' ? 'Biaya bimbel ' + CC.u.bulanLabel(kd) : CC.u.teks(p.nama_tagihan, 80), jumlah_asal: asal, potongan: pot.potongan, jumlah: pot.jumlah, alasan: pot.alasan, jatuh_tempo: jt, sudah_ada: !!ada[u.id + '|' + kd], periode: jenis === 'bulanan' ? kd : '' });
+    });
+  });
+  return { jenis: jenis, rencana: rencana };
+};
+CC.daftar('billing.pratinjau', { roles: ['admin'], fn: function (ctx, p) {
+  var r = CC.rencanaTerbit(p);
+  return { rencana: r.rencana, baru: r.rencana.filter(function (x) { return !x.sudah_ada; }).length, dilewati: r.rencana.filter(function (x) { return x.sudah_ada; }).length, total: r.rencana.filter(function (x) { return !x.sudah_ada; }).reduce(function (a, b) { return a + b.jumlah; }, 0) };
+} });
+CC.daftar('billing.terbit', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var r = CC.rencanaTerbit(p), now = CC.u.waktu(), baru = r.rencana.filter(function (x) { return !x.sudah_ada && x.jumlah_asal >= 0; });
+  CC.tambahBanyak('Tagihan', baru.map(function (x) { return { id: CC.id('TGH'), id_siswa: x.id_siswa, jenis: r.jenis, periode: x.periode, kode_tagihan: x.kode, nama_tagihan: x.nama_tagihan, jumlah_asal: x.jumlah_asal, potongan: x.potongan, jumlah: x.jumlah, alasan_potongan: x.alasan, tgl_terbit: now, jatuh_tempo: x.jatuh_tempo, status: x.jumlah === 0 ? 'gratis' : 'terbit', diterbitkan_oleh: ctx.u.id, keterangan: CC.u.teks(p.keterangan, 200) }; }));
+  return { dibuat: baru.length, dilewati: r.rencana.length - baru.length };
+} });
+CC.daftar('billing.antrean', { roles: ['admin'], fn: function () {
+  var nama = CC.namaPeta(), grup = {};
+  CC.cari('Pembayaran', function (x) { return x.status_verifikasi === 'menunggu'; }).forEach(function (x) {
+    var g = grup[x.grup_bayar] = grup[x.grup_bayar] || { grup: x.grup_bayar, id_siswa: x.id_siswa, nama: nama[x.id_siswa] || x.id_siswa, tgl: x.tgl_bayar, metode: x.metode, no_referensi: x.no_referensi, catatan: x.catatan, dibayar: 0, tagihan: [] };
+    var t = CC.ambil('Tagihan', x.id_tagihan) || {};
+    g.dibayar += CC.u.num(x.jumlah); g.tagihan.push({ id: t.id, nama: t.nama_tagihan, jumlah: CC.u.num(t.jumlah), jatuh_tempo: t.jatuh_tempo });
+  });
+  return Object.keys(grup).map(function (k) { var g = grup[k]; g.total_tagihan = g.tagihan.reduce(function (a, b) { return a + b.jumlah; }, 0); g.selisih = g.dibayar - g.total_tagihan; return g; }).sort(function (a, b) { return String(a.tgl).localeCompare(String(b.tgl)); });
+} });
+CC.daftar('billing.verifikasi', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var rows = CC.cari('Pembayaran', function (x) { return x.grup_bayar === p.grup; });
+  if (!rows.length) throw CC.tolak('Pembayaran tidak ditemukan.');
+  if (rows.some(function (x) { return x.status_verifikasi !== 'menunggu'; })) throw CC.tolak('Pembayaran ini sudah diproses.');
+  var now = CC.u.waktu(), setuju = !!p.setuju, u = CC.ambil('Pengguna', rows[0].id_siswa) || {}, no = '';
+  if (setuju) {
+    var th = CC.env.now().getFullYear(), kunciSeq = 'SEQ_KW_' + th, seq = CC.u.num(CC.env.rahasia.get(kunciSeq)) + 1;
+    CC.env.rahasia.set(kunciSeq, String(seq)); no = 'KW-' + th + '-' + CC.u.pad(seq, 6);
+  }
+  var total = 0;
+  rows.forEach(function (x) {
+    total += CC.u.num(x.jumlah);
+    CC.ubah('Pembayaran', x.id, { status_verifikasi: setuju ? 'terverifikasi' : 'ditolak', id_verifikator: ctx.u.id, tgl_verifikasi: now, catatan: CC.u.teks(p.catatan, 200) || x.catatan, no_kwitansi: no });
+    CC.ubah('Tagihan', x.id_tagihan, setuju ? { status: 'lunas', tgl_lunas: CC.u.hari() } : { status: 'terbit' });
+  });
+  var lembaga = CC.set('NAMA_LEMBAGA');
+  if (setuju) {
+    var url = String(CC.set('APP_URL') || '').replace(/\/+$/, ''), kode = CC.kodeKwitansi(no);
+    CC.antreNotif({ id_siswa: u.id, jenis: 'kwitansi', kunci: 'kw|' + no, subjek: 'Kwitansi ' + no + ' — ' + lembaga, pesan: 'Halo ' + u.nama + ', pembayaran ' + CC.u.rupiah(total) + ' sudah diverifikasi. Nomor kwitansi ' + no + '. Unduh kwitansi di menu Tagihan aplikasi' + (url ? ' (' + url + '/#/tagihan). Cek keaslian: ' + url + '/#/verifikasi?k=' + encodeURIComponent(kode) : '.') + '\n— ' + lembaga });
+  } else {
+    CC.antreNotif({ id_siswa: u.id, jenis: 'verifikasi', kunci: 'tolak|' + p.grup, subjek: 'Bukti pembayaran perlu diperbaiki — ' + lembaga, pesan: 'Halo ' + u.nama + ', bukti pembayaran ' + CC.u.rupiah(total) + ' belum dapat diverifikasi' + (p.catatan ? ': ' + CC.u.teks(p.catatan, 200) : '.') + ' Silakan unggah ulang di menu Tagihan.\n— ' + lembaga });
+  }
+  return { status: setuju ? 'terverifikasi' : 'ditolak', no_kwitansi: no, tagihan: rows.length };
+} });
+CC.daftar('billing.batal', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var t = CC.ambil('Tagihan', p.id); if (!t) throw CC.tolak('Tagihan tidak ditemukan.');
+  if (['terbit', 'gratis'].indexOf(t.status) < 0) throw CC.tolak('Hanya tagihan yang belum dibayar yang dapat dibatalkan.');
+  if (CC.cari('Pembayaran', function (x) { return x.id_tagihan === t.id && x.status_verifikasi !== 'ditolak'; }).length) throw CC.tolak('Tagihan sudah memiliki bukti pembayaran.');
+  CC.ubah('Tagihan', t.id, { status: 'batal', keterangan: CC.u.teks(p.alasan, 200) || 'Dibatalkan admin' });
+  return { ok: true };
+} });
+CC.daftar('billing.ubah', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var t = CC.ambil('Tagihan', p.id); if (!t) throw CC.tolak('Tagihan tidak ditemukan.');
+  if (t.status !== 'terbit') throw CC.tolak('Hanya tagihan belum bayar yang dapat diubah.');
+  var asal = CC.u.num(p.jumlah_asal, CC.u.num(t.jumlah_asal)), pot = Math.min(asal, CC.u.num(p.potongan, 0)), patch = { jumlah_asal: asal, potongan: pot, jumlah: asal - pot, alasan_potongan: CC.u.teks(p.alasan, 120), keterangan: CC.u.teks(p.keterangan, 200) || t.keterangan };
+  if (p.jatuh_tempo && CC.u.tgl(p.jatuh_tempo)) patch.jatuh_tempo = p.jatuh_tempo;
+  if (patch.jumlah === 0) patch.status = 'gratis';
+  CC.ubah('Tagihan', t.id, patch); return { ok: true };
+} });
+CC.daftar('potongan.list', { roles: ['admin'], fn: function () {
+  var nama = CC.namaPeta();
+  return CC.cari('PotonganTagihan', function (r) { return String(r.aktif) === '1'; }).map(function (r) { return { id: r.id, id_siswa: r.id_siswa, nama: nama[r.id_siswa] || r.id_siswa, tipe: r.tipe, nilai: CC.u.num(r.nilai), berlaku: r.berlaku, mulai: r.mulai, sampai: r.sampai, alasan: r.alasan }; });
+} });
+CC.daftar('potongan.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var f = {}; if (!CC.ambil('Pengguna', p.id_siswa)) f.id_siswa = 'Pilih siswa';
+  if (['persen', 'nominal', 'gratis'].indexOf(p.tipe) < 0) f.tipe = 'Pilih tipe';
+  if (p.tipe === 'persen' && (CC.u.num(p.nilai) <= 0 || CC.u.num(p.nilai) > 100)) f.nilai = '1–100';
+  if (p.tipe === 'nominal' && CC.u.num(p.nilai) <= 0) f.nilai = 'Isi nominal';
+  if (Object.keys(f).length) throw CC.tolak('Periksa isian potongan.', f);
+  var o = { id_siswa: p.id_siswa, tipe: p.tipe, nilai: p.tipe === 'gratis' ? 100 : CC.u.num(p.nilai), berlaku: CC.u.teks(p.berlaku, 40) || 'semua', mulai: CC.u.teks(p.mulai, 10), sampai: CC.u.teks(p.sampai, 10), alasan: CC.u.teks(p.alasan, 120), aktif: 1, dibuat_oleh: ctx.u.id, tgl_dibuat: CC.u.waktu() };
+  if (p.id) CC.ubah('PotonganTagihan', p.id, o); else { o.id = CC.id('POT'); CC.tambah('PotonganTagihan', o); }
+  return { ok: true };
+} });
+CC.daftar('potongan.hapus', { roles: ['admin'], tulis: true, fn: function (ctx, p) { if (!CC.ambil('PotonganTagihan', p.id)) throw CC.tolak('Tidak ditemukan.'); CC.ubah('PotonganTagihan', p.id, { aktif: 0 }); return { ok: true }; } });
+
+/* ---------- Pengingat H-3, H-0, terlambat (hanya jumlah & tanggal jatuh tempo) */
+CC.rencanaPengingat = function () {
+  var hari = CC.u.hari(), h3 = CC.u.tambahHari(hari, 3), out = [], peng = CC.peta(CC.semua('Pengguna'));
+  CC.cari('Tagihan', function (t) { return t.status === 'terbit'; }).forEach(function (t) {
+    var jenis = t.jatuh_tempo === h3 ? 'h3' : t.jatuh_tempo === hari ? 'h0' : (t.jatuh_tempo < hari ? 'terlambat' : null);
+    if (!jenis) return;
+    var u = peng[t.id_siswa]; if (!u || u.status !== 'aktif') return;
+    var kunci = jenis + '|' + t.id + (jenis === 'terlambat' ? '|' + hari.slice(0, 7) + (CC.u.selisihHari(t.jatuh_tempo, hari) >= 7 ? 'b' : 'a') : '');
+    out.push({ t: t, u: u, jenis: jenis, kunci: kunci });
+  });
+  return out;
+};
+CC.pesanPengingat = function (x) {
+  var j = { h3: 'jatuh tempo 3 hari lagi', h0: 'jatuh tempo hari ini', terlambat: 'sudah melewati jatuh tempo' }[x.jenis];
+  return 'Halo ' + x.u.nama + ', tagihan sebesar ' + CC.u.rupiah(x.t.jumlah) + ' ' + j + ' (' + CC.u.tglLabel(x.t.jatuh_tempo) + '). Abaikan pesan ini bila sudah membayar. — ' + CC.set('NAMA_LEMBAGA');
+};
+CC.daftar('pengingat.pratinjau', { roles: ['admin'], fn: function () {
+  var ada = {}; CC.semua('Notifikasi').forEach(function (r) { if (r.kunci) ada[r.kunci] = 1; });
+  return CC.rencanaPengingat().map(function (x) { return { nama: x.u.nama, tagihan: x.t.nama_tagihan, jumlah: CC.u.num(x.t.jumlah), jatuh_tempo: x.t.jatuh_tempo, jenis: x.jenis, sudah: CC.setDaftar('KANAL_NOTIF').every(function (k) { return ada[x.kunci + '|' + k]; }), pesan: CC.pesanPengingat(x) }; });
+} });
+CC.jalankanPengingat = function () {
+  var n = 0;
+  CC.rencanaPengingat().forEach(function (x) { n += CC.antreNotif({ id_siswa: x.u.id, jenis: x.jenis, kunci: x.kunci, subjek: 'Pengingat tagihan — ' + CC.set('NAMA_LEMBAGA'), pesan: CC.pesanPengingat(x) }); });
+  return { diantrekan: n };
+};
+CC.daftar('pengingat.jalankan', { roles: ['admin'], tulis: true, fn: function () { return CC.jalankanPengingat(); } });
+
+/* =====================================================================
+ * Logika_Admin — ringkasan admin, kurikulum & konten, bank soal dan
+ * validasi soal AI, data materi (Kosakata/Kanji/PolaBunpou/Bacaan/Audio),
+ * impor CSV (cek kolom wajib & duplikat, masuk sebagai "menunggu"),
+ * sumber konten & lisensi, pengaturan (allowlist), timpa jalur siswa.
+ * ===================================================================== */
+var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
+CC.A = CC.A || {}; CC.daftar = CC.daftar || function (n, d) { CC.A[n] = d; };
+CC.TABEL_MATERI = {
+  Kosakata: { wajib: ['level', 'kata', 'baca', 'arti_id'], kunci: function (r) { return r.level + '|' + r.kata + '|' + r.baca; }, status: 'status_validasi', pre: 'KS' },
+  Kanji: { wajib: ['level', 'kanji', 'arti_id'], kunci: function (r) { return r.level + '|' + r.kanji; }, status: 'status_validasi', pre: 'KJ' },
+  PolaBunpou: { wajib: ['level', 'pola', 'arti_id'], kunci: function (r) { return r.level + '|' + r.pola; }, status: 'status_validasi', pre: 'PB' },
+  Bacaan: { wajib: ['level', 'judul', 'teks'], kunci: function (r) { return r.level + '|' + r.judul; }, status: 'status_validasi', pre: 'BC' },
+  Audio: { wajib: ['level', 'judul', 'transkrip'], kunci: function (r) { return r.level + '|' + r.judul; }, status: 'status_validasi', pre: 'AU' },
+  BankSoal: { wajib: ['level', 'kompetensi', 'pertanyaan', 'pilihan', 'kunci_jawaban'], kunci: function (r) { return r.level + '|' + CC.u.normal(r.pertanyaan); }, status: 'status', pre: 'Q' }
+};
+
+CC.daftar('admin.ringkas', { roles: ['admin'], fn: function () {
+  var hari = CC.u.hari(), awalBulan = hari.slice(0, 7), siswa = CC.cari('Pengguna', function (u) { return u.peran === 'siswa'; });
+  var aktif7 = CC.semua('Statistik').filter(function (s) { return s.tgl_aktif_terakhir && CC.u.selisihHari(s.tgl_aktif_terakhir, hari) <= 7; }).length;
+  var tg = CC.semua('Tagihan'), lunasBulan = 0, tunggakan = 0, nTelat = 0;
+  tg.forEach(function (t) { if (t.status === 'lunas' && String(t.tgl_lunas).slice(0, 7) === awalBulan) lunasBulan += CC.u.num(t.jumlah); if (CC.statusTagihan(t) === 'terlambat') { tunggakan += CC.u.num(t.jumlah); nTelat++; } });
+  var grup = {}; CC.cari('Pembayaran', function (x) { return x.status_verifikasi === 'menunggu'; }).forEach(function (x) { grup[x.grup_bayar] = 1; });
+  var soal = CC.semua('BankSoal'), perLevel = {};
+  soal.forEach(function (q) { if (q.status !== 'terbit') return; perLevel[q.level] = (perLevel[q.level] || 0) + 1; });
+  var g = CC.globalHari(), lvl = {}; CC.semua('JalurBelajar').forEach(function (j) { lvl[j.level_saat_ini || 'N0'] = (lvl[j.level_saat_ini || 'N0'] || 0) + 1; });
+  return {
+    siswa: { total: siswa.length, aktif: siswa.filter(function (u) { return u.status === 'aktif'; }).length, aktif7: aktif7, per_level: lvl },
+    keuangan: { lunas_bulan_ini: lunasBulan, tunggakan: tunggakan, terlambat: nTelat, verifikasi: Object.keys(grup).length },
+    soal: { terbit: soal.filter(function (q) { return q.status === 'terbit'; }).length, menunggu: soal.filter(function (q) { return q.status === 'menunggu_validasi'; }).length, draf: soal.filter(function (q) { return q.status === 'draf'; }).length, per_level: perLevel },
+    ai: { live: g.total, cache: g.cache, kuota_global: CC.setNum('AI_KUOTA_GLOBAL'), mode: CC.set('AI_MODE') },
+    kurikulum: { terbit: CC.cari('Kurikulum', function (b) { return b.status_terbit === 'terbit'; }).length, total: CC.semua('Kurikulum').length },
+    notif_gagal: CC.cari('Notifikasi', function (r) { return r.status === 'gagal'; }).length
+  };
+} });
+
+/* ---------- Kurikulum & konten */
+CC.daftar('admin.kurikulum.list', { roles: ['admin'], fn: function (ctx, p) {
+  var nS = {}, nK = {}; CC.semua('BankSoal').forEach(function (q) { if (q.status === 'terbit' && q.id_bab) nS[q.id_bab] = (nS[q.id_bab] || 0) + 1; });
+  CC.semua('Konten').forEach(function (k) { nK[k.id_bab] = (nK[k.id_bab] || 0) + 1; });
+  return CC.bab().filter(function (b) { return !p.level || b.level === p.level; }).map(function (b) { var o = {}; Object.keys(b).forEach(function (k) { o[k] = b[k]; }); o.jumlah_soal = nS[b.id] || 0; o.jumlah_konten = nK[b.id] || 0; return o; });
+} });
+CC.daftar('admin.kurikulum.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var f = {}; if (CC.LEVEL.indexOf(p.level) < 0) f.level = 'Pilih level'; if (!CC.u.teks(p.judul_bab)) f.judul_bab = 'Wajib diisi';
+  if (Object.keys(f).length) throw CC.tolak('Periksa isian bab.', f);
+  var o = { bahasa: 'jepang', level: p.level, nomor_bab: CC.u.teks(p.nomor_bab, 10), judul_bab: CC.u.teks(p.judul_bab, 120), subbab: CC.u.teks(p.subbab, 300), urutan: CC.u.num(p.urutan, CC.u.num(p.nomor_bab)), acuan_minna: CC.u.teks(p.acuan_minna, 30), target_ujian: CC.u.teks(p.target_ujian, 30) || 'JLPT', status_terbit: p.status_terbit === 'terbit' ? 'terbit' : 'draf', jenis_bab: p.jenis_bab === 'pelengkap' ? 'pelengkap' : 'inti', kompetensi_utama: CC.KOMPETENSI.indexOf(p.kompetensi_utama) >= 0 ? p.kompetensi_utama : 'bunpou', deskripsi: CC.u.teks(p.deskripsi, 500), estimasi_menit: CC.u.num(p.estimasi_menit, 45) };
+  var id = p.id || (p.level + '-' + CC.u.pad(o.nomor_bab || CC.u.num(o.urutan), 2));
+  if (!p.id && CC.ambil('Kurikulum', id)) id = CC.id(p.level);
+  CC.simpanBaris('Kurikulum', id, o);
+  return { id: id };
+} });
+CC.daftar('admin.konten.list', { roles: ['admin'], fn: function (ctx, p) { return CC.cari('Konten', function (k) { return k.id_bab === p.id_bab; }).sort(function (a, b) { return CC.u.num(a.urutan) - CC.u.num(b.urutan); }); } });
+CC.daftar('admin.konten.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  if (!CC.ambil('Kurikulum', p.id_bab)) throw CC.tolak('Bab tidak ditemukan.');
+  var jenis = ['video', 'audio', 'pdf', 'teks'].indexOf(p.jenis) >= 0 ? p.jenis : 'teks';
+  if (jenis !== 'teks' && !/^https?:\/\//.test(String(p.tautan || '')) && !/^[-\w]{25,}$/.test(String(p.tautan || ''))) throw CC.tolak('Tautan harus berupa URL (YouTube tidak terdaftar / Google Drive).', { tautan: 'URL tidak valid' });
+  var o = { id_bab: p.id_bab, tahap: CC.u.teks(p.tahap, 30) || 'pengantar', jenis: jenis, judul: CC.u.teks(p.judul, 120), tautan: CC.u.teks(p.tautan, 400), isi: CC.u.teks(p.isi, 20000), durasi_menit: CC.u.num(p.durasi_menit), urutan: CC.u.num(p.urutan, 1), id_sumber: CC.u.teks(p.id_sumber, 20) || 'SK-03' };
+  var id = p.id || CC.id('KT'); CC.simpanBaris('Konten', id, o);
+  return { id: id };
+} });
+CC.daftar('admin.konten.hapus', { roles: ['admin'], tulis: true, fn: function (ctx, p) { var k = CC.ambil('Konten', p.id); if (!k) throw CC.tolak('Tidak ditemukan.'); CC.ubah('Konten', p.id, { id_bab: 'ARSIP-' + k.id_bab }); return { ok: true }; } });
+
+/* ---------- Bank soal */
+CC.soalAdmin = function (q, petaBab) { return { id: q.id, level: q.level, id_bab: q.id_bab, bab: q.id_bab && petaBab[q.id_bab] ? petaBab[q.id_bab].judul_bab : '', kompetensi: q.kompetensi, bagian: q.bagian_ujian, tag: q.tag_ujian, tingkat: CC.u.num(q.tingkat_kesulitan, 1), sumber: q.sumber, status: q.status, pertanyaan: q.pertanyaan, pilihan: CC.u.json(q.pilihan, []), kunci: String(q.kunci_jawaban), penjelasan: q.penjelasan, id_audio: q.id_audio, id_bacaan: q.id_bacaan, id_referensi: q.id_referensi, catatan: q.catatan_validasi, dibuat_oleh: q.dibuat_oleh, tgl: q.tgl_dibuat }; };
+CC.daftar('admin.soal.list', { roles: ['admin'], fn: function (ctx, p) {
+  var pb = CC.petaBab(), semua = CC.semua('BankSoal'), hit = { draf: 0, menunggu_validasi: 0, terbit: 0, ditolak: 0 }, q = String(p.q || '').toLowerCase();
+  semua.forEach(function (x) { if (hit[x.status] !== undefined) hit[x.status]++; });
+  var rows = semua.filter(function (x) {
+    if (p.status && x.status !== p.status) return false;
+    if (p.level && x.level !== p.level) return false;
+    if (p.kompetensi && x.kompetensi !== p.kompetensi) return false;
+    if (p.sumber && x.sumber !== p.sumber) return false;
+    if (p.tag && String(x.tag_ujian).indexOf(p.tag) < 0) return false;
+    if (p.id_bab && x.id_bab !== p.id_bab) return false;
+    if (q && (x.pertanyaan + ' ' + x.id).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+  var hal = Math.max(1, CC.u.num(p.hal, 1)), per = 50;
+  return { hitung: hit, total: rows.length, hal: hal, per: per, rows: rows.slice((hal - 1) * per, hal * per).map(function (x) { return CC.soalAdmin(x, pb); }) };
+} });
+CC.validasiSoal = function (p) {
+  var f = {}, pil = (p.pilihan || []).map(function (x) { return CC.u.teks(x, 200); }).filter(String);
+  if (CC.LEVEL.indexOf(p.level) < 0) f.level = 'Pilih level';
+  if (CC.KOMPETENSI.indexOf(p.kompetensi) < 0) f.kompetensi = 'Pilih kompetensi';
+  if (!CC.u.teks(p.pertanyaan)) f.pertanyaan = 'Wajib diisi';
+  if (pil.length < 2) f.pilihan = 'Minimal 2 pilihan';
+  var k = CC.u.num(p.kunci, -1); if (k < 0 || k >= pil.length) f.kunci = 'Pilih kunci jawaban';
+  if (Object.keys(f).length) throw CC.tolak('Periksa isian soal.', f);
+  return pil;
+};
+CC.daftar('admin.soal.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var pil = CC.validasiSoal(p), ada = p.id ? CC.ambil('BankSoal', p.id) : null;
+  var o = { tahap: p.kompetensi, level: p.level, id_bab: CC.u.teks(p.id_bab, 20), tag_ujian: CC.u.teks(p.tag, 30) || 'umum', bagian_ujian: CC.u.teks(p.bagian, 30) || (p.kompetensi === 'kotoba' || p.kompetensi === 'kanji' || p.kompetensi === 'hiragana' || p.kompetensi === 'katakana' ? 'moji_goi' : p.kompetensi), tingkat_kesulitan: Math.max(1, Math.min(5, CC.u.num(p.tingkat, 2))), id_audio: CC.u.teks(p.id_audio, 20), id_bacaan: CC.u.teks(p.id_bacaan, 20), tipe: 'pg', pertanyaan: CC.u.teks(p.pertanyaan, 600), pilihan: JSON.stringify(pil), kunci_jawaban: String(CC.u.num(p.kunci)), kompetensi: p.kompetensi, penjelasan: CC.u.teks(p.penjelasan, 600) };
+  if (ada) { if (ada.sumber === 'AI' && ada.status !== 'terbit') o.status = 'menunggu_validasi'; CC.ubah('BankSoal', p.id, o); return { id: p.id }; }
+  o.id = CC.id('Q'); o.sumber = 'manual'; o.status = p.status === 'terbit' ? 'terbit' : 'draf'; o.dibuat_oleh = ctx.u.id; o.tgl_dibuat = CC.u.waktu();
+  CC.tambah('BankSoal', o); return { id: o.id };
+} });
+CC.daftar('admin.soal.validasi', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var ids = (p.ids || (p.id ? [p.id] : [])).slice(0, 200), n = 0;
+  ids.forEach(function (id) { var q = CC.ambil('BankSoal', id); if (!q) return; CC.ubah('BankSoal', id, { status: p.setuju ? 'terbit' : (p.status || 'ditolak'), catatan_validasi: CC.u.teks(p.catatan, 200) + (p.setuju ? '' : ''), dibuat_oleh: q.dibuat_oleh }); n++; });
+  return { diproses: n };
+} });
+
+/* ---------- Data materi (Kosakata, Kanji, PolaBunpou, Bacaan, Audio) */
+CC.daftar('admin.data.list', { roles: ['admin'], fn: function (ctx, p) {
+  var t = p.tabel; if (!CC.TABEL_MATERI[t] || t === 'BankSoal') throw CC.tolak('Tabel tidak dikenal.');
+  var q = String(p.q || '').toLowerCase(), st = CC.TABEL_MATERI[t].status;
+  var rows = CC.semua(t).filter(function (r) { return (!p.level || r.level === p.level) && (!p.status || r[st] === p.status) && (!q || JSON.stringify(r).toLowerCase().indexOf(q) >= 0); });
+  return { kolom: CC.SKEMA[t], total: rows.length, rows: rows.slice(0, 400), menunggu: CC.semua(t).filter(function (r) { return r[st] === 'menunggu'; }).length };
+} });
+CC.daftar('admin.data.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var t = p.tabel, d = CC.TABEL_MATERI[t]; if (!d || t === 'BankSoal') throw CC.tolak('Tabel tidak dikenal.');
+  var r = p.data || {}, f = {}; d.wajib.forEach(function (k) { if (!CC.u.teks(r[k])) f[k] = 'Wajib diisi'; });
+  if (Object.keys(f).length) throw CC.tolak('Kolom wajib belum lengkap.', f);
+  var o = {}; CC.SKEMA[t].forEach(function (k) { if (k !== 'id' && r[k] !== undefined) o[k] = CC.u.teks(r[k], 4000); });
+  if (!o[d.status]) o[d.status] = 'terbit';
+  var id = r.id || CC.id(d.pre); CC.simpanBaris(t, id, o); return { id: id };
+} });
+CC.daftar('admin.data.validasi', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var d = CC.TABEL_MATERI[p.tabel]; if (!d) throw CC.tolak('Tabel tidak dikenal.');
+  var n = 0, ids = p.semua ? CC.cari(p.tabel, function (r) { return r[d.status] === 'menunggu' || r[d.status] === 'menunggu_validasi'; }).map(function (r) { return r.id; }) : (p.ids || []);
+  ids.forEach(function (id) { if (CC.ambil(p.tabel, id)) { var patch = {}; patch[d.status] = p.setuju ? 'terbit' : 'ditolak'; CC.ubah(p.tabel, id, patch); n++; } });
+  return { diproses: n };
+} });
+
+/* ---------- Impor CSV: pindai dulu (dryRun), data masuk berstatus menunggu */
+CC.parseCsv = function (teks) {
+  var rows = [], row = [], sel = '', kutip = false, s = String(teks || '').replace(/^﻿/, '');
+  var pemisah = (s.split('\n')[0].split(';').length > s.split('\n')[0].split(',').length) ? ';' : ',';
+  for (var i = 0; i < s.length; i++) {
+    var c = s[i];
+    if (kutip) { if (c === '"') { if (s[i + 1] === '"') { sel += '"'; i++; } else kutip = false; } else sel += c; }
+    else if (c === '"') kutip = true;
+    else if (c === pemisah) { row.push(sel); sel = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && s[i + 1] === '\n') i++; row.push(sel); sel = ''; if (row.some(function (x) { return x.trim() !== ''; })) rows.push(row); row = []; }
+    else sel += c;
+  }
+  row.push(sel); if (row.some(function (x) { return x.trim() !== ''; })) rows.push(row);
+  return rows;
+};
+CC.daftar('admin.impor', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var t = p.tabel, d = CC.TABEL_MATERI[t]; if (!d) throw CC.tolak('Pilih tabel tujuan.');
+  var rows = CC.parseCsv(p.csv); if (rows.length < 2) throw CC.tolak('CSV kosong atau tanpa baris data. Baris pertama wajib berisi nama kolom.');
+  if (rows.length > 3001) throw CC.tolak('Maksimal 3000 baris per impor. Pecah berkas Anda.');
+  var head = rows[0].map(function (h) { return String(h).trim().toLowerCase(); }), kolomSah = CC.SKEMA[t];
+  var kurang = d.wajib.filter(function (k) { return head.indexOf(k) < 0; });
+  if (kurang.length) throw CC.tolak('Kolom wajib tidak ada: ' + kurang.join(', ') + '. Kolom yang dikenali: ' + kolomSah.join(', '));
+  var tidakDikenal = head.filter(function (h) { return h && kolomSah.indexOf(h) < 0; });
+  var ada = {}; CC.semua(t).forEach(function (r) { ada[d.kunci(r)] = 1; });
+  var dilihat = {}, hasil = { total: rows.length - 1, masuk: 0, duplikat: 0, galat: 0, contoh_galat: [], kolom_diabaikan: tidakDikenal }, baru = [];
+  rows.slice(1).forEach(function (r, i) {
+    var o = {}; head.forEach(function (h, j) { if (kolomSah.indexOf(h) >= 0 && h !== 'id') o[h] = CC.u.teks(r[j], 4000); });
+    var kosong = d.wajib.filter(function (k) { return !o[k]; });
+    if (o.level && CC.LEVEL.indexOf(String(o.level).toUpperCase()) < 0) kosong.push('level (N0/N5/N4/N3)'); else if (o.level) o.level = String(o.level).toUpperCase();
+    if (t === 'BankSoal') {
+      var pil = String(o.pilihan || '').split('|').map(function (x) { return x.trim(); }).filter(String);
+      var kj = String(o.kunci_jawaban || '').trim().toUpperCase(), ki = /^[A-D]$/.test(kj) ? kj.charCodeAt(0) - 65 : CC.u.num(kj, -1);
+      if (pil.length < 2) kosong.push('pilihan (pisahkan dengan |)'); if (ki < 0 || ki >= pil.length) kosong.push('kunci_jawaban (A-D atau 0-3)');
+      if (CC.KOMPETENSI.indexOf(o.kompetensi) < 0) kosong.push('kompetensi');
+      o.pilihan = JSON.stringify(pil); o.kunci_jawaban = String(ki);
+    }
+    if (kosong.length) { hasil.galat++; if (hasil.contoh_galat.length < 15) hasil.contoh_galat.push('Baris ' + (i + 2) + ': ' + kosong.join(', ')); return; }
+    var k = d.kunci(o); if (ada[k] || dilihat[k]) { hasil.duplikat++; return; }
+    dilihat[k] = 1; baru.push(o);
+  });
+  hasil.masuk = baru.length;
+  if (!p.dryRun && baru.length) {
+    var now = CC.u.waktu();
+    CC.tambahBanyak(t, baru.map(function (o) {
+      o.id = CC.id(d.pre);
+      if (t === 'BankSoal') { o.status = 'menunggu_validasi'; o.sumber = 'manual'; o.tipe = 'pg'; o.tahap = o.kompetensi; o.bagian_ujian = o.bagian_ujian || (['kotoba', 'kanji', 'hiragana', 'katakana'].indexOf(o.kompetensi) >= 0 ? 'moji_goi' : o.kompetensi); o.tingkat_kesulitan = o.tingkat_kesulitan || 2; o.dibuat_oleh = 'impor ' + ctx.u.id; o.tgl_dibuat = now; }
+      else o[d.status] = 'menunggu';
+      return o;
+    }));
+  }
+  hasil.dryRun = !!p.dryRun;
+  return hasil;
+} });
+
+/* ---------- Sumber konten & lisensi */
+CC.daftar('admin.sumber.list', { roles: ['admin'], fn: function () { return CC.semua('SumberKonten'); } });
+CC.daftar('admin.sumber.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  if (!CC.u.teks(p.judul)) throw CC.tolak('Judul wajib diisi.', { judul: 'Wajib' });
+  var o = {}; CC.SKEMA.SumberKonten.forEach(function (k) { if (k !== 'id') o[k] = CC.u.teks(p[k], 500); });
+  var id = p.id || CC.id('SK'); CC.simpanBaris('SumberKonten', id, o); return { id: id };
+} });
+
+/* ---------- Pengaturan (allowlist kunci) */
+CC.daftar('admin.pengaturan.get', { roles: ['admin'], fn: function () {
+  return Object.keys(CC.DEFAULT_SET).filter(function (k) { return k.indexOf('AI_') !== 0 && k !== 'MODE_ANAK'; }).map(function (k) { return { id: k, nilai: CC.set(k), bawaan: CC.DEFAULT_SET[k], ket: CC.KET_SET[k] || '' }; });
+} });
+CC.daftar('admin.pengaturan.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var n = 0, f = {};
+  Object.keys(p.nilai || {}).forEach(function (k) {
+    if (!CC.DEFAULT_SET.hasOwnProperty(k)) return;
+    var v = String(p.nilai[k] === null || p.nilai[k] === undefined ? '' : p.nilai[k]).trim();
+    if ((k === 'AMBANG_UJIAN' || k === 'STRUKTUR_SIMULASI') && v) { try { JSON.parse(v); } catch (e) { f[k] = 'JSON tidak valid'; return; } }
+    if (k === 'APP_URL' && v && !/^https:\/\/[^\s]+$/.test(v)) { f[k] = 'Harus diawali https://'; return; }
+    CC.simpanSet(k, v); n++;
+  });
+  if (Object.keys(f).length) throw CC.tolak('Sebagian pengaturan tidak valid.', f);
+  return { disimpan: n };
+} });
+
+/* ---------- Detail siswa & timpa jalur */
+CC.daftar('admin.siswa.detail', { roles: ['admin'], fn: function (ctx, p) {
+  var u = CC.ambil('Pengguna', p.id_siswa); if (!u) throw CC.tolak('Siswa tidak ditemukan.');
+  var j = CC.jalurSiswa(u.id), stJ = j ? CC.statusJalur(u.id, j) : { daftar: [] }, s = CC.statSiswa(u.id), profil = CC.profil(u.id);
+  return {
+    siswa: CC.publikUser(u), jalur: j ? { target: j.target_ujian, tgl_ujian: j.tgl_ujian, level_awal: j.level_awal, level: j.level_saat_ini, target_harian: j.target_harian, menit_harian: j.menit_harian, ditimpa_admin: String(j.ditimpa_admin) === '1', placement: j.tgl_placement } : null,
+    bab: stJ.daftar.map(function (x) { return { id: x.id, judul: x.b.judul_bab, level: x.b.level, st: x.st }; }),
+    profil: Object.keys(profil).map(function (k) { return { k: k, label: CC.LABEL_KOMP[k], skor: profil[k].skor, tingkat: profil[k].tingkat, jumlah: profil[k].jumlah }; }),
+    statistik: { sesi: s.total_sesi, soal: s.total_soal, akurasi: s.total_soal ? Math.round(s.total_benar / s.total_soal * 100) : 0, menit: s.total_menit, streak: s.streak, aktif: s.aktif },
+    tagihan: CC.cari('Tagihan', function (t) { return t.id_siswa === u.id && t.status !== 'batal'; }).map(function (t) { return CC.tagihanKlien(t); })
+  };
+} });
+CC.daftar('admin.jalur.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var uid = p.id_siswa; if (!CC.ambil('Pengguna', uid)) throw CC.tolak('Siswa tidak ditemukan.');
+  var patch = {};
+  if (p.target && CC.TARGET[p.target]) patch.target_ujian = p.target;
+  if (p.tgl_ujian !== undefined) patch.tgl_ujian = CC.u.teks(p.tgl_ujian, 10);
+  if (p.level_awal && CC.LEVEL.indexOf(p.level_awal) >= 0) patch.level_awal = p.level_awal;
+  if (p.urutan && p.urutan.length) { var pb = CC.petaBab(); patch.urutan = p.urutan.filter(function (id) { return pb[id]; }); patch.ditimpa_admin = '1'; }
+  if (p.reset) patch.ditimpa_admin = '0';
+  if (p.tandai) { Object.keys(p.tandai).forEach(function (id) { var st = p.tandai[id]; if (['sudah', 'belum', 'ulang'].indexOf(st) >= 0) CC.simpanBaris('Progres', uid + '|' + id, { id_siswa: uid, id_bab: id, status_penguasaan: st, persen: st === 'sudah' ? 100 : 0, tgl_update: CC.u.waktu() }); }); }
+  var j = CC.perbaruiJalur(uid, patch);
+  return { ok: true, level: j.level_saat_ini, ditimpa_admin: String(j.ditimpa_admin) === '1' };
+} });
+
+/* ---------- Integrasi WhatsApp (Fonnte) & email — token hanya di Script Properties */
+CC.RAHASIA_DASHBOARD = ['FONNTE_TOKEN'];
+CC.daftar('admin.integrasi.get', { roles: ['admin'], fn: function () {
+  var t = CC.env.rahasia.get('FONNTE_TOKEN');
+  return { fonnte: { ada: !!t, samar: CC.env.rahasia.samar(t) }, email_sisa: CC.env.kuotaEmail ? CC.env.kuotaEmail() : null, app_url: CC.set('APP_URL'), kanal: CC.set('KANAL_NOTIF'), notif_aktif: String(CC.set('NOTIF_AKTIF')) === '1', server: !!CC.env.server };
+} });
+CC.daftar('admin.integrasi.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var n = 0;
+  Object.keys(p.rahasia || {}).forEach(function (k) {
+    if (CC.RAHASIA_DASHBOARD.indexOf(k) < 0) return;
+    var v = String(p.rahasia[k] || '').trim(); if (!v) return;
+    if (v === '__HAPUS__') CC.env.rahasia.hapus(k); else CC.env.rahasia.set(k, v); n++;
+  });
+  return { disimpan: n };
+} });
+CC.daftar('admin.integrasi.uji', { roles: ['admin'], fn: function (ctx, p) {
+  var kanal = p.kanal === 'wa' ? 'wa' : 'email', tujuan = kanal === 'wa' ? CC.u.hp(p.tujuan) : CC.u.email(p.tujuan);
+  if (!tujuan) throw CC.tolak(kanal === 'wa' ? 'Nomor WhatsApp tidak valid.' : 'Email tidak valid.');
+  var r; try { r = CC.env.kirim(kanal, tujuan, 'Uji notifikasi ' + CC.set('NAMA_LEMBAGA'), 'Pesan uji dari ' + CC.set('NAMA_LEMBAGA') + '. Bila pesan ini sampai, pengaturan ' + (kanal === 'wa' ? 'WhatsApp' : 'email') + ' sudah benar.'); } catch (e) { r = { ok: false, galat: e.message }; }
+  return r;
+} });
