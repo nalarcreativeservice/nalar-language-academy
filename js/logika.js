@@ -7,7 +7,7 @@
  * browser, dan uji Node. Semua akses data lewat CC.env (adaptor).
  * ===================================================================== */
 var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
-CC.VERSI = '1.4.0';
+CC.VERSI = '1.4.1';
 CC.TIDAK_TAHU = '?';   /* nilai jawaban untuk tombol "Saya belum tahu" */
 CC.A = CC.A || {};
 CC._m = {};
@@ -3451,6 +3451,19 @@ CC.daftar('admin.audio.ujiBab', { roles: ['admin'], tulis: true, fn: function (c
   rows.forEach(function (a) { CC.ubah('Audio', a.id, { status_uji_kenaturalan: lulus ? 'lulus' : 'ditolak', skor_kenaturalan: nat, skor_kejelasan: jel, skor_kecepatan: kec, penguji: penguji, catatan_uji: catatan, tgl_uji: tgl }); });
   CC.catat(ctx.u.id, 'audio.uji_bab', b.id, { jumlah: rows.length, skor: nat, lulus: lulus, didengar: CC.u.num(p.didengar) });
   return { diuji: rows.length, lulus: lulus, ambang: ambang, pesan: lulus ? rows.length + ' audio bab ini lulus uji dan langsung terdengar oleh siswa.' : 'Nilai kenaturalan di bawah ' + ambang + '. ' + rows.length + ' audio ditolak; ganti suara di Pengaturan lalu buat ulang.' };
+} });
+
+/* ---------- Putar audio Drive lewat server (v1.4.1). Dipakai otomatis oleh browser bila tautan Drive langsung gagal
+ * diputar. Hanya berkas yang tercatat di tab Audio; siswa hanya audio yang sudah lulus uji. */
+CC.idDrive = function (t) { var m = String(t || '').match(/\/d\/([-\w]{6,})/) || String(t || '').match(/[?&]id=([-\w]{6,})/) || String(t || '').match(/^([-\w]{20,})$/); return m ? m[1] : ''; };
+CC.daftar('audio.berkas', { roles: ['siswa', 'admin'], fn: function (ctx, p) {
+  var id = String(p.id || '').trim(); if (!/^[-\w]{6,}$/.test(id)) throw CC.tolak('Audio tidak ditemukan.');
+  var au = CC.semua('Audio').filter(function (a) { return CC.idDrive(a.tautan_drive) === id; })[0];
+  if (!au) throw CC.tolak('Audio tidak ditemukan.');
+  if (ctx.u.peran !== 'admin' && !CC.audioSiap(au)) throw CC.tolak('Audio ini belum lulus uji.');
+  if (!CC.env.bacaBerkas) throw CC.tolak('Pemutaran lewat server tidak tersedia.');
+  var r = CC.env.bacaBerkas(id);
+  return { mime: r.mime || 'audio/wav', data: r.data };
 } });
 
 /* =====================================================================

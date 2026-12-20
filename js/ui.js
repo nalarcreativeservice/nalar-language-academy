@@ -170,13 +170,34 @@ var UI = (function () {
   var audioAktif = null;
   function hentikanAudio() { if (audioAktif) { try { audioAktif.pause(); } catch (e) { } audioAktif = null; } }
   /* putar sekali dari URL (kosakata/kalimat contoh) */
+  /* v1.4.1: bila tautan Drive langsung gagal diputar browser, audio diambil lewat server (base64 → Blob) lalu diputar ulang.
+   * Hasilnya disimpan selama halaman terbuka, jadi pemutaran berikutnya langsung. */
+  var AUDIO_CADANGAN = {};
+  function idDriveAudio(u) { var m = String(u || '').match(/drive\.google\.com\/[^#]*[?&]id=([-\w]{6,})/); return m ? m[1] : ''; }
+  function srcAudio(u) { var x = AUDIO_CADANGAN[idDriveAudio(u)]; return typeof x === 'string' ? x : u; }
+  function audioLewatServer(u) {
+    var id = idDriveAudio(u); if (!id) return Promise.reject(new Error('bukan Drive'));
+    if (!AUDIO_CADANGAN[id]) AUDIO_CADANGAN[id] = API.panggil('audio.berkas', { id: id }, { diam: true }).then(function (r) {
+      var bin = atob(r.data), b = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+      return (AUDIO_CADANGAN[id] = URL.createObjectURL(new Blob([b], { type: r.mime || 'audio/wav' })));
+    }, function (e) { delete AUDIO_CADANGAN[id]; throw e; });
+    return Promise.resolve(AUDIO_CADANGAN[id]);
+  }
+  function pasangCadangan(a, u, gagal) {
+    a.onerror = function () {
+      if (a._cadangan || !idDriveAudio(u)) return gagal();
+      a._cadangan = true;
+      audioLewatServer(u).then(function (b) { if (audioAktif !== a) return; a.src = b; a.play().catch(function () { }); }, gagal);
+    };
+  }
   function putar(url, tombol) {
     hentikanAudio(); if (!url) return;
-    var a = new Audio(url); audioAktif = a;
+    var a = new Audio(srcAudio(url)); audioAktif = a;
+    var lepas = function () { if (tombol) tombol.classList.remove('bicara'); };
     if (tombol) tombol.classList.add('bicara');
-    a.onended = a.onpause = function () { if (tombol) tombol.classList.remove('bicara'); };
-    a.onerror = function () { if (tombol) tombol.classList.remove('bicara'); toast('Audio belum dapat diputar. Periksa koneksi.', 'galat'); };
-    a.play().catch(function () { if (tombol) tombol.classList.remove('bicara'); });
+    a.onended = a.onpause = lepas;
+    pasangCadangan(a, url, function () { lepas(); toast('Audio belum dapat diputar. Periksa koneksi.', 'galat'); });
+    a.play().catch(function (e) { if (e && e.name === 'NotAllowedError') lepas(); });
   }
   /* Pemutar soal/materi: putar–jeda, ulang dari awal, kecepatan normal/lambat, batas putar (mode ujian) */
   function pemutarHtml(au, opsi) {
@@ -202,12 +223,13 @@ var UI = (function () {
     function buat() {
       hentikanAudio();
       var pakaiLambat = st.lambat && au.url_lambat;
-      a = new Audio(pakaiLambat ? au.url_lambat : au.url); audioAktif = a;
+      var u = pakaiLambat ? au.url_lambat : au.url;
+      a = new Audio(srcAudio(u)); audioAktif = a;
       a.playbackRate = st.lambat && !au.url_lambat ? 0.8 : 1; try { a.preservesPitch = true; } catch (e) { }
       a.ontimeupdate = function () { if (a.duration) prog.style.width = (a.currentTime / a.duration * 100) + '%'; };
       a.onplay = function () { tbMain.innerHTML = ik('jeda'); };
       a.onpause = a.onended = function () { tbMain.innerHTML = ik('main'); tulisInfo(); if (opsi.simpan) opsi.simpan(); };
-      a.onerror = function () { toast('Audio belum dapat diputar. Periksa koneksi internet.', 'galat'); tbMain.innerHTML = ik('main'); };
+      pasangCadangan(a, u, function () { toast('Audio belum dapat diputar. Periksa koneksi internet.', 'galat'); tbMain.innerHTML = ik('main'); });
     }
     function mulaiBaru() {
       if (batas && st.n >= batas) { tulisInfo(); return; }
