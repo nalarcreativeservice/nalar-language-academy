@@ -393,7 +393,9 @@ input[type=range] { accent-color: var(--a-biru); width: 100%; height: 30px; }
 @keyframes geser { from { transform: translateX(30px); opacity: 0; } }
 .laci .kepala-l { display: flex; align-items: center; gap: 10px; padding: 22px 24px 12px; } .laci .kepala-l h2 { flex: 1; font-size: 19px; }
 .laci .isi-l { flex: 1; overflow-y: auto; padding: 8px 24px 24px; display: flex; flex-direction: column; gap: 14px; }
-.laci .kaki-l { padding: 16px 24px 22px; border-top: 1px solid var(--garis); display: flex; gap: 12px; }
+.laci .kaki-l { padding: 16px 24px 22px; border-top: 1px solid var(--garis); display: flex; flex-wrap: wrap; gap: 10px; }
+.laci .kaki-l > .tombol { flex: 1 1 calc(50% - 5px); padding: 0 14px; }
+.laci .kaki-l > [data-x=reset], .laci .kaki-l > [data-x=hapus] { margin-top: 6px; } /* tombol berbahaya di baris terakhir, sedikit terpisah */
 .toast-wadah { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 120; display: flex; flex-direction: column; gap: 8px; align-items: center; width: max-content; max-width: calc(100vw - 24px); }
 .toast { background: var(--ink); color: #fff; padding: 12px 20px; border-radius: var(--r-pil); font-weight: 600; font-size: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); animation: naikT .2s ease; display: flex; gap: 10px; align-items: center; }
 .toast.galat { background: #B42318; } .toast.ok { background: #166534; }
@@ -522,7 +524,7 @@ input[type=range] { accent-color: var(--a-biru); width: 100%; height: 30px; }
   .nav-bawah .titik { position: absolute; top: 6px; right: calc(50% - 16px); width: 8px; height: 8px; border-radius: 50%; background: var(--a-merah); }
   .toast-wadah { bottom: 96px; }
 }
-@media (max-width: 380px) { .judul-hal h1 { font-size: 23px; } .angka-besar { font-size: 34px; } .navigator { grid-template-columns: repeat(5, 1fr); gap: 8px; } .navigator button { height: 42px; } }
+@media (max-width: 380px) { .laci .kaki-l { padding: 14px 16px 18px; gap: 8px; } .laci .kaki-l > .tombol { flex-basis: calc(50% - 4px); padding: 0 10px; gap: 6px; font-size: 14px; } .judul-hal h1 { font-size: 23px; } .angka-besar { font-size: 34px; } .navigator { grid-template-columns: repeat(5, 1fr); gap: 8px; } .navigator button { height: 42px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media print {
   body { background: #fff !important; padding: 0 !important; } body::before, .samping, .kepala, .nav-bawah, .no-print, .toast-wadah, #muat-bilah { display: none !important; }
