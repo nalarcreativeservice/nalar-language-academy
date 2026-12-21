@@ -100,7 +100,7 @@ var Shell = {
   },
   lepas: function () { if (!this.dipasang) return; this.dipasang = false; document.getElementById('app').innerHTML = ''; },
   aktif: function (id) {
-    document.querySelectorAll('.menu-i, .nav-bawah a').forEach(function (a) { var m = a.getAttribute('data-m'); a.classList.toggle('aktif', m === id || (m !== 'admin' && id.indexOf(m + '/') === 0) || (m === 'jalur' && id === 'bab') || (m === 'latihan' && (id === 'kerjakan' || id === 'hasil'))); });
+    document.querySelectorAll('.menu-i, .nav-bawah a').forEach(function (a) { var m = a.getAttribute('data-m'); a.classList.toggle('aktif', m === id || (m !== 'admin' && id.indexOf(m + '/') === 0) || (m === 'jalur' && (id === 'bab' || id === 'kana')) || (m === 'latihan' && (id === 'kerjakan' || id === 'hasil'))); });
   },
   perbarui: function () {
     if (!this.dipasang) return;
@@ -253,7 +253,7 @@ function tampilVerifikasi(r) {
   k.innerHTML = '<div><h1 style="font-size:32px">Satu langkah lagi</h1><p class="redup" style="margin-top:6px;font-size:15px">Akun dibuat. Verifikasi email agar bisa masuk.</p></div>' + panelVerifikasi(r) + '<p class="tengah"><a href="#/masuk" style="color:var(--a-biru);font-weight:600">Kembali ke halaman masuk</a></p>';
   pasangKirimUlang(k);
 }
-function masukGoogle(cred) { Data.hapusSemua(); return T('auth.google', { credential: cred }, { lengkap: true, sesudah: [['auth.boot', {}], ['dash.data', {}], ['admin.ringkas', {}]] }).then(selesaiMasuk); }
+function masukGoogle(cred) { Data.hapusSemua(); return T('auth.google', { credential: cred }, { lengkap: true, sesudah: [['auth.boot', {}], ['dash.data', {}], ['admin.ringkas', {}], ['kana.status', {}]] }).then(selesaiMasuk); }
 function blokGoogle(teks) { return '<div id="tb-google" class="wadah-google"></div><div class="pemisah"><span>atau</span></div>'; }
 Router.daftar('masuk', { judul: 'Masuk', polos: true, tamu: true, render: function (ctx) {
   ctx.el.innerHTML = kerangkaAuth('Selamat datang 👋', 'Masuk untuk melanjutkan jalur belajarmu.', akunDemo() + blokGoogle() +
@@ -263,7 +263,7 @@ Router.daftar('masuk', { judul: 'Masuk', polos: true, tamu: true, render: functi
   var f = ctx.el.querySelector('#f-masuk');
   function kirim(email, sandi, tb) {
     tb.classList.add('memuat'); Data.hapusSemua();
-    T('auth.login', { email: email, sandi: sandi }, { lengkap: true, sesudah: [['auth.boot', {}], ['dash.data', {}], ['admin.ringkas', {}]] })
+    T('auth.login', { email: email, sandi: sandi }, { lengkap: true, sesudah: [['auth.boot', {}], ['dash.data', {}], ['admin.ringkas', {}], ['kana.status', {}]] })
       .then(selesaiMasuk, function (e) {
         tb.classList.remove('memuat');
         if (e.code === 'BELUM_VERIFIKASI') { var iv = f.querySelector('#info-verif'); iv.innerHTML = '<div class="kartu peach" style="margin-top:12px;padding:14px 16px"><b>Email belum diverifikasi.</b><p class="redup kecil">' + esc(e.message) + '</p><button class="tombol kecil" type="button" style="margin-top:8px" data-kirim-ulang="' + esc(email) + '">' + ik('kirim') + 'Kirim ulang tautan</button></div>'; pasangKirimUlang(iv); return; }
@@ -299,7 +299,7 @@ Router.daftar('aktivasi', { judul: 'Verifikasi email', polos: true, render: func
 } });
 /* halaman pengganti rute fitur belajar saat akses terbatas */
 Router.daftar('terkunci', { judul: 'Akses terbatas', peran: ['siswa'], render: function (ctx) {
-  ctx.el.innerHTML = '<div class="judul-hal"><h1>Akses terbatas</h1></div>' + kartuTerkunci(Sesi.boot && Sesi.boot.siswa && Sesi.boot.siswa.akses) +
+  ctx.el.innerHTML = '<div class="judul-hal"><h1>Akses terbatas</h1></div>' + kartuTerkunci(Sesi.boot && Sesi.boot.siswa && Sesi.boot.siswa.akses) + (window.kartuKanaStudio ? '<div style="margin-top:16px">' + kartuKanaStudio(null, { pra: true, hitam: true }) + '</div>' : '') +
     '<div class="grid g3" style="margin-top:20px"><a class="kartu mint" href="#/placement"><b>' + ik('target', 'ik-kecil') + ' Placement test</b><p class="redup kecil">Tetap bisa dikerjakan dan diulang setelah jeda.</p></a><a class="kartu peach" href="#/tagihan"><b>' + ik('struk', 'ik-kecil') + ' Tagihan & pembayaran</b><p class="redup kecil">Lihat tagihan dan unggah bukti bayar.</p></a><a class="kartu lilac" href="#/profil"><b>' + ik('profil', 'ik-kecil') + ' Profil</b><p class="redup kecil">Ubah data diri dan metode masuk.</p></a></div>';
 } });
 Router.daftar('lupa', { judul: 'Lupa sandi', polos: true, tamu: true, render: function (ctx) {

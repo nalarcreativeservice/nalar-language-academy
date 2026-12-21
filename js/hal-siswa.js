@@ -57,6 +57,7 @@ Router.daftar('placement', { judul: 'Placement test', peran: ['siswa'], polos: t
       '<div class="grid g2" style="margin-top:28px;align-items:center"><div><h1 style="font-size:38px">' + (sudah ? 'Ulangi placement test' : 'Cari tahu level awalmu') + '</h1><p class="redup" style="font-size:16px;margin:12px 0 22px">Tes dimulai dari N5, lalu naik ke N4 dan N3. Tes berhenti otomatis saat akurasi di bawah ambang. Hasilnya berupa rekomendasi kelas, bukan sertifikat JLPT/JFT.</p>' +
       '<div class="tumpuk" style="gap:10px"><div class="rekom">' + ik('jam') + '<span>±10 soal per level · 5–15 menit</span></div><div class="rekom">' + ik('info') + '<span>Tidak tahu jawabannya? Tekan <b>Saya belum tahu</b> — tidak mengurangi nilai, dan topiknya dimasukkan ke jalur belajarmu dari dasar. ' + (info.berhenti_setelah || 3) + '× berturut-turut di satu kompetensi menghentikan kenaikan kompetensi itu.</span></div><div class="rekom">' + ik('target') + '<span>Bab yang sudah dikuasai dilewati otomatis.</span></div><div class="rekom">' + ik('mata-coret') + '<span>Kerjakan sendiri tanpa kamus agar jalurmu tepat.</span></div></div>' +
       (akhir ? '<div class="kartu lilac" style="margin-top:18px;padding:14px 16px"><b>Hasil terakhir: ' + esc(akhir.level) + '</b> · ' + esc(String(akhir.t).slice(0, 16)) + '<div class="redup kecil">Nilai ' + akhir.nilai + '% · ' + akhir.salah + ' salah · ' + akhir.tidak_tahu + ' belum tahu · ' + info.riwayat.length + ' percobaan</div></div>' : '') +
+      '<div style="margin-top:16px">' + (window.kartuKanaStudio ? kartuKanaStudio(null, { kelas: 'kn-placement' }) : '') + '<p class="redup kecil" style="margin-top:6px">Belum lancar membaca hiragana/katakana? Mampir ke Kana Studio dulu (opsional).</p></div>' +
       (ul.bisa ? '<button class="tombol hitam besar" style="margin-top:24px" data-aksi="mulai">' + (sudah ? 'Ulangi placement' : 'Mulai placement test') + ' ' + ik('panah-kanan') + '</button>'
         : '<button class="tombol besar" style="margin-top:24px" disabled>' + ik('jam') + 'Ulangi placement</button><p class="redup kecil" style="margin-top:8px">Bisa diulang lagi dalam ' + sisaJamTeks(ul) + ' (jeda ' + ul.jeda_jam + ' jam antarpercobaan).</p>') +
       '</div><div style="border-radius:24px;overflow:hidden">' + UI.maskot() + '</div></div>');
@@ -89,6 +90,7 @@ Router.daftar('placement', { judul: 'Placement test', peran: ['siswa'], polos: t
       (r.berhenti && r.berhenti.length ? '<div class="kartu peach" style="margin-top:16px"><b>' + ik('info', 'ik-kecil') + ' Dipelajari dari dasar</b><p class="redup kecil" style="margin-top:4px">' + r.berhenti.map(function (x) { return esc(x.label) + ' (mulai ' + esc(x.level) + ')'; }).join(', ') + ' — kamu memilih "Saya belum tahu" beberapa kali berturut-turut, jadi topik ini masuk jalur belajarmu sebagai unit dari dasar, bukan sebagai remedial kesalahan.</p></div>' : '') +
       '<div class="grid g2" style="margin-top:16px"><div class="kartu lilac"><h3 style="margin-bottom:12px">Akurasi per level</h3>' + UI.hbar(r.per_level.map(function (x) { return { label: x.level + ' (' + x.benar + '/' + x.total + (x.tidak_tahu ? ', ' + x.tidak_tahu + ' belum tahu' : '') + ')', nilai: x.persen }; }), r.ambang) + '</div>' +
       '<div class="kartu lilac"><h3 style="margin-bottom:12px">Profil kemampuan awal</h3>' + UI.hbar(r.profil.map(function (x) { return { label: x.label + (x.tidak_tahu ? ' · ' + x.tidak_tahu + ' belum tahu' : ''), nilai: x.persen }; }), 80) + '</div></div>' +
+      '<div style="max-width:620px;margin:16px auto 0">' + (window.kartuKanaStudio ? kartuKanaStudio(null, { pra: true }) : '') + '</div>' +
       '<p class="redup kecil tengah" style="margin-top:16px">Ini rekomendasi kelas dari aplikasi, bukan sertifikat atau skor resmi JLPT/JFT-Basic.' + (r.ulang && r.ulang.jeda_jam ? ' Placement bisa diulang setelah ' + r.ulang.jeda_jam + ' jam.' : '') + '</p><div class="baris" style="justify-content:center;margin-top:18px"><a class="tombol hitam besar" href="' + (Sesi.terkunci() ? '#/beranda' : '#/jalur') + '">' + (Sesi.terkunci() ? 'Ke dashboard' : 'Lihat jalur belajarku') + ' ' + ik('panah-kanan') + '</a></div>');
   }
   function lanjutDari(i) { var h = hitung(), pos = h.urut.indexOf(i); return pos >= 0 && pos < h.urut.length - 1 ? h.urut[pos + 1] : -1; }
@@ -140,8 +142,10 @@ function transkripHtml(q) { return q && q.audio && q.audio.transkrip ? '<details
 function batasPutar() { return Math.max(1, +((Sesi.boot && Sesi.boot.setelan && Sesi.boot.setelan.BATAS_PUTAR_UJIAN) || 1)); }
 
 /* ---------- Dashboard */
-Router.daftar('beranda', { judul: 'Dashboard', peran: ['siswa'], muat: function () { return [['dash.data', {}]]; }, render: function (ctx) {
-  return Q('dash.data').then(function (d) {
+Router.daftar('beranda', { judul: 'Dashboard', peran: ['siswa'], muat: function () { return [['dash.data', {}], ['kana.status', {}]]; }, render: function (ctx) {
+  var janjiKana = Q('kana.status', {}).catch(function () { return null; });
+  return Promise.all([Q('dash.data'), janjiKana]).then(function (rr) {
+    var d = rr[0], ks = rr[1]; ctx.st.kana = ks; if (ks) KANA_BANTU = !!ks.bantu_baca_ekstra;
     if (ctx.basi()) return;
     if (!d.onboarding) { location.replace('#/onboarding'); return; }
     if (d.akses && d.akses.status !== 'penuh') { Sesi.setelAkses(d.akses); return berandaTerkunci(ctx, d); }
@@ -151,8 +155,9 @@ Router.daftar('beranda', { judul: 'Dashboard', peran: ['siswa'], muat: function 
     var kartu = st.tab === 0 ? d.kartu : st.tab === 1 ? [d.kartu[0]] : st.tab === 2 ? d.kartu.filter(function (k, i) { return i === 1 || i === 3; }) : [d.kartu[2]];
     var rencana = d.rencana[st.lvl] || [], a = rencana.slice(0, 2), b = rencana.slice(2);
     var sor = d.sorotan;
-    ctx.el.innerHTML = '<div class="judul-hal"><h1>Dashboard</h1><div class="kanan-atas"><form class="cari" id="cari-bab" role="search">' + ik('cari') + '<input name="q" placeholder="Cari bab atau materi" aria-label="Cari"></form><a class="bulat lembut" href="#/jalur" aria-label="Saring">' + ik('filter') + '</a></div></div>' +
+    ctx.el.innerHTML = '<div class="judul-hal"><h1>Dashboard</h1>' + (ks && ks.kana_ready ? lencanaKana(ks) : '') + '<div class="kanan-atas"><form class="cari" id="cari-bab" role="search">' + ik('cari') + '<input name="q" placeholder="Cari bab atau materi" aria-label="Cari"></form><a class="bulat lembut" href="#/jalur" aria-label="Saring">' + ik('filter') + '</a></div></div>' +
       (!d.placement ? '<div class="kartu mint baris" style="margin-bottom:20px;gap:14px"><div class="logo-bulat" style="background:#fff">' + ik('target') + '</div><div style="flex:1"><b>Placement test belum dikerjakan</b><p class="redup">Kerjakan agar bab yang sudah kamu kuasai dilewati dan soal sesuai kemampuanmu.</p></div><a class="tombol hitam" href="#/placement">Mulai sekarang</a></div>' : '') +
+      (ks && !ks.kana_ready && (d.level === 'N5' || ks.pernah_tes) ? '<div style="margin-bottom:20px">' + kartuKanaStudio(ks, { pra: true }) + '</div>' : '') +
       '<div class="dash"><div class="tumpuk">' +
       '<div><div class="tab-folder">' + tabs.map(function (t, i) { return '<button data-aksi="tab" data-i="' + i + '" class="' + (st.tab === i ? 'aktif' : '') + '" style="border-color:' + t[1] + '">' + t[0] + '</button>'; }).join('') + '</div>' +
       '<div class="kartu progres"><div class="kartu-kepala"><span class="ikon-k">' + ik('tren') + '</span><h2>Progres belajar</h2><a class="bulat kecil lembut" href="#/laporan" aria-label="Laporan">' + ik('kanan') + '</a></div>' +
@@ -191,7 +196,7 @@ function kartuPlacement(pl, ulang) {
     '<div class="baris" style="margin-top:14px">' + (ulang && !ulang.bisa ? '<button class="tombol" disabled>' + ik('jam') + 'Ulangi placement</button><span class="redup kecil">Bisa diulang lagi dalam ' + sisaJamTeks(ulang) + '</span>' : '<a class="tombol" href="#/profil">' + ik('profil') + 'Ulangi placement lewat menu Profil</a>') + '</div></div>';
 }
 function berandaTerkunci(ctx, d) {
-  ctx.el.innerHTML = '<div class="judul-hal"><h1>Dashboard</h1></div>' + kartuTerkunci(d.akses) +
+  ctx.el.innerHTML = '<div class="judul-hal"><h1>Dashboard</h1></div>' + kartuTerkunci(d.akses) + (window.kartuKanaStudio ? '<div style="margin-top:16px">' + kartuKanaStudio(ctx.st.kana, { pra: true, hitam: true }) + '</div>' : '') +
     '<div class="grid g2" style="margin-top:20px;align-items:start">' + kartuPlacement(d.placement_hasil, d.ulang_placement) +
     '<div class="kartu"><div class="baris rata"><h3>Pratinjau jalur belajarmu</h3>' + ik('gembok') + '</div><p class="redup kecil" style="margin:4px 0 12px">Disusun dari hasil placement. Terbuka setelah pembayaran.</p><div class="tumpuk" style="gap:8px">' +
     ((d.pratinjau || []).length ? d.pratinjau.map(function (x) { return '<div class="jadwal-i terkunci"><span class="ik" style="color:' + (UI.WARNA_K[x.komp] || '#6B7280') + '">' + ik(IKON_K[x.komp] || 'buku') + '</span><span>' + esc(x.judul) + ' <span class="redup kecil">· ' + esc(x.level) + (x.dasar ? ' · dari dasar' : '') + '</span></span><span class="j">' + ik('gembok') + '</span></div>'; }).join('') : '<p class="redup">Kerjakan placement test untuk melihat jalurmu.</p>') +
@@ -199,9 +204,11 @@ function berandaTerkunci(ctx, d) {
 }
 
 /* ---------- Jalur belajar */
-Router.daftar('jalur', { judul: 'Jalur belajar', peran: ['siswa', 'admin'], muat: function (q) { return [['jalur.data', q && q.level ? { level: q.level } : {}]]; }, render: function (ctx) {
+Router.daftar('jalur', { judul: 'Jalur belajar', peran: ['siswa', 'admin'], muat: function (q) { return [['jalur.data', q && q.level ? { level: q.level } : {}], ['kana.status', {}]]; }, render: function (ctx) {
   var p = ctx.q.level ? { level: ctx.q.level } : {}; if (ctx.q.id_siswa) p.id_siswa = ctx.q.id_siswa;
-  return Q('jalur.data', p).then(function (d) {
+  var janjiKana = ctx.q.id_siswa ? Promise.resolve(null) : Q('kana.status', {}).catch(function () { return null; });
+  return Promise.all([Q('jalur.data', p), janjiKana]).then(function (rr) {
+    var d = rr[0], ks = rr[1]; if (ks) KANA_BANTU = !!ks.bantu_baca_ekstra;
     if (ctx.basi()) return;
     if (!d.onboarding && d.onboarding !== undefined) { location.replace('#/onboarding'); return; }
     var cari = String(ctx.q.q || '').toLowerCase(), daftar = d.daftar.filter(function (x) { return !cari || (x.judul + ' ' + x.deskripsi).toLowerCase().indexOf(cari) >= 0; });
@@ -210,7 +217,7 @@ Router.daftar('jalur', { judul: 'Jalur belajar', peran: ['siswa', 'admin'], muat
     ctx.el.innerHTML = '<div class="judul-hal"><div><h1 style="font-size:30px">Jalur Belajar Pribadimu</h1><p class="redup" style="margin-top:4px">Kurikulum ' + esc(d.target_label) + ' disusun dari placement test · ' + d.ringkas.tuntas + ' tuntas, ' + d.ringkas.dilewati + ' dilewati dari ' + d.ringkas.total + ' bab' + (d.ditimpa_admin ? ' · <b>diatur admin</b>' : '') + '</p></div>' +
       '<div class="kanan-atas">' + d.level_ada.map(function (l) { return '<a class="tombol ' + (l === d.level ? 'hitam' : '') + '" style="min-width:60px" href="#/jalur?level=' + l + '">' + l + '</a>'; }).join('') + '</div></div>' +
       (cari ? '<p class="redup" style="margin-bottom:12px">Hasil pencarian "' + esc(ctx.q.q) + '": ' + daftar.length + ' bab · <a href="#/jalur" style="color:var(--a-biru)">hapus</a></p>' : '') +
-      '<div class="dua-kolom"><div class="jalur">' + (daftar.length ? daftar.map(function (x) {
+      '<div class="dua-kolom"><div class="jalur">' + (!ctx.q.id_siswa && window.kartuKanaStudio && (!cari || /kana|hiragana|katakana/.test(cari)) && (!ctx.q.level || ctx.q.level === 'N5') ? '<div class="jalur-i kana-studio"><span class="nod">' + ik(ks && ks.kana_ready ? 'cek' : 'pena') + '</span><div class="jalur-k" style="display:block">' + kartuKanaStudio(ks, { pra: true }) + '</div></div>' : '') + (daftar.length ? daftar.map(function (x) {
         var s = ST[x.st] || ST.terkunci, aksi = '';
         if (x.st === 'dikuasai' || x.st === 'ulang') aksi = '<a class="tombol lembut" href="#/bab/' + esc(x.id) + '">Ulas</a>';
         else if (x.st === 'dilewati') aksi = '<a class="bulat kecil lembut" href="#/bab/' + esc(x.id) + '" aria-label="Buka">' + ik('lencana') + '</a>';
@@ -258,16 +265,17 @@ function videoEmbed(url) {
   var d = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([\w-]{20,})/) || s.match(/^([\w-]{25,})$/); if (d) return 'https://drive.google.com/file/d/' + d[1] + '/preview';
   return '';
 }
-Router.daftar('bab', { judul: 'Belajar', peran: ['siswa', 'admin'], muat: function (q, param) { return param && param[0] ? [['bab.detail', { id_bab: param[0] }]] : []; }, render: function (ctx) {
+Router.daftar('bab', { judul: 'Belajar', peran: ['siswa', 'admin'], muat: function (q, param) { return param && param[0] ? [['bab.detail', { id_bab: param[0] }], ['kana.status', {}]] : []; }, render: function (ctx) {
   var id = ctx.param[0];
-  return Q('bab.detail', { id_bab: id }).then(function (d) {
+  return Promise.all([Q('bab.detail', { id_bab: id }), Sesi.admin() ? Promise.resolve(null) : Q('kana.status', {}).catch(function () { return null; })]).then(function (rr) {
+    var d = rr[0], ks = rr[1]; if (ks) KANA_BANTU = !!ks.bantu_baca_ekstra;
     if (ctx.basi()) return;
     var st = ctx.st[id] = ctx.st[id] || { tahap: null, mulai: Date.now() }, b = d.bab, done = d.progres.tahap || [];
     if (!st.tahap) st.tahap = (d.tahap.filter(function (t) { return done.indexOf(t.id) < 0 && t.id !== 'kaiwa'; })[0] || d.tahap[1] || d.tahap[0]).id;
     var nAudio = d.isi.kosakata.filter(function (k) { return k.audio && k.audio.url; }).length + d.isi.audio.length + d.isi.bunpou.reduce(function (n, p) { return n + (p.daftar_contoh || []).filter(function (c) { return c.audio && c.audio.url; }).length; }, 0);
     var nSelesai = d.tahap.filter(function (t) { return done.indexOf(t.id) >= 0; }).length, persen = d.tahap.length ? Math.round(nSelesai / d.tahap.length * 100) : 0;
     ctx.el.innerHTML = '<div class="belajar"><div class="tumpuk" style="gap:0"><div class="bab-kepala"><div class="bk-atas"><span class="chip">JLPT ' + esc(b.level) + '</span><span class="redup baris" style="gap:6px">' + ik('jam') + 'Estimasi ' + b.estimasi + ' menit</span></div><h1 class="jp">' + UI.jp(b.jenis === 'pelengkap' ? b.judul : 'Bab ' + b.nomor + ': ' + b.judul) + '</h1>' +
-      '<div class="bk-chip"><span>' + ik('buku', 'ik-kecil') + d.isi.bunpou.length + ' pola inti</span><span>' + ik('headphones', 'ik-kecil') + nAudio + ' audio</span><span>' + ik('soal', 'ik-kecil') + (d.jumlah_soal ? '1 latihan · ' + d.jumlah_soal + ' soal' : 'latihan segera') + '</span></div>' +
+      '<div class="bk-chip">' + (KANA_BANTU ? '<a href="#/kana" class="bantu-baca-chip">' + ik('pena', 'ik-kecil') + 'Bantu baca aktif · Kana Studio</a>' : '') + '<span>' + ik('buku', 'ik-kecil') + d.isi.bunpou.length + ' pola inti</span><span>' + ik('headphones', 'ik-kecil') + nAudio + ' audio</span><span>' + ik('soal', 'ik-kecil') + (d.jumlah_soal ? '1 latihan · ' + d.jumlah_soal + ' soal' : 'latihan segera') + '</span></div>' +
       '<div class="bk-progres"><div class="bar"><i style="width:' + persen + '%"></i></div><b>' + nSelesai + '/' + d.tahap.length + ' selesai</b></div></div>' +
       '<div class="pil-tahap" role="tablist">' + d.tahap.map(function (t) { return '<button role="tab" data-aksi="tahap" data-t="' + t.id + '" class="' + (st.tahap === t.id ? 'aktif ' : '') + (done.indexOf(t.id) >= 0 ? 'selesai' : '') + '"><i style="background:' + WARNA_TAHAP[t.id] + '"></i>' + esc(t.label) + '</button>'; }).join('') + '</div>' +
       '<div class="materi" id="materi">' + isiTahap(d, st.tahap) + '</div></div>' +
@@ -303,7 +311,7 @@ function kartuPola(p, i) {
   return '<div class="pola-kartu"><div class="pk-kepala"><span class="pk-no">' + (i + 1) + '</span><div style="flex:1;min-width:0"><h3 class="jp">' + UI.jp(p.pola) + '</h3><p class="redup kecil">' + esc(p.arti) + '</p></div><button class="tombol kecil" data-aksi="simpan" data-id="' + esc(p.id) + '" aria-label="Simpan pola">' + ik('penanda') + '</button></div>' +
     '<div class="rumus jp">' + rumusHtml(p.rumus || p.pola) + '</div><p class="jelas">' + esc(p.jelas) + '</p>' +
     contoh.map(function (c) {
-      return '<div class="contoh-baris"><div class="cb-teks"><div class="kal">' + UI.jp(c.jp) + '</div>' + (c.romaji || c.baca ? '<div class="romaji' + (c.romaji ? '' : ' jp') + '">' + esc(c.romaji || c.baca) + '</div>' : '') + (c.arti ? '<div class="arti">' + esc(c.arti) + '</div>' : '') + '</div>' +
+      return '<div class="contoh-baris"><div class="cb-teks"><div class="kal">' + UI.jp(c.jp) + '</div>' + (KANA_BANTU && c.baca && c.romaji ? '<div class="romaji jp bantu-baca">' + esc(c.baca) + '</div>' : '') + (c.romaji || c.baca ? '<div class="romaji' + (c.romaji ? '' : ' jp') + '">' + esc(c.romaji || c.baca) + '</div>' : '') + (c.arti ? '<div class="arti">' + esc(c.arti) + '</div>' : '') + '</div>' +
         (c.audio && c.audio.url ? '<button class="dengar" data-aksi="putar" data-url="' + esc(c.audio.url) + '" aria-label="Dengarkan contoh"><span class="lingkar">' + ik('main') + '</span><span class="l1">Dengar</span><span class="l2">Sedang diputar…</span></button>' : '<span class="dengar mati" title="Audio contoh sedang disiapkan admin"><span class="lingkar">' + ik('headphones') + '</span><span class="l1">Segera</span></span>') + '</div>';
     }).join('') + '</div>';
 }
@@ -474,13 +482,15 @@ function kartuSimulasi(s) {
     '<div class="sim-kanan"><p class="redup kecil">' + esc(k.ket) + '</p>' + (s.riwayat && s.riwayat.length ? '<div class="sim-riwayat">' + s.riwayat.map(function (r) { return '<div><span>' + esc(UI.tgl(r.t)) + '</span><b>' + r.skor + '</b><span class="lencana ' + (r.lulus ? 'hijau' : 'kuning') + ' polos">' + (r.lulus ? 'Lulus' : 'Belum') + '</span></div>'; }).join('') + '</div>' : '<p class="redup">Belum pernah simulasi ' + esc(s.label) + '.</p>') +
     '<a class="tombol hitam besar" href="#/kerjakan?jenis=simulasi&target=' + s.id + '">' + ik('jam') + 'Mulai simulasi ' + esc(s.label) + '</a></div></div></div>';
 }
-Router.daftar('latihan', { judul: 'Latihan', peran: ['siswa'], muat: function (q) { return [['praktik.data', q && q.target ? { target: q.target } : {}]]; }, render: function (ctx) {
+Router.daftar('latihan', { judul: 'Latihan', peran: ['siswa'], muat: function (q) { return [['praktik.data', q && q.target ? { target: q.target } : {}], ['kana.status', {}]]; }, render: function (ctx) {
   var p = ctx.q.target ? { target: ctx.q.target } : {};
-  return Q('praktik.data', p).then(function (d) {
+  return Promise.all([Q('praktik.data', p), Q('kana.status', {}).catch(function () { return null; })]).then(function (rr) {
+    var d = rr[0], ks = rr[1];
     if (ctx.basi()) return;
     var warnaAkurasi = { lavender: 'var(--a-ungu2)', peach: '#9A4B0B', blue: 'var(--a-biru)', pink: 'var(--ink)', mint: 'var(--ink)' };
     var bg = { lavender: 'var(--lavender)', peach: 'var(--peach)', blue: 'var(--biru)', pink: 'var(--pink)', mint: 'var(--mint)' };
     ctx.el.innerHTML = '<div class="judul-hal"><div><h1>Latihan per Bagian Ujian</h1><p class="redup" style="margin-top:4px;font-size:15px">Latihan terarah sesuai kesiapan JLPT & JFT-Basic-mu.</p></div><div class="kanan-atas tab-pil biru">' + ['JFT', 'N5', 'N4', 'N3'].map(function (t) { var n = (d.jatuh_per_jalur || {})[t] || 0; return '<a href="#/latihan?target=' + t + '" class="' + (d.target === t ? 'aktif' : '') + '">' + (t === 'JFT' ? 'JFT-Basic' : 'JLPT ' + t) + (n ? ' <span class="titik-angka" title="' + n + ' review jatuh tempo">' + n + '</span>' : '') + '</a>'; }).join('') + '</div></div>' +
+      (ks && !ks.kana_ready && window.kartuKanaStudio ? '<div style="margin-bottom:18px">' + kartuKanaStudio(ks, { pra: true }) + '</div>' : '') +
       '<div class="bagian-grid">' + d.kartu.map(function (k) { return '<div class="bagian' + (k.rekomendasi ? ' rekomendasi' : '') + '" style="background:' + bg[k.warna] + '"><div class="baris">' + (k.rekomendasi ? '<span class="lencana-rek">' + ik('sparkle', 'ik-kecil') + 'Disarankan</span>' : '<span class="ik">' + ik(k.ikon) + '</span>') + '<span class="chip" style="border:0;color:' + warnaAkurasi[k.warna] + '">' + (k.akurasi === null ? 'Belum ada data' : k.akurasi + '% akurasi') + '</span></div><h3>' + esc(k.judul) + '</h3><p>' + esc(k.ket) + '</p><a class="tombol ' + (k.rekomendasi ? 'hitam' : '') + ' besar" style="align-self:flex-start;' + (k.rekomendasi ? '' : 'border:0') + '" href="#/kerjakan?jenis=bagian&bagian=' + k.id + '&target=' + d.target + '">Mulai latihan ' + ik('panah-kanan') + '</a></div>'; }).join('') + '</div>' +
       '<div class="remedial-panel"><div class="baris rata" style="gap:14px"><div class="baris" style="gap:14px;flex:1;min-width:240px"><span class="logo-bulat" style="width:50px;height:50px;background:var(--lavender);color:var(--a-ungu2)">' + ik('otak') + '</span><div><h2>Remedial & Spaced Repetition · ' + esc(TARGET_L[d.target] || d.target) + '</h2><p class="redup">Soal yang masih salah di jalur ' + esc(TARGET_L[d.target] || d.target) + ' saja, dikelompokkan per kompetensi. ' + d.jatuh_tempo + ' jatuh tempo hari ini.</p></div></div><a class="tombol hitam besar" href="#/kerjakan?jenis=review&target=' + d.target + '">' + ik('main') + 'Mulai review</a></div>' +
       (d.remedial.length ? '<div class="grid g2" style="margin-top:20px">' + d.remedial.map(function (g, i) { return '<div class="kartu"><div class="baris rata"><span class="lencana ' + (i % 2 ? 'ungu' : 'peach') + ' polos">' + esc(g.judul) + '</span><span class="redup kecil">' + g.item.length + ' soal</span></div>' + g.item.slice(0, 4).map(function (x) { return '<div class="remedial-i"><span class="jp">' + esc(x.teks) + '</span><span class="lencana ' + (x.jenis === 'telat' ? 'merah' : x.jenis === 'hari' ? 'kuning' : 'biru') + ' polos">' + esc(x.jatuh) + '</span></div>'; }).join('') + '<a class="tombol kecil" style="margin-top:8px" href="#/kerjakan?jenis=remedial&target=' + d.target + '&kompetensi=' + esc(g.komp) + '">Remedial ' + esc(LABEL_K[g.komp] || '') + '</a></div>'; }).join('') + '</div>' : '<p class="redup" style="margin-top:16px">Belum ada soal remedial. Kesalahan dari latihan akan muncul di sini dengan jadwal ulang otomatis.</p>') + '</div>' +

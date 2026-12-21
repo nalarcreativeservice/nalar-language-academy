@@ -7,7 +7,7 @@
  * browser, dan uji Node. Semua akses data lewat CC.env (adaptor).
  * ===================================================================== */
 var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
-CC.VERSI = '1.4.1';
+CC.VERSI = '1.5.0';
 CC.TIDAK_TAHU = '?';   /* nilai jawaban untuk tombol "Saya belum tahu" */
 CC.A = CC.A || {};
 CC._m = {};
@@ -68,6 +68,8 @@ CC.SKEMA = {
   SoalSiswa: ['id', 'id_siswa', 'id_soal', 'tgl_diberikan', 'asal', 'status'],
   LogAI: ['id', 'waktu', 'penyedia', 'fitur', 'status', 'perkiraan_request', 'id_siswa', 'ms', 'galat'],
   LogAktivitas: ['id', 'waktu', 'id_pengguna', 'aksi', 'id_target', 'detail'],
+  /* v1.5.0: Kana Studio — satu baris per siswa × skrip × baris kana / gerbang tes */
+  ProgresKana: ['id', 'siswa_id', 'skrip', 'kode_baris', 'skor_terbaik', 'status', 'huruf_lemah_json', 'diperbarui_pada'],
   Pengaturan_AI: ['id', 'penyedia', 'model', 'urutan_prioritas', 'status_aktif', 'pemakaian_hari_ini', 'batas_harian_catatan', 'jenis_api', 'endpoint', 'tanggal_pemakaian', 'total_berhasil', 'total_gagal', 'rata_ms', 'terakhir_error', 'diperbarui']
 };
 /* Tabel log: hanya ditambah (append), tidak pernah dimuat penuh di jalur respons */
@@ -1737,7 +1739,7 @@ CC.daftar('admin.notif.ulang', { roles: ['admin'], tulis: true, fn: function (ct
 /* ---------- Reset progres & hapus siswa (v1.4.0). Wajib mengetik nama siswa persis sebagai konfirmasi.
  * Data belajar dihapus. Tagihan LUNAS & pembayaran TERVERIFIKASI (dasar kwitansi dan laporan keuangan) selalu disimpan;
  * bila ada, akun tidak dihapus fisik melainkan dianonimkan (status "dihapus", tidak bisa masuk, email/WA/sandi dikosongkan). */
-CC.TABEL_BELAJAR = ['ProfilKemampuan', 'JalurBelajar', 'Progres', 'LogKesalahan', 'Statistik', 'RiwayatAI', 'KuotaAI', 'SoalSiswa', 'Ujian', 'Jawaban'];
+CC.TABEL_BELAJAR = ['ProfilKemampuan', 'JalurBelajar', 'Progres', 'LogKesalahan', 'Statistik', 'RiwayatAI', 'KuotaAI', 'SoalSiswa', 'Ujian', 'Jawaban', 'ProgresKana'];
 CC.siswaUntukHapus = function (p) {
   var u = CC.ambil('Pengguna', p.id_siswa); if (!u || u.peran !== 'siswa' || u.status === 'dihapus') throw CC.tolak('Siswa tidak ditemukan.');
   if (String(p.konfirmasi || '').trim().toLowerCase() !== String(u.nama || '').trim().toLowerCase()) throw CC.tolak('Ketik nama siswa persis untuk konfirmasi.', { konfirmasi: 'Harus sama dengan: ' + u.nama });
@@ -1745,7 +1747,7 @@ CC.siswaUntukHapus = function (p) {
 };
 CC.hapusDataBelajar = function (uid, tabel) {
   var hasil = {};
-  tabel.forEach(function (t) { var ids = CC.cari(t, function (r) { return r.id_siswa === uid; }).map(function (r) { return r.id; }); if (ids.length) hasil[t] = CC.hapusBaris(t, ids); });
+  tabel.forEach(function (t) { var ids = CC.cari(t, function (r) { return (r.id_siswa || r.siswa_id) === uid; }).map(function (r) { return r.id; }); if (ids.length) hasil[t] = CC.hapusBaris(t, ids); });
   return hasil;
 };
 CC.daftar('admin.siswa.ringkasHapus', { roles: ['admin'], fn: function (ctx, p) {
@@ -3319,6 +3321,8 @@ CC.rencanaTTS = function (perlu, kecil) {
 
 /* Daftar suara yang dibutuhkan satu bab: kosakata (bacaan), contoh kalimat bunpou, dan transkrip choukai.
  * Rekaman manusia yang sudah ada tidak pernah ditimpa. */
+/* Bab untuk suara: bab kurikulum, atau bab virtual KANA (suara suku kata Kana Studio, v1.5.0) */
+CC.babTTS = function (id) { return id === CC.KANA_BAB && CC.babKana ? CC.babKana() : CC.petaBab()[id]; };
 CC.targetTTS = function (b) {
   var s1 = CC.suaraValid(CC.set('TTS_SUARA')) || 'Kore', s2 = CC.suaraValid(CC.set('TTS_SUARA_2')) || 'Charon';
   var pa = CC.petaAudio(), ref = {}, out = [];
@@ -3332,6 +3336,7 @@ CC.targetTTS = function (b) {
     o.karakter = o.segmen.reduce(function (n, s) { return n + s.teks.length; }, 0);
     out.push(o);
   };
+  if (b.id === CC.KANA_BAB && CC.targetKanaTTS) { CC.targetKanaTTS(dorong, ref, s1); return out; }
   CC.cari('Kosakata', milik).forEach(function (k) {
     dorong({ kunci: 'kata:' + k.id, jenis: 'kosakata', judul: k.kata, transkrip: k.baca || k.kata, idKata: k.id, segmen: [{ teks: CC.teksTTS(k.baca || k.kata), suara: s1 }] }, (k.id_audio && pa[k.id_audio]) || ref[k.id] || null);
   });
@@ -3352,9 +3357,9 @@ CC.daftar('admin.tts.info', { roles: ['admin'], fn: function (ctx, p) {
   var pv = CC.penyediaTTS(), pk = CC.pakaiTTS();
   var res = { aktif: !!pv, server: !!CC.env.server, penyedia: pv ? pv.penyedia : '', suara: CC.suaraValid(CC.set('TTS_SUARA')) || 'Kore', suara_2: CC.suaraValid(CC.set('TTS_SUARA_2')) || 'Charon', model: CC.modelTTS(),
     pilihan: CC.SUARA_TTS, pakai: pk, jeda: CC.TTS_JEDA_DTK, ambang: CC.setNum('AMBANG_KENATURALAN') || 4 };
-  res.daftar_bab = CC.bab().map(function (b) { return { id: b.id, level: b.level, nomor: b.nomor_bab, judul: b.judul_bab }; });
+  res.daftar_bab = (CC.babKana ? [CC.babKana()] : []).concat(CC.bab()).map(function (b) { return { id: b.id, level: b.level, nomor: b.nomor_bab, judul: b.judul_bab }; });
   if (p.id_bab) {
-    var b = CC.petaBab()[p.id_bab]; if (!b) throw CC.tolak('Bab tidak ditemukan.');
+    var b = CC.babTTS(p.id_bab); if (!b) throw CC.tolak('Bab tidak ditemukan.');
     var t = CC.targetTTS(b), r = { perlu: 0, belum: 0, lulus: 0, ditolak: 0, rekaman: 0, karakter_perlu: 0 };
     res.item = t.map(function (o) {
       var st = CC.statusTTS(o); if (o.perlu) { r.perlu++; r.karakter_perlu += o.karakter; } else if (r.hasOwnProperty(st)) r[st]++;
@@ -3386,7 +3391,7 @@ CC.daftar('admin.tts.coba', { roles: ['admin'], kunciSendiri: true, fn: function
 /** Buat suara bab: SATU permintaan Gemini per panggilan (kunciSendiri). Klien memanggil berulang dengan jeda ±21 detik. */
 CC.daftar('admin.tts.buat', { roles: ['admin'], kunciSendiri: true, fn: function (ctx, p) {
   var pv = CC.cekTTS();
-  var b = CC.petaBab()[p.id_bab]; if (!b) throw CC.tolak('Bab tidak ditemukan.');
+  var b = CC.babTTS(p.id_bab); if (!b) throw CC.tolak('Bab tidak ditemukan.');
   if (p.paksa) CC.tulis(function () {   /* buat ulang semua suara TTS bab ini (mis. setelah ganti suara); rekaman manusia tidak tersentuh */
     var n = 0; CC.targetTTS(b).forEach(function (o) { if (o.audio && !o.manusia && CC.sumberTTS(o.audio) && CC.adaBerkas(o.audio)) { CC.ubah('Audio', o.audio.id, { status_uji_kenaturalan: 'ulang', skor_kenaturalan: '' }); n++; } });
     if (n) CC.catat(ctx.u.id, 'tts.ulang', b.id, { jumlah: n });
@@ -3439,7 +3444,7 @@ CC.daftar('admin.tts.buat', { roles: ['admin'], kunciSendiri: true, fn: function
 } });
 /* Uji per bab untuk suara TTS: satu penilaian berlaku untuk semua audio bab yang menunggu uji. */
 CC.daftar('admin.audio.ujiBab', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
-  var b = CC.petaBab()[p.id_bab]; if (!b) throw CC.tolak('Bab tidak ditemukan.');
+  var b = CC.babTTS(p.id_bab); if (!b) throw CC.tolak('Bab tidak ditemukan.');
   var rows = CC.cari('Audio', function (a) { return a.id_bab === b.id && CC.adaBerkas(a) && (!a.status_uji_kenaturalan || a.status_uji_kenaturalan === 'belum'); });
   if (!rows.length) throw CC.tolak('Tidak ada audio bab ini yang menunggu uji.');
   var minimal = Math.min(3, rows.length);
@@ -4154,3 +4159,190 @@ CC.daftar('admin.konten.perbarui', { roles: ['admin'], tulis: true, fn: function
   h.pesan = h.arsip + h.diperbarui + h.soal_baru + h.bacaan_baru ? 'Konten soal diperbarui ke v' + CC.VERSI_KONTEN + '.' : 'Konten soal sudah versi terbaru.';
   return h;
 } });
+
+/* =====================================================================
+ * Logika_Kana — Kana Studio v1.5.0 (modul pelengkap pra-N5, aditif)
+ * Progres hiragana & katakana per baris, 3 gerbang tes (G1 pengenalan,
+ * G2 variasi dakuten/handakuten/yoon, G3 dekode cepat), akses pratinjau
+ * baris あ & か saat akses penuh belum aktif, badge "Kana Ready", flag
+ * bantu_baca_ekstra, dan target suara suku kata untuk Gemini TTS.
+ * Seluruh mekanik latihan berjalan di browser; server hanya menerima
+ * SATU ringkasan di akhir sesi (kana.simpanSesi) dan membaca status
+ * (kana.status, cache L2 5 menit). Tidak menyentuh SoalSiswa/Jawaban.
+ * ===================================================================== */
+var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
+CC.A = CC.A || {}; CC.daftar = CC.daftar || function (n, d) { CC.A[n] = d; };
+
+CC.KANA_SKRIP = ['hiragana', 'katakana'];
+CC.KANA_BAB = 'KANA';                       /* "bab" virtual untuk Audio & uji (suara suku kata) */
+CC.KANA_PRATINJAU = ['a', 'ka'];            /* baris yang terbuka saat akses penuh belum aktif */
+CC.KANA_AMBANG = { G1: 80, G2: 75, G3: 80 };
+CC.KANA_GERBANG = ['G1', 'G2', 'G3'];
+CC.KANA_JUDUL_GERBANG = { G1: 'Gerbang 1 · Pengenalan', G2: 'Gerbang 2 · Variasi (dakuten, handakuten, yoon)', G3: 'Gerbang 3 · Dekode cepat kata pendek' };
+/* Baris (kode → huruf hiragana). Katakana dipetakan ke hiragana lewat geser kode Unicode. */
+CC.KANA_BARIS = {
+  a: 'あいうえお', ka: 'かきくけこ', sa: 'さしすせそ', ta: 'たちつてと', na: 'なにぬねの', ha: 'はひふへほ', ma: 'まみむめも', ya: 'やゆよ', ra: 'らりるれろ', wa: 'わをん',
+  ga: 'がぎぐげご', za: 'ざじずぜぞ', da: 'だぢづでど', ba: 'ばびぶべぼ', pa: 'ぱぴぷぺぽ',
+  yoon: 'きゃ きゅ きょ ぎゃ ぎゅ ぎょ しゃ しゅ しょ じゃ じゅ じょ ちゃ ちゅ ちょ にゃ にゅ にょ ひゃ ひゅ ひょ びゃ びゅ びょ ぴゃ ぴゅ ぴょ みゃ みゅ みょ りゃ りゅ りょ'
+};
+CC.KANA_URUT_BARIS = ['a', 'ka', 'sa', 'ta', 'na', 'ha', 'ma', 'ya', 'ra', 'wa', 'ga', 'za', 'da', 'ba', 'pa', 'yoon'];
+CC.KANA_ROMAJI = {
+  'あ': 'a', 'い': 'i', 'う': 'u', 'え': 'e', 'お': 'o', 'か': 'ka', 'き': 'ki', 'く': 'ku', 'け': 'ke', 'こ': 'ko', 'さ': 'sa', 'し': 'shi', 'す': 'su', 'せ': 'se', 'そ': 'so',
+  'た': 'ta', 'ち': 'chi', 'つ': 'tsu', 'て': 'te', 'と': 'to', 'な': 'na', 'に': 'ni', 'ぬ': 'nu', 'ね': 'ne', 'の': 'no', 'は': 'ha', 'ひ': 'hi', 'ふ': 'fu', 'へ': 'he', 'ほ': 'ho',
+  'ま': 'ma', 'み': 'mi', 'む': 'mu', 'め': 'me', 'も': 'mo', 'や': 'ya', 'ゆ': 'yu', 'よ': 'yo', 'ら': 'ra', 'り': 'ri', 'る': 'ru', 'れ': 're', 'ろ': 'ro', 'わ': 'wa', 'を': 'wo', 'ん': 'n',
+  'が': 'ga', 'ぎ': 'gi', 'ぐ': 'gu', 'げ': 'ge', 'ご': 'go', 'ざ': 'za', 'じ': 'ji', 'ず': 'zu', 'ぜ': 'ze', 'ぞ': 'zo', 'だ': 'da', 'ぢ': 'ji', 'づ': 'zu', 'で': 'de', 'ど': 'do',
+  'ば': 'ba', 'び': 'bi', 'ぶ': 'bu', 'べ': 'be', 'ぼ': 'bo', 'ぱ': 'pa', 'ぴ': 'pi', 'ぷ': 'pu', 'ぺ': 'pe', 'ぽ': 'po'
+};
+/* huruf (hiragana/katakana, tunggal atau yoon) → { h: bentuk hiragana, baris } */
+CC.keHiragana = function (s) {
+  return String(s || '').replace(/[\u30A1-\u30F6]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); });
+};
+CC.petaKana = function () {
+  if (CC._petaKana) return CC._petaKana;
+  var m = {};
+  CC.KANA_URUT_BARIS.forEach(function (b) {
+    var isi = CC.KANA_BARIS[b], daftar = b === 'yoon' ? isi.split(' ') : isi.split('');
+    daftar.forEach(function (h) { m[h] = b; });
+  });
+  CC._petaKana = m; return m;
+};
+CC.barisKana = function (huruf) { return CC.petaKana()[CC.keHiragana(huruf)] || ''; };
+CC.romajiKana = function (huruf) {
+  var h = CC.keHiragana(huruf);
+  if (CC.KANA_ROMAJI[h]) return CC.KANA_ROMAJI[h];
+  if (h.length === 2) {   /* yoon: きゃ → kya, しゃ → sha, ちゃ → cha, じゃ → ja */
+    var a = CC.KANA_ROMAJI[h.charAt(0)] || '', v = { 'ゃ': 'a', 'ゅ': 'u', 'ょ': 'o' }[h.charAt(1)] || '';
+    if (/^(shi|chi|ji)$/.test(a)) return a.slice(0, -1) + v;
+    return a.slice(0, -1) + 'y' + v;
+  }
+  return '';
+};
+CC.skripHuruf = function (huruf) { return /[\u30A1-\u30FA]/.test(String(huruf || '')) ? 'katakana' : 'hiragana'; };
+
+/* ---------- Akses: Mode Demo / akses penuh = semua baris; selain itu pratinjau baris あ & か */
+CC.aksesKana = function (uid) {
+  var u = CC.ambil('Pengguna', uid);
+  if (!u || u.peran !== 'siswa') return { penuh: true, baris: null, alasan: 'admin' };
+  var a = CC.aksesSiswa(u);
+  return a.status === 'penuh' ? { penuh: true, baris: null, alasan: a.alasan } : { penuh: false, baris: CC.KANA_PRATINJAU.slice(), alasan: a.alasan };
+};
+
+/* ---------- Ringkasan progres satu siswa */
+CC.idProgresKana = function (uid, skrip, kode) { return uid + '|' + skrip + '|' + kode; };
+CC.statusKana = function (uid) {
+  var rows = CC.cari('ProgresKana', function (r) { return r.siswa_id === uid; }), skrip = {}, lemahSemua = {};
+  CC.KANA_SKRIP.forEach(function (s) { skrip[s] = { baris: {}, gerbang: {}, lulus: false, dikuasai: 0 }; });
+  rows.forEach(function (r) {
+    var s = skrip[r.skrip]; if (!s) return;
+    var lemah = CC.u.json(r.huruf_lemah_json, {}) || {};
+    var o = { skor: CC.u.num(r.skor_terbaik), status: r.status || 'latihan', diperbarui: r.diperbarui_pada || '' };
+    if (CC.KANA_AMBANG[r.kode_baris]) { o.ambang = CC.KANA_AMBANG[r.kode_baris]; o.lemah = Object.keys(lemah); s.gerbang[r.kode_baris] = o; return; }
+    if (!CC.KANA_BARIS[r.kode_baris]) return;
+    o.lemah = Object.keys(lemah).filter(function (h) { return lemah[h] > 0; }).sort(function (a, b) { return lemah[b] - lemah[a]; });
+    o.lemah.forEach(function (h) { lemahSemua[h] = (lemahSemua[h] || 0) + lemah[h]; });
+    if (o.status === 'kuasai') s.dikuasai++;
+    s.baris[r.kode_baris] = o;
+  });
+  var pernah = false;
+  CC.KANA_SKRIP.forEach(function (s) {
+    var g = skrip[s].gerbang;
+    CC.KANA_GERBANG.forEach(function (k) { if (g[k]) pernah = true; });
+    skrip[s].lulus = CC.KANA_GERBANG.every(function (k) { return g[k] && g[k].status === 'lulus'; });
+    skrip[s].gerbang_terbuka = g.G1 && g.G1.status === 'lulus' ? (g.G2 && g.G2.status === 'lulus' ? 'G3' : 'G2') : 'G1';
+  });
+  var ready = skrip.hiragana.lulus && skrip.katakana.lulus;
+  return {
+    skrip: skrip, kana_ready: ready, pernah_tes: pernah, bantu_baca_ekstra: pernah && !ready,
+    lemah: Object.keys(lemahSemua).sort(function (a, b) { return lemahSemua[b] - lemahSemua[a]; }).slice(0, 12),
+    ambang: CC.KANA_AMBANG
+  };
+};
+/* Audio suku kata yang sudah lulus uji (kunci = hiragana). Katakana memakai audio yang sama. */
+CC.audioKana = function () {
+  var ref = CC.petaRefAudio(), out = {};
+  Object.keys(ref).forEach(function (k) { if (k.indexOf('kana:') === 0) out[k.slice(5)] = CC.urlAudio(ref[k].tautan_drive); });
+  return out;
+};
+
+CC.daftar('kana.status', { roles: ['siswa', 'admin'], fn: function (ctx, p) {
+  var uid = CC.siswaId(ctx, p);
+  if (uid !== ctx.u.id) { var u = CC.ambil('Pengguna', uid); if (!u || u.peran !== 'siswa') throw CC.tolak('Siswa tidak ditemukan.'); }
+  var st = CC.statusKana(uid), ak = CC.aksesKana(uid);
+  st.akses = ak.penuh ? 'penuh' : 'pratinjau';
+  st.baris_terbuka = ak.baris;
+  st.alasan_akses = ak.alasan;
+  st.audio = CC.audioKana();
+  st.versi = CC.VERSI;
+  return st;
+} });
+
+/* ---------- Simpan satu sesi (latihan atau tes gerbang): SATU panggilan di akhir sesi.
+ * payload: { skrip, jenis: 'latihan'|'tes', gerbang: 1|2|3, mekanik, soal, benar, tidak_tahu, menit,
+ *            huruf: { "か": [benar, salah, belum_tahu], ... } } */
+CC.MEKANIK_KANA = { morph: 'Morph-Story', trace: 'Stroke-Pulse & Ghost Trace', twin: 'Spot-the-Twin', snap: 'Kana Sound-Snap', kilat: 'Latihan Kilat', tes: 'Tes gerbang' };
+CC.daftar('kana.simpanSesi', { roles: ['siswa', 'admin'], tulis: true, fn: function (ctx, p) {
+  var uid = ctx.u.id, skrip = String(p.skrip || '');
+  if (CC.KANA_SKRIP.indexOf(skrip) < 0) throw CC.tolak('Pilih hiragana atau katakana.');
+  var jenis = p.jenis === 'tes' ? 'tes' : 'latihan', ak = CC.aksesKana(uid), kini = CC.u.waktu();
+  var kodeG = jenis === 'tes' ? 'G' + CC.u.num(p.gerbang) : '';
+  if (jenis === 'tes') {
+    if (!CC.KANA_AMBANG[kodeG]) throw CC.tolak('Gerbang tes tidak dikenal.');
+    if (!ak.penuh) throw CC.tolak('Tes kana terbuka setelah akses penuh aktif. Baris あ dan か tetap bisa dilatih.');
+    var stNow = CC.statusKana(uid).skrip[skrip].gerbang;
+    if (kodeG === 'G2' && !(stNow.G1 && stNow.G1.status === 'lulus')) throw CC.tolak('Lulus Gerbang 1 dulu.');
+    if (kodeG === 'G3' && !(stNow.G2 && stNow.G2.status === 'lulus')) throw CC.tolak('Lulus Gerbang 2 dulu.');
+  }
+  /* rekap per huruf → per baris (hanya huruf skrip yang dipilih) */
+  var huruf = p.huruf && typeof p.huruf === 'object' ? p.huruf : {}, perBaris = {}, nHuruf = 0;
+  Object.keys(huruf).slice(0, 120).forEach(function (h) {
+    var b = CC.barisKana(h), v = huruf[h];
+    if (!b || CC.skripHuruf(h) !== skrip || !Array.isArray(v)) return;
+    var bn = Math.max(0, Math.min(50, Math.round(CC.u.num(v[0])))), sl = Math.max(0, Math.min(50, Math.round(CC.u.num(v[1])))), tt = Math.max(0, Math.min(50, Math.round(CC.u.num(v[2]))));
+    if (!bn && !sl && !tt) return;
+    if (!ak.penuh && ak.baris.indexOf(b) < 0) throw CC.tolak('Baris ini terbuka setelah akses penuh aktif. Latih baris あ dan か dulu.');
+    var pb = perBaris[b] = perBaris[b] || { n: 0, b: 0, huruf: {} };
+    pb.n += bn + sl + tt; pb.b += bn; pb.huruf[h] = [bn, sl + tt]; nHuruf++;
+  });
+  if (!nHuruf && jenis === 'latihan') throw CC.tolak('Belum ada jawaban untuk disimpan.');
+  var hasilBaris = {};
+  Object.keys(perBaris).forEach(function (b) {
+    var x = perBaris[b], id = CC.idProgresKana(uid, skrip, b), lama = CC.ambil('ProgresKana', id);
+    var lemah = CC.u.json(lama && lama.huruf_lemah_json, {}) || {};
+    Object.keys(x.huruf).forEach(function (h) {
+      var v = (lemah[h] || 0) + x.huruf[h][1] - x.huruf[h][0];
+      if (v > 0) lemah[h] = Math.min(9, v); else delete lemah[h];
+    });
+    var skor = x.n >= 3 ? Math.round(x.b / x.n * 100) : null, terbaik = Math.max(CC.u.num(lama && lama.skor_terbaik), skor === null ? 0 : skor);
+    var status = (lama && lama.status === 'kuasai') || (skor !== null && skor >= 80 && x.n >= 5) ? 'kuasai' : 'latihan';
+    CC.simpanBaris('ProgresKana', id, { siswa_id: uid, skrip: skrip, kode_baris: b, skor_terbaik: terbaik, status: status, huruf_lemah_json: JSON.stringify(lemah), diperbarui_pada: kini });
+    hasilBaris[b] = { skor: skor, terbaik: terbaik, status: status };
+  });
+  var res = { jenis: jenis, skrip: skrip, baris: hasilBaris };
+  if (jenis === 'tes') {
+    var soal = Math.round(CC.u.num(p.soal)), benar = Math.round(CC.u.num(p.benar)), ttT = Math.round(CC.u.num(p.tidak_tahu));
+    if (!(soal >= 5 && soal <= 60) || benar < 0 || benar > soal || ttT < 0 || benar + ttT > soal) throw CC.tolak('Ringkasan tes tidak valid.');
+    var skorT = Math.round(benar / soal * 100), ambang = CC.KANA_AMBANG[kodeG], idG = CC.idProgresKana(uid, skrip, kodeG), lamaG = CC.ambil('ProgresKana', idG);
+    var lulus = skorT >= ambang, sudah = !!(lamaG && lamaG.status === 'lulus');
+    var lemahG = {}; Object.keys(perBaris).forEach(function (b) { Object.keys(perBaris[b].huruf).forEach(function (h) { if (perBaris[b].huruf[h][1] > 0) lemahG[h] = perBaris[b].huruf[h][1]; }); });
+    CC.simpanBaris('ProgresKana', idG, { siswa_id: uid, skrip: skrip, kode_baris: kodeG, skor_terbaik: Math.max(skorT, CC.u.num(lamaG && lamaG.skor_terbaik)), status: lulus || sudah ? 'lulus' : 'belum_lulus', huruf_lemah_json: JSON.stringify(lemahG), diperbarui_pada: kini });
+    res.gerbang = kodeG; res.skor = skorT; res.ambang = ambang; res.lulus = lulus; res.benar = benar; res.soal = soal; res.tidak_tahu = ttT;
+  }
+  var st = CC.statusKana(uid);
+  res.kana_ready = st.kana_ready; res.bantu_baca_ekstra = st.bantu_baca_ekstra;
+  if (res.kana_ready && jenis === 'tes' && res.lulus && res.gerbang === 'G3') res.baru_ready = true;
+  return res;
+} });
+
+/* ---------- Suara suku kata (Gemini TTS batch yang sudah ada, uji per "bab" KANA) */
+CC.babKana = function () { return { id: CC.KANA_BAB, level: 'N5', nomor_bab: 0, judul_bab: 'Kana Studio · suara suku kata (hiragana & katakana)' }; };
+CC.daftarSukuKata = function () {
+  var out = [];
+  CC.KANA_URUT_BARIS.forEach(function (b) { var isi = CC.KANA_BARIS[b]; (b === 'yoon' ? isi.split(' ') : isi.split('')).forEach(function (h) { out.push(h); }); });
+  return out;
+};
+CC.targetKanaTTS = function (dorong, ref, s1) {
+  CC.daftarSukuKata().forEach(function (h) {
+    var kunci = 'kana:' + h;
+    dorong({ kunci: kunci, jenis: 'kana', judul: h + ' (' + CC.romajiKana(h) + ')', transkrip: h, segmen: [{ teks: h, suara: s1 }] }, ref[kunci] || null);
+  });
+};
