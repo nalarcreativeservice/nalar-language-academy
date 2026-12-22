@@ -328,7 +328,7 @@ var UI = (function () {
 
   /* ---------- Ilustrasi & maskot orisinal */
   function maskot(lebar) {
-    return '<svg viewBox="0 0 240 170" width="' + (lebar || 240) + '" role="img" aria-label="Sensei Fukurō, maskot AI Sensei"><rect width="240" height="170" fill="#FBF3E6"/>' +
+    return '<svg viewBox="0 0 240 170" width="' + (lebar || 240) + '" style="max-width:100%;height:auto;display:block" role="img" aria-label="Sensei Fukurō, maskot AI Sensei"><rect width="240" height="170" fill="#FBF3E6"/>' +
       '<circle cx="34" cy="30" r="14" fill="#FCE2EE"/><circle cx="210" cy="140" r="20" fill="#E8E3FA"/><path d="M196 34l4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z" fill="#F5B731" opacity=".8"/>' +
       '<g transform="translate(18 0)"><ellipse cx="102" cy="160" rx="54" ry="7" fill="#E9DCC6"/>' +
       '<path d="M60 64 66 40 80 56z" fill="#6E52D6"/><path d="M144 64 138 40 124 56z" fill="#6E52D6"/>' +

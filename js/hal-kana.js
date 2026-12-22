@@ -1,12 +1,12 @@
 /* =====================================================================
- * hal-kana.js — Kana Studio v1.5.0 (modul pelengkap pra-N5, aditif)
+ * hal-kana.js — Kana Studio v1.7.0 (modul pelengkap pra-N5, aditif)
  * Rute #/kana: tabel hiragana & katakana, 4 mekanik interaktif yang
- * berjalan 100% di browser (Morph-Story, Stroke-Pulse & Ghost Trace,
+ * berjalan 100% di browser (Flashcards, Stroke-Pulse & Ghost Trace,
  * Spot-the-Twin, Kana Sound-Snap), Latihan Kilat 2 menit, dan tes
  * 3 gerbang. Server hanya dipanggil 2 kali: kana.status (baca, cache)
  * dan kana.simpanSesi (sekali di akhir sesi). Aset: data/kana_assets.json.
  * ===================================================================== */
-var KANA_V = '1.6.0';
+var KANA_V = '1.7.0';
 var KanaAset = null, janjiKanaAset = null;
 /* Bantu baca ekstra (dari kana.status): menampilkan bacaan kana di kartu pola. Tidak mengunci apa pun. */
 var KANA_BANTU = false;
@@ -26,6 +26,8 @@ function siapkanAsetKana(a) {
     (b.dasar ? a.dasar : a.variasi).hiragana = (b.dasar ? a.dasar : a.variasi).hiragana.concat(b.h);
     (b.dasar ? a.dasar : a.variasi).katakana = (b.dasar ? a.dasar : a.variasi).katakana.concat(b.k);
   });
+  a.urut = { hiragana: [], katakana: [] }; a.contoh = a.contoh || {}; a.mirip = a.mirip || {};
+  a.baris.forEach(function (b) { a.urut.hiragana = a.urut.hiragana.concat(b.h); a.urut.katakana = a.urut.katakana.concat(b.k); });
   Object.keys(a.huruf).forEach(function (h) { var x = a.huruf[h]; x.g = String(x.s).split(';').map(function (s) { return s.trim().split(/\s+/).map(function (p) { var v = p.split(','); return [+v[0], +v[1]]; }); }); });
   return a;
 }
@@ -108,48 +110,110 @@ function hiasanSvg(A, h) {
 function kerangkaSvg(h, warna, tebal, kelas) { return h.g.map(function (g, i) { return '<path class="' + (kelas || '') + '" data-g="' + i + '" d="' + jalurGores(g) + '" fill="none" stroke="' + warna + '" stroke-width="' + tebal + '" stroke-linecap="round" stroke-linejoin="round"/>'; }).join(''); }
 function glyphSvg(ch, warna) { return '<text x="50" y="84" font-size="90" text-anchor="middle" fill="' + (warna || 'var(--ink)') + '" style="font-family:var(--f-jp);font-weight:500">' + esc(ch) + '</text>'; }
 
-/* ---------- Morph-Story: slider 0% (benda) → 100% (huruf) + Dengar */
-function morphHtml(A, st, ch, opsi) {
-  opsi = opsi || {};
-  var dasar = A.huruf[ch] ? ch : hurufDasar(ch), h = A.huruf[dasar];
-  if (!h) return '<p class="redup">Cerita untuk huruf ini belum tersedia.</p>';
-  var w = A.warna[h.w] || '#2170E4', url = audioKana(st, ch), varian = dasar !== ch;
-  return '<div class="kn-morph" data-ch="' + esc(ch) + '">' +
-    '<div class="kn-morph-gbr"><svg viewBox="0 0 100 100" role="img" aria-label="' + esc(h.kk + ' berubah menjadi huruf ' + dasar) + '">' +
-    '<g class="km-benda"><g class="km-hias">' + hiasanSvg(A, h) + '</g><g class="km-gores">' + kerangkaSvg(h, w, 8) + '</g></g><g class="km-huruf" opacity="0">' + glyphSvg(dasar) + '</g></svg></div>' +
-    '<div class="kn-morph-teks"><div class="baris" style="gap:10px;align-items:baseline"><span class="kn-besar jp">' + esc(ch) + '</span><b class="kn-romaji">' + esc(romaji(A, ch)) + '</b>' + (varian ? '<span class="lencana ungu polos">dasar ' + esc(dasar) + '</span>' : '') + '</div>' +
-    '<p class="kn-kunci"><span class="kn-titik" style="background:' + w + '"></span><b>' + esc(h.kk) + '</b></p><p class="redup">' + esc(h.cr) + '</p>' +
-    (varian ? '<p class="kecil" style="margin-top:6px">' + esc(ch.length === 2 ? ch.charAt(0) + ' + ' + ch.charAt(1) + ' kecil dibaca menyatu: ' + romaji(A, ch) + '.' : 'Tambahkan tanda ' + (/[ぱぴぷぺぽパピプペポ]/.test(ch) ? 'maru ゜' : 'tenten ゛') + ' pada ' + dasar + ' → bunyi berubah menjadi ' + romaji(A, ch) + '.') + '</p>' : '') +
-    '<div class="kn-slider"><span class="kecil redup">Benda</span><input type="range" min="0" max="100" value="0" aria-label="Geser dari gambar benda ke huruf"><span class="kecil redup">Huruf</span></div>' +
-    '<div class="baris" style="gap:8px;margin-top:10px"><button class="tombol kecil" data-km="main">' + ik('main') + 'Putar perubahan</button>' +
-    (url ? '<button class="tombol kecil lembut" data-km="dengar" data-url="' + esc(url) + '">' + ik('speaker') + 'Dengar</button>' : '<span class="kecil redup" title="Admin membuat audio di Materi & Impor → Audio & uji (bab KANA)">' + ik('headphones', 'ik-kecil') + ' Audio sedang disiapkan</span>') +
-    (opsi.tulis && A.huruf[ch] ? '<a class="tombol kecil hantu" href="#/kana?skrip=' + skripDari(ch) + '&m=trace&baris=' + esc(A.barisDari[ch]) + '&h=' + encodeURIComponent(ch) + '">' + ik('pena') + 'Latih tulis</a>' : '') + '</div></div></div>';
+/* ---------- v1.7.0 Flashcards (pengganti Morph-Story)
+ * Depan: huruf + romaji di pojok, ilustrasi, kata kunci, cerita singkat, kotak "sudah hafal".
+ *        Bila admin mengunggah gambar depan, gambar itu tampil utuh sebagai muka kartu.
+ * Belakang: huruf besar, 6 contoh kata, urutan goresan, nomor kartu, jenis huruf, huruf mirip.
+ *        Bila admin mengunggah gambar belakang, gambar itu yang tampil.
+ * Status "hafal" disimpan di perangkat (localStorage per akun) — tanpa panggilan server. */
+var KECIL_KE_BESAR = { 'ゃ': 'や', 'ゅ': 'ゆ', 'ょ': 'よ', 'ャ': 'ヤ', 'ュ': 'ユ', 'ョ': 'ヨ' };
+var HafalKana = {
+  kunci: function () { return 'kn_hafal_' + ((window.Sesi && Sesi.uid) || 'tamu'); },
+  peta: function () { try { return JSON.parse(localStorage.getItem(this.kunci()) || '{}') || {}; } catch (e) { return {}; } },
+  ada: function (ch) { return !!this.peta()[ch]; },
+  setel: function (ch, v) { var p = this.peta(); if (v) p[ch] = 1; else delete p[ch]; try { localStorage.setItem(this.kunci(), JSON.stringify(p)); } catch (e) { } }
+};
+/* が → { dasar: か, tanda: tenten }, きゃ → { dasar: き, kecil: ゃ }, ぎょ → { dasar: き, tanda: tenten, kecil: ょ } */
+function infoVarian(ch) {
+  var c0 = String(ch).charAt(0), nfd = c0.normalize ? c0.normalize('NFD') : c0;
+  return { awal: c0, dasar: nfd.charAt(0), tanda: nfd.indexOf('\u3099') > 0 ? 'tenten' : nfd.indexOf('\u309A') > 0 ? 'maru' : '', kecil: ch.length === 2 ? ch.charAt(1) : '' };
 }
-function pasangMorph(el) {
+function dataKartu(A, st, ch) {
+  var v = infoVarian(ch), varian = !A.huruf[ch], h = A.huruf[ch] || A.huruf[v.dasar] || null, o = (st && st.kartu && st.kartu[ch]) || {}, rom = romaji(A, ch);
+  var kk = h ? h.kk : '', cr = h ? h.cr : '';
+  if (varian) {
+    var tanda = v.tanda === 'maru' ? '゜' : '゛';
+    kk = v.kecil ? v.awal + ' + ' + v.kecil + ' kecil' : v.dasar + ' + ' + tanda;
+    cr = v.kecil ? v.awal + ' dan ' + v.kecil + ' kecil dibaca menyatu menjadi satu bunyi: ' + rom + '.' : 'Tambahkan ' + (v.tanda === 'maru' ? 'maru ゜' : 'tenten ゛') + ' pada ' + v.dasar + ' → bunyinya berubah menjadi ' + rom + '.';
+  }
+  var s = skripDari(ch);
+  return { ch: ch, skrip: s, romaji: rom, kk: o.kk || kk, cr: o.cr || cr, contoh: o.contoh || A.contoh[ch] || [], gd: o.gd || '', gb: o.gb || '',
+    nomor: A.urut[s].indexOf(ch) + 1, mirip: A.mirip[ch] || [], h: h, v: v, varian: varian, w: h ? A.warna[h.w] || '#2170E4' : '#2170E4', url: audioKana(st, ch) };
+}
+/* Ilustrasi bawaan (benda dari cerita huruf) — dipakai bila admin belum mengunggah gambar depan */
+function ilustrasiKartu(k) {
+  if (!k.h) return '<span class="kf-ilus-huruf jp">' + esc(k.ch) + '</span>';
+  return '<svg viewBox="0 0 100 100" role="img" aria-label="' + esc('Ilustrasi ' + (k.h.kk || k.ch)) + '"><g opacity=".95">' + hiasanSvg(KanaAset, k.h) + '</g><g>' + kerangkaSvg(k.h, k.w, 5.5) + '</g></svg>';
+}
+/* Urutan goresan: satu kotak per langkah, goresan terbaru berwarna. Huruf varian: goresan dasar → tenten/maru → huruf kecil. */
+function urutanGoresHtml(A, ch, warna) {
+  var v = infoVarian(ch), h0 = A.huruf[v.awal] || A.huruf[v.dasar], kecil = v.kecil ? A.huruf[KECIL_KE_BESAR[v.kecil]] : null;
+  if (!h0) return '<span class="redup kecil">Belum tersedia untuk huruf ini.</span>';
+  var tfDasar = kecil ? 'translate(0 4) scale(.7)' : v.tanda ? 'translate(0 9) scale(.86)' : '', gs = h0.g.map(function (g) { return { d: jalurGores(g), tf: tfDasar }; }), nDasar = gs.length;
+  if (v.tanda === 'tenten') gs.push({ d: kecil ? 'M64 8 L68 19' : 'M80 7 L85 19', tf: '' }, { d: kecil ? 'M73 5 L77 16' : 'M90 4 L95 16', tf: '' });
+  if (v.tanda === 'maru') gs.push({ d: kecil ? 'M70 12 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0' : 'M88 12 m-6 0 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0', tf: '' });
+  if (kecil) kecil.g.forEach(function (g) { gs.push({ d: jalurGores(g), tf: 'translate(58 50) scale(.42)' }); });
+  var bingkai = [], mulai = gs.length > 6 ? nDasar : 1;
+  for (var k = mulai; k <= gs.length; k++) bingkai.push(k);
+  return bingkai.map(function (k) {
+    return '<svg viewBox="0 0 100 100" class="kf-g" aria-hidden="true"><path class="kf-g-bantu" d="M50 3V97M3 50H97"/>' + gs.slice(0, k).map(function (x, i) {
+      return '<path d="' + x.d + '"' + (x.tf ? ' transform="' + x.tf + '"' : '') + ' fill="none" stroke="' + (i === k - 1 ? warna : 'var(--ink)') + '" stroke-width="3.6" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>';
+    }).join('') + '</svg>';
+  }).join('');
+}
+function kartuHtml(A, st, ch, opsi) {
+  opsi = opsi || {};
+  var k = dataKartu(A, st, ch), hafal = HafalKana.ada(ch), nm = k.skrip === 'katakana' ? 'Katakana' : 'Hiragana';
+  var kata = k.contoh.length ? '<ol class="kf-kata">' + k.contoh.slice(0, 6).map(function (x) { return '<li><span class="jp">' + esc(x[0]) + '</span>' + (x[1] ? '<small>' + esc(x[1]) + '</small>' : '') + '</li>'; }).join('') + '</ol>'
+    : '<p class="kf-kosong">Huruf ini jarang dipakai dalam kata sehari-hari.</p>';
+  var kaki = k.varian ? 'dari <span class="jp">' + esc(k.v.kecil ? k.v.awal : k.v.dasar) + '</span>' : k.mirip.length ? '≠ <span class="jp">' + k.mirip.map(esc).join(' ') + '</span>' : '';
+  var depan = '<div class="kf-muka kf-depan' + (k.gd ? ' ada-gbr' : '') + '"><div class="kf-isi">' +
+    '<div class="kf-pojok"><span class="kf-huruf jp">' + esc(ch) + '</span><span class="kf-rom">' + esc(k.romaji.toUpperCase()) + '</span></div>' +
+    '<div class="kf-ilus">' + ilustrasiKartu(k) + '</div>' +
+    (k.kk ? '<p class="kf-kunci">“' + esc(k.kk) + '”</p>' : '') + (k.cr ? '<p class="kf-cerita">' + esc(k.cr) + '</p>' : '') +
+    '<div class="kf-bawah"><button type="button" class="kf-cek' + (hafal ? ' on' : '') + '" data-kf="hafal" aria-pressed="' + hafal + '" aria-label="Tandai ' + esc(ch) + ' sudah hafal"><span class="kf-kotak">' + ik('cek') + '</span><span class="kf-rom-kecil">' + esc(k.romaji) + '</span></button><span class="kf-huruf-kecil jp">' + esc(ch) + '</span></div>' +
+    '</div>' + (k.gd ? '<img class="kf-gbr" src="' + esc(k.gd) + '" alt="' + esc('Kartu depan ' + ch + (k.kk ? ': ' + k.kk : '')) + '" decoding="async">' : '') + '</div>';
+  var belakang = '<div class="kf-muka kf-belakang' + (k.gb ? ' ada-gbr' : '') + '"><div class="kf-isi">' +
+    '<div class="kf-b-atas"><span class="kf-b-huruf jp' + (ch.length > 1 ? ' dua' : '') + '" style="color:' + k.w + '">' + esc(ch) + '</span>' + kata + '</div>' +
+    '<div class="kf-urut"><span class="kf-label">Urutan goresan</span><div class="kf-gores">' + urutanGoresHtml(A, ch, k.w) + '</div></div>' +
+    '<div class="kf-kaki"><b>KARTU ' + k.nomor + '</b><span class="kf-jenis">' + nm + '</span><span class="kf-mirip">' + kaki + '</span><i class="kf-lubang" aria-hidden="true"></i></div>' +
+    '</div>' + (k.gb ? '<img class="kf-gbr" src="' + esc(k.gb) + '" alt="' + esc('Kartu belakang ' + ch) + '" decoding="async" loading="lazy">' : '') + '</div>';
+  return '<div class="kf" data-ch="' + esc(ch) + '"><div class="kf-adegan"><div class="kf-kartu" role="button" tabindex="0" aria-label="' + esc('Kartu ' + ch + ', sisi depan. Ketuk untuk membalik.') + '">' + depan + belakang + '</div></div>' +
+    '<div class="kf-alat">' + (k.url ? '<button type="button" class="tombol kecil lembut" data-kf="dengar" data-url="' + esc(k.url) + '">' + ik('speaker') + 'Dengar</button>' : '<span class="kecil redup" title="Admin membuat audio di Materi & Impor → Audio & uji (bab KANA)">' + ik('headphones', 'ik-kecil') + ' Audio sedang disiapkan</span>') +
+    '<button type="button" class="tombol kecil" data-kf="balik">' + ik('balik') + 'Balik kartu</button>' +
+    '<button type="button" class="tombol kecil kf-hafal-t' + (hafal ? ' on' : '') + '" data-kf="hafal" aria-pressed="' + hafal + '">' + ik('cek') + 'Sudah hafal</button>' +
+    (opsi.tulis && A.huruf[ch] ? '<a class="tombol kecil hantu" href="#/kana?skrip=' + k.skrip + '&m=trace&baris=' + esc(A.barisDari[ch]) + '&h=' + encodeURIComponent(ch) + '">' + ik('pena') + 'Latih tulis</a>' : '') + '</div></div>';
+}
+function pasangKartu(el, saatHafal) {
   if (window.UI && UI.siapkanAudio) UI.siapkanAudio(el);
-  el.querySelectorAll('.kn-morph').forEach(function (m) {
-    var sl = m.querySelector('input[type=range]'), hias = m.querySelector('.km-hias'), gores = m.querySelector('.km-gores'), huruf = m.querySelector('.km-huruf'), anim = null;
-    function setel(v) {
-      var t = v / 100;
-      hias.setAttribute('opacity', Math.max(0, 1 - t * 1.6).toFixed(2));
-      gores.setAttribute('opacity', Math.max(0, 1 - Math.max(0, t - .35) / .5).toFixed(2));
-      gores.querySelectorAll('path').forEach(function (p) { p.setAttribute('stroke-width', (8 - 4 * t).toFixed(1)); });
-      huruf.setAttribute('opacity', Math.max(0, (t - .3) / .7).toFixed(2));
+  el.querySelectorAll('.kf').forEach(function (w) {
+    if (w._kf) return; w._kf = 1;
+    var kartu = w.querySelector('.kf-kartu'), ch = w.getAttribute('data-ch');
+    function balik() {
+      var b = !kartu.classList.contains('terbalik'); kartu.classList.toggle('terbalik', b);
+      kartu.setAttribute('aria-label', 'Kartu ' + ch + ', sisi ' + (b ? 'belakang' : 'depan') + '. Ketuk untuk membalik.');
     }
-    sl.addEventListener('input', function () { if (anim) { cancelAnimationFrame(anim); anim = null; } setel(+sl.value); });
-    var bm = m.querySelector('[data-km="main"]');
-    if (bm) bm.onclick = function () {
-      var t0 = null, dari = +sl.value >= 100 ? 0 : +sl.value;
-      function langkah(ts) { if (!t0) t0 = ts; var v = Math.min(100, dari + (ts - t0) / 16); sl.value = v; setel(v); if (v < 100 && m.isConnected) anim = requestAnimationFrame(langkah); else anim = null; }
-      anim = requestAnimationFrame(langkah);
-    };
-    var bd = m.querySelector('[data-km="dengar"]'); if (bd) bd.onclick = function () { UI.putar(bd.getAttribute('data-url'), bd); };
-    setel(0);
-    if (m.hasAttribute('data-otomatis') && bm) setTimeout(function () { bm.click(); }, 350);
+    function setHafal(v) {
+      HafalKana.setel(ch, v);
+      w.querySelectorAll('[data-kf="hafal"]').forEach(function (b) { b.classList.toggle('on', v); b.setAttribute('aria-pressed', v ? 'true' : 'false'); });
+      document.querySelectorAll('.kn-h[data-h="' + ch + '"]').forEach(function (b) { b.classList.toggle('hafal', v); });
+      if (saatHafal) saatHafal(ch, v);
+    }
+    kartu.addEventListener('click', function (e) { if (e.target.closest('[data-kf]')) return; balik(); });
+    kartu.addEventListener('keydown', function (e) { if (e.target === kartu && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); balik(); } });
+    w.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-kf]'); if (!b || !w.contains(b)) return;
+      var a = b.getAttribute('data-kf'); e.stopPropagation();
+      if (a === 'balik') balik(); else if (a === 'hafal') setHafal(!HafalKana.ada(ch)); else if (a === 'dengar') UI.putar(b.getAttribute('data-url'), b);
+    });
+    w.querySelectorAll('img.kf-gbr').forEach(function (img) {
+      function gagal() { var m = img.parentNode; if (m) m.classList.remove('ada-gbr'); img.remove(); }
+      if (img.complete && !img.naturalWidth) gagal(); else img.addEventListener('error', gagal);
+    });
   });
 }
-function bukaMorph(A, st, ch) {
-  UI.modal({ judul: 'Morph-Story · ' + ch, isi: morphHtml(A, st, ch, { tulis: true }), siap: function (el) { var m = el.querySelector('.kn-morph'); if (m) m.setAttribute('data-otomatis', '1'); pasangMorph(el); } });
+function bukaKartu(A, st, ch) {
+  UI.modal({ judul: 'Flashcard · ' + ch, isi: kartuHtml(A, st, ch, { tulis: true }), siap: function (el) { pasangKartu(el); } });
 }
 
 /* ---------- Simpan satu sesi (SATU panggilan) */
@@ -181,7 +245,7 @@ Router.daftar('kana', { judul: 'Kana Studio', peran: ['siswa', 'admin'], get tan
 
 /* ---------- Beranda Kana Studio */
 var MEKANIK_KANA = [
-  ['morph', 'Morph-Story', 'Geser gambar benda menjadi huruf, lalu dengarkan bunyinya.', 'sparkle', 'peach'],
+  ['kartu', 'Flashcards', 'Kartu bergambar: balik untuk contoh kata dan urutan goresan.', 'kartu', 'peach'],
   ['trace', 'Stroke-Pulse & Ghost Trace', 'Ikuti denyut goresan: arah dan urutan diperiksa.', 'pena', 'lavender'],
   ['twin', 'Spot-the-Twin', 'Temukan huruf yang benar di antara kembarannya.', 'mata', 'mint'],
   ['snap', 'Kana Sound-Snap', 'Dengar dulu, pilih keluarga baris, lalu hurufnya.', 'headphones', 'biru']
@@ -189,12 +253,12 @@ var MEKANIK_KANA = [
 function halBerandaKana(ctx, A, st, skrip) {
   var sk = st.skrip[skrip], g = sk.gerbang, pratinjau = st.akses !== 'penuh', pilih = ctx.st.baris || 'a';
   if (!barisTerbuka(st, pilih)) pilih = 'a';
-  var lemah = lemahSkrip(st, skrip);
+  var lemah = lemahSkrip(st, skrip), hafal = HafalKana.peta();
   var statusBaris = function (kode) { var b = sk.baris[kode]; if (!barisTerbuka(st, kode)) return '<span class="kn-gembok" title="' + KANA_TERTUTUP + '">' + ik('gembok') + '</span>'; return b ? '<span class="lencana ' + (b.status === 'kuasai' ? 'hijau' : 'kuning') + ' polos">' + (b.status === 'kuasai' ? 'Dikuasai' : b.skor + '%') + '</span>' : '<span class="redup kecil">Baru</span>'; };
   var barisHtml = function (b) {
     var buka = barisTerbuka(st, b.kode), daftar = skrip === 'katakana' ? b.k : b.h;
     return '<div class="kn-baris' + (buka ? '' : ' terkunci') + (pilih === b.kode ? ' dipilih' : '') + '"><button class="kn-label" data-aksi="pilih" data-b="' + b.kode + '"' + (buka ? '' : ' disabled') + '><b class="jp">' + esc(b.label) + '</b></button><div class="kn-huruf-baris' + (b.yoon ? ' yoon' : '') + '">' +
-      daftar.map(function (x) { var lm = lemah.indexOf(x) >= 0; return '<button class="kn-h' + (lm ? ' lemah' : '') + '" data-aksi="huruf" data-h="' + esc(x) + '"' + (buka ? '' : ' disabled') + ' aria-label="' + esc(x + ' ' + romaji(A, x)) + '"><span class="jp">' + esc(x) + '</span><small>' + esc(romaji(A, x)) + '</small></button>'; }).join('') +
+      daftar.map(function (x) { var lm = lemah.indexOf(x) >= 0; return '<button class="kn-h' + (lm ? ' lemah' : '') + (hafal[x] ? ' hafal' : '') + '" data-aksi="huruf" data-h="' + esc(x) + '"' + (buka ? '' : ' disabled') + ' aria-label="' + esc(x + ' ' + romaji(A, x)) + '"><span class="jp">' + esc(x) + '</span><small>' + esc(romaji(A, x)) + '</small></button>'; }).join('') +
       '</div>' + statusBaris(b.kode) + '</div>';
   };
   var gerbangHtml = function (k, i) {
@@ -212,18 +276,18 @@ function halBerandaKana(ctx, A, st, skrip) {
     '<div class="kn-ringkas kartu lilac"><div class="baris rata" style="gap:12px"><div class="baris" style="gap:10px"><span class="logo-bulat" style="background:#fff;color:var(--a-ungu2)">' + ik('pena') + '</span><div><h3>' + (st.kana_ready ? 'Kana Ready — siap membaca materi N5' : 'Progres ' + (skrip === 'hiragana' ? 'hiragana' : 'katakana')) + '</h3><p class="redup kecil">' + sk.dikuasai + ' dari ' + dasar.length + ' baris dasar dikuasai · ' +
     ['G1', 'G2', 'G3'].map(function (k) { return k + ' ' + (g[k] && g[k].status === 'lulus' ? '✓' : '·'); }).join('  ') + '</p></div></div>' + lencanaKana(st) + '</div>' +
     (st.bantu_baca_ekstra && !st.wajib ? '<p class="kecil" style="margin-top:10px">' + ik('info', 'ik-kecil') + ' <b>Bantu baca ekstra aktif:</b> bacaan kana ditampilkan di contoh kalimat bab. Selesaikan 3 gerbang hiragana & katakana untuk badge Kana Ready.</p>' : '') + '</div>' +
-    '<div class="kn-dua"><div class="kartu"><div class="baris rata"><h2>Tabel ' + skrip + '</h2><span class="redup kecil">Ketuk huruf untuk Morph-Story</span></div><div class="kn-tabel">' + dasar.map(barisHtml).join('') + '</div>' +
+    '<div class="kn-dua"><div class="kartu"><div class="baris rata"><h2>Tabel ' + skrip + '</h2><span class="redup kecil">Ketuk huruf untuk membuka flashcard</span></div><div class="kn-tabel">' + dasar.map(barisHtml).join('') + '</div>' +
     '<details class="kn-variasi"' + (barisTerbuka(st, 'ga') && pilih && !barisInfo(A, pilih).dasar ? ' open' : '') + '><summary>Dakuten, handakuten & yōon</summary><div class="kn-tabel">' + variasi.map(barisHtml).join('') + '</div></details></div>' +
     '<div class="tumpuk"><div class="kartu"><h2>Latihan interaktif</h2><p class="redup kecil" style="margin:4px 0 10px">Baris dipilih: <b class="jp">' + esc(bInfo.label) + '</b> — ketuk nama baris di tabel untuk mengganti.</p><div class="kn-mekanik">' +
     MEKANIK_KANA.map(function (m) {
       var tanpaGores = m[0] === 'trace' && !bInfo.dasar;
-      return '<a class="kn-mk ' + m[4] + (tanpaGores ? ' mati' : '') + '" href="' + (tanpaGores ? '#/kana?skrip=' + skrip + '&m=morph&baris=' + pilih : '#/kana?skrip=' + skrip + '&m=' + m[0] + '&baris=' + pilih) + '"><span class="ik">' + ik(m[3]) + '</span><b>' + m[1] + '</b><small>' + (tanpaGores ? 'Goresan tersedia untuk 46 huruf dasar; varian dipelajari lewat Morph-Story.' : m[2]) + '</small></a>';
+      return '<a class="kn-mk ' + m[4] + (tanpaGores ? ' mati' : '') + '" href="' + (tanpaGores ? '#/kana?skrip=' + skrip + '&m=kartu&baris=' + pilih : '#/kana?skrip=' + skrip + '&m=' + m[0] + '&baris=' + pilih) + '"><span class="ik">' + ik(m[3]) + '</span><b>' + m[1] + '</b><small>' + (tanpaGores ? 'Goresan tersedia untuk 46 huruf dasar; varian dipelajari lewat Flashcards.' : m[2]) + '</small></a>';
     }).join('') + '</div><a class="tombol lembut penuh" style="margin-top:12px" href="#/kana?skrip=' + skrip + '&m=kilat&baris=' + pilih + '">' + ik('kilat') + 'Latihan Kilat 2 menit · ' + esc(bInfo.label) + '</a></div>' +
     '<div class="kartu"><h2>Tes 3 gerbang</h2><p class="redup kecil" style="margin:4px 0 10px">"Saya belum tahu" tidak mengurangi nilai. Gagal 3× beruntun di satu baris → tawaran Latihan Kilat.</p>' + ['G1', 'G2', 'G3'].map(gerbangHtml).join('') + '</div>' +
     (lemah.length ? '<div class="kartu peach"><h3>Huruf yang perlu diulang</h3><div class="baris" style="margin-top:10px;gap:8px">' + lemah.slice(0, 12).map(function (x) { return '<button class="kn-chip jp" data-aksi="huruf" data-h="' + esc(x) + '">' + esc(x) + ' <small>' + esc(romaji(A, x)) + '</small></button>'; }).join('') + '</div></div>' : '') +
     '</div></div>';
   ctx.aksi({
-    huruf: function (b) { bukaMorph(A, st, b.getAttribute('data-h')); },
+    huruf: function (b) { bukaKartu(A, st, b.getAttribute('data-h')); },
     pilih: function (b) { ctx.st.baris = b.getAttribute('data-b'); Router.tampilkan({ diam: true, tetapGulir: true }); }
   });
 }
@@ -258,8 +322,8 @@ function halLatihanKana(ctx, A, st, skrip, m, kode) {
   }
   var info = barisInfo(A, kode), daftar = hurufBaris(A, kode, skrip);
   if (!info) { location.replace('#/kana?skrip=' + skrip); return; }
-  ctx.aksi({ huruf: function (b) { bukaMorph(A, st, b.getAttribute('data-h')); }, ulang: function () { Router.tampilkan({ diam: true }); } });
-  if (m === 'morph') return latihanMorph(ctx, A, st, skrip, info, daftar);
+  ctx.aksi({ huruf: function (b) { bukaKartu(A, st, b.getAttribute('data-h')); }, ulang: function () { Router.tampilkan({ diam: true }); } });
+  if (m === 'kartu' || m === 'morph') return latihanKartu(ctx, A, st, skrip, info, daftar);
   if (m === 'trace') return latihanTrace(ctx, A, st, skrip, info, daftar);
   if (m === 'twin') return latihanTwin(ctx, A, st, skrip, info);
   if (m === 'snap') return latihanSnap(ctx, A, st, skrip, info);
@@ -270,20 +334,46 @@ function halLatihanKana(ctx, A, st, skrip, m, kode) {
   location.replace('#/kana?skrip=' + skrip);
 }
 
-/* Morph-Story per baris */
-function latihanMorph(ctx, A, st, skrip, info, daftar) {
-  var i = Math.max(0, daftar.indexOf(ctx.q.h || ''));
+/* Flashcards per baris: balik kartu, tandai hafal, geser/panah untuk pindah, ringkasan di akhir */
+function latihanKartu(ctx, A, st, skrip, info, daftar) {
+  var dek = daftar.slice(), i = Math.max(0, dek.indexOf(ctx.q.h || ''));
+  function lanjutHref() { return '#/kana?skrip=' + skrip + '&m=' + (info.dasar ? 'trace' : 'snap') + '&baris=' + info.kode; }
+  function chip() { var h = HafalKana.peta(); ctx.el.querySelectorAll('.kn-langkah [data-i]').forEach(function (b) { var j = +b.getAttribute('data-i'); b.className = (j === i ? 'kini' : h[dek[j]] ? 'sudah' : '') + ' jp'; }); }
   function tampil() {
-    var ch = daftar[i];
-    ctx.el.innerHTML = kepalaSesi('Morph-Story', skrip, '<span class="jp">' + esc(info.label) + '</span> · huruf ' + (i + 1) + ' dari ' + daftar.length) +
-      '<div class="kn-langkah">' + daftar.map(function (x, j) { return '<span class="' + (j === i ? 'kini' : j < i ? 'sudah' : '') + ' jp">' + esc(x) + '</span>'; }).join('') + '</div>' +
-      '<div class="kartu">' + morphHtml(A, st, ch, { tulis: true }) + '</div>' +
-      '<div class="baris rata" style="margin-top:16px"><button class="tombol" data-aksi="mundur"' + (i ? '' : ' disabled') + '>' + ik('panah-kiri') + 'Sebelumnya</button>' +
-      (i < daftar.length - 1 ? '<button class="tombol hitam" data-aksi="maju">Berikutnya ' + ik('panah-kanan') + '</button>' : '<a class="tombol hitam" href="#/kana?skrip=' + skrip + '&m=' + (info.dasar ? 'trace' : 'snap') + '&baris=' + info.kode + '">' + (info.dasar ? 'Lanjut latih tulis' : 'Lanjut Sound-Snap') + ' ' + ik('panah-kanan') + '</a>') + '</div>';
-    var mm = ctx.el.querySelector('.kn-morph'); if (mm) mm.setAttribute('data-otomatis', '1');
-    pasangMorph(ctx.el);
+    ctx.el.innerHTML = kepalaSesi('Flashcards', skrip, '<span class="jp">' + esc(info.label) + '</span> · kartu ' + (i + 1) + ' dari ' + dek.length) +
+      '<div class="kn-langkah' + (dek.length > 10 ? ' gulir' : '') + '">' + dek.map(function (x, j) { return '<button type="button" data-aksi="ke" data-i="' + j + '" aria-label="Kartu ' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
+      '<div class="kf-dek">' + kartuHtml(A, st, dek[i], { tulis: true }) + '</div>' +
+      '<div class="kf-nav"><button class="tombol" data-aksi="mundur"' + (i ? '' : ' disabled') + '>' + ik('panah-kiri') + 'Sebelumnya</button><span class="redup kecil kf-petunjuk">Ketuk kartu untuk membalik · geser untuk pindah</span>' +
+      '<button class="tombol hitam" data-aksi="maju">' + (i < dek.length - 1 ? 'Berikutnya ' : 'Selesai ') + ik('panah-kanan') + '</button></div>';
+    chip(); pasangKartu(ctx.el, chip);
+    var kini = ctx.el.querySelector('.kn-langkah.gulir .kini'); if (kini && kini.scrollIntoView) kini.scrollIntoView({ block: 'nearest', inline: 'center' });
+    UI.siapkanAudio(dek.map(function (x) { return audioKana(st, x); }).filter(Boolean));
+    var kt = ctx.el.querySelector('.kf-kartu'), x0 = null, y0 = 0;
+    kt.addEventListener('touchstart', function (e) { var t = e.changedTouches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+    kt.addEventListener('touchend', function (e) {
+      if (x0 === null) return; var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { e.preventDefault(); geser(dx < 0 ? 1 : -1); }
+    });
   }
-  ctx.aksi({ maju: function () { i++; tampil(); }, mundur: function () { i--; tampil(); } });
+  function geser(arah) { if (arah > 0) { if (i < dek.length - 1) { i++; tampil(); } else ringkas(); } else if (i) { i--; tampil(); } }
+  function ringkas() {
+    var h = HafalKana.peta(), belum = dek.filter(function (x) { return !h[x]; }), n = dek.length - belum.length, persen = Math.round(n / dek.length * 100);
+    ctx.el.innerHTML = kepalaSesi('Flashcards selesai', skrip, '<span class="jp">' + esc(info.label) + '</span>') +
+      '<div class="kartu kn-hasil"><div class="grid g2" style="align-items:center"><div style="display:grid;place-items:center">' + UI.cincin(persen, 150, persen >= 100 ? '#22C55E' : '#7C5CFA', n + '/' + dek.length, 'sudah hafal') + '</div><div class="tumpuk" style="gap:10px">' +
+      '<h2>' + (belum.length ? 'Tinggal ' + belum.length + ' kartu lagi' : 'Semua kartu sudah hafal!') + '</h2>' +
+      '<p class="redup">' + (belum.length ? 'Ulangi kartu yang belum hafal, lalu latih menulis atau mendengar.' : 'Lanjutkan dengan latihan berikutnya agar makin lancar.') + '</p>' +
+      (belum.length ? '<div class="baris" style="gap:8px">' + belum.map(function (x) { return '<button class="kn-chip jp" data-aksi="huruf" data-h="' + esc(x) + '">' + esc(x) + ' <small>' + esc(romaji(A, x)) + '</small></button>'; }).join('') + '</div>' : '') +
+      '<div class="baris" style="gap:8px;margin-top:6px">' + (belum.length ? '<button class="tombol hitam" data-aksi="ulangbelum">' + ik('ulang') + 'Ulangi yang belum hafal</button>' : '') +
+      '<a class="tombol' + (belum.length ? '' : ' hitam') + '" href="' + lanjutHref() + '">' + (info.dasar ? 'Lanjut latih tulis' : 'Lanjut Sound-Snap') + ' ' + ik('panah-kanan') + '</a><a class="tombol hantu" href="#/kana?skrip=' + skrip + '">Kana Studio</a></div></div></div></div>';
+  }
+  function panah(e) {
+    if (!ctx.el.isConnected) { document.removeEventListener('keydown', panah); return; }
+    if (!ctx.el.querySelector('.kf-dek') || document.querySelector('.modal') || (e.target.closest && e.target.closest('input, textarea, select'))) return;
+    if (e.key === 'ArrowRight') geser(1); else if (e.key === 'ArrowLeft') geser(-1);
+  }
+  document.addEventListener('keydown', panah);
+  ctx.aksi({ maju: function () { geser(1); }, mundur: function () { geser(-1); }, ke: function (b) { i = +b.getAttribute('data-i'); tampil(); },
+    ulangbelum: function () { var h = HafalKana.peta(); dek = dek.filter(function (x) { return !h[x]; }); if (!dek.length) dek = daftar.slice(); i = 0; tampil(); } });
   tampil();
 }
 
@@ -307,8 +397,8 @@ function latihanTrace(ctx, A, st, skrip, info, daftar) {
       '<p class="redup">' + h.g.length + ' goresan. Ikuti urutan nomor dan arah denyut. Bayangan abu-abu membantu bentuknya.</p>' +
       '<div class="kn-urutan">' + h.g.map(function (g, j) { return '<span data-u="' + j + '">' + (j + 1) + '</span>'; }).join('') + '</div>' +
       '<div class="baris" style="gap:8px">' + (url ? '<button class="tombol kecil lembut" data-aksi="dengar" data-url="' + esc(url) + '">' + ik('speaker') + 'Dengar</button>' : '') + '<button class="tombol kecil" data-aksi="contoh">' + ik('main') + 'Lihat contoh</button><button class="tombol kecil" data-aksi="hapus">' + ik('ulang') + 'Ulang huruf</button><button class="tombol kecil belum-tahu" data-aksi="lewati">' + ik('info') + 'Saya belum tahu</button></div>' +
-      '<details><summary class="redup kecil" style="cursor:pointer">Cerita Morph-Story</summary>' + morphHtml(A, st, ch) + '</details></div></div>';
-    pasangMorph(ctx.el); pasangPapan(); denyut();
+      '<details class="kf-lipat"><summary class="redup kecil" style="cursor:pointer">' + ik('kartu', 'ik-kecil') + ' Lihat flashcard</summary>' + kartuHtml(A, st, ch) + '</details></div></div>';
+    pasangKartu(ctx.el); pasangPapan(); denyut();
   }
   function svgPapan() { return ctx.el.querySelector('.kn-papan'); }
   function denyut() {
@@ -633,8 +723,8 @@ function halTesKana(ctx, A, st, skrip, k) {
     if (tt) {
       var hc = q.huruf.filter(function (h) { return A.huruf[h] || A.huruf[hurufDasar(h)]; })[0] || q.huruf[0];
       sela.innerHTML = '<div class="kartu lilac kn-sela">' + (waktuHabis ? '<p class="kecil"><b>Waktu habis</b> — dihitung "belum tahu", tidak mengurangi nilai.</p>' : '') + (q.jenis === 'kata' ? '<p class="kecil">Kata <b class="jp">' + esc(q.h) + '</b> dibaca <b>' + esc(q.ops[q.kunci]) + '</b> (' + esc(q.arti) + '): ' + q.huruf.map(function (h) { return '<span class="jp">' + esc(h) + '</span>=' + esc(A.romaji[h]); }).join(' · ') + '</p>' : '') +
-        morphHtml(A, st, hc) + '<div class="baris" style="justify-content:flex-end;margin-top:10px"><button class="tombol hitam" data-aksi="lanjut">Lanjut ' + ik('panah-kanan') + '</button></div></div>';
-      var mm = sela.querySelector('.kn-morph'); if (mm) mm.setAttribute('data-otomatis', '1'); pasangMorph(sela);
+        kartuHtml(A, st, hc) + '<div class="baris" style="justify-content:flex-end;margin-top:10px"><button class="tombol hitam" data-aksi="lanjut">Lanjut ' + ik('panah-kanan') + '</button></div></div>';
+      pasangKartu(sela);
       return tawarKilat(bk, false);
     }
     if (!benar) {

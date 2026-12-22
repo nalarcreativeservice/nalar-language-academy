@@ -70,8 +70,8 @@ var Router = {
 
 /* ---------- Kerangka aplikasi */
 var MENU = {
-  siswa: [['beranda', 'Dashboard', 'rumah'], ['jalur', 'Jalur Belajar', 'buku'], ['latihan', 'Latihan', 'terjemah'], ['sensei', 'AI Sensei', 'robot'], ['jadwal', 'Jadwal', 'kalender'], ['laporan', 'Laporan', 'grafik'], ['akses', 'Aktivasi', 'gembok'], ['profil', 'Profil', 'profil']],
-  admin: [['admin', 'Ringkasan', 'rumah'], ['admin/siswa', 'Pengguna', 'pengguna'], ['admin/kurikulum', 'Kurikulum', 'cabang'], ['admin/soal', 'Bank Soal', 'soal'], ['admin/materi', 'Materi & Impor', 'impor'], ['admin/kode', 'Kode Akses', 'gembok'], ['admin/laporan', 'Laporan', 'grafik'], ['admin/ai', 'Manajemen AI', 'robot'], ['admin/pengaturan', 'Pengaturan', 'gerigi']]
+  siswa: [['beranda', 'Dashboard', 'rumah'], ['jalur', 'Jalur Belajar', 'buku'], ['latihan', 'Latihan', 'terjemah'], ['ssw', 'SSW', 'kerja', 'Segera'], ['sensei', 'AI Sensei', 'robot'], ['jadwal', 'Jadwal', 'kalender'], ['laporan', 'Laporan', 'grafik'], ['akses', 'Aktivasi', 'gembok'], ['profil', 'Profil', 'profil']],
+  admin: [['admin', 'Ringkasan', 'rumah'], ['admin/siswa', 'Pengguna', 'pengguna'], ['admin/kurikulum', 'Kurikulum', 'cabang'], ['admin/soal', 'Bank Soal', 'soal'], ['admin/materi', 'Materi & Impor', 'impor'], ['admin/kana', 'Flashcard Kana', 'kartu'], ['admin/kode', 'Kode Akses', 'gembok'], ['admin/laporan', 'Laporan', 'grafik'], ['admin/ai', 'Manajemen AI', 'robot'], ['admin/pengaturan', 'Pengaturan', 'gerigi']]
 };
 var BAWAH = { siswa: ['beranda', 'jalur', 'latihan', 'sensei', 'jadwal'], admin: ['admin', 'admin/siswa', 'admin/soal', 'admin/kode', 'admin/ai'] };
 var Shell = {
@@ -81,7 +81,7 @@ var Shell = {
     var app = document.getElementById('app'), peran = Sesi.admin() ? 'admin' : 'siswa';
     try { if (localStorage.getItem('nalar_ringkas') === '1') document.body.classList.add('ringkas'); } catch (e) { }
     app.innerHTML = '<div class="aplikasi"><div class="kanvas"><header class="kepala" id="kepala"></header><div class="tubuh"><aside class="samping"><nav class="kapsul" aria-label="Menu utama"><div class="atas"><button class="lipat" id="lipat" aria-label="Ciutkan menu">' + ik('kiri') + '</button></div>' +
-      MENU[peran].map(function (m) { return '<a class="menu-i" href="#/' + m[0] + '" data-m="' + m[0] + '">' + ik(m[2]) + '<span>' + m[1] + '</span></a>'; }).join('') +
+      MENU[peran].map(function (m) { return '<a class="menu-i" href="#/' + m[0] + '" data-m="' + m[0] + '">' + ik(m[2]) + '<span>' + m[1] + '</span>' + (m[3] ? '<span class="chip-segera mini">' + m[3] + '</span>' : '') + '</a>'; }).join('') +
       '</nav><div class="samping-bawah"><button class="pil-samping" id="tb-notif">' + ik('lonceng') + '<span>Notifikasi</span><span class="titik" hidden></span></button><button class="pil-samping" id="tb-keluar">' + ik('keluar') + '<span>Keluar</span></button></div></aside><main id="isi" tabindex="-1"></main></div></div></div>' +
       '<nav class="nav-bawah" aria-label="Menu bawah">' + BAWAH[peran].map(function (id) { var m = MENU[peran].filter(function (x) { return x[0] === id; })[0]; return '<a href="#/' + id + '" data-m="' + id + '">' + ik(m[2]) + '<span>' + m[1].split(' ')[0].replace('Dashboard', 'Beranda').replace('Manajemen', 'AI') + '</span></a>'; }).join('') + '<button id="tb-lainnya">' + ik('menu') + '<span>Menu</span><span class="titik" hidden></span></button></nav>';
     document.getElementById('lipat').onclick = function () { document.body.classList.toggle('ringkas'); try { localStorage.setItem('nalar_ringkas', document.body.classList.contains('ringkas') ? '1' : '0'); } catch (e) { } };
@@ -107,7 +107,7 @@ var Shell = {
     var b = Sesi.boot || {}, me = Sesi.me || {}, admin = Sesi.admin(), k = document.getElementById('kepala'), harian = (HST._harian || 0);
     var nama = String(me.nama || '').split(' ')[0];
     var sub = admin ? '' : (b.siswa ? UI.tglPanjang() + (b.siswa.target_harian ? ', <b>' + b.siswa.target_harian + ' pelajaran hari ini</b>' : '') : UI.tglPanjang());
-    k.innerHTML = '<div class="salam">' + (admin ? '<div class="logo-n">N</div><div><h1 style="font-size:24px">Nalar Language Academy</h1><div class="sub"><span class="lencana ungu polos">Admin Console</span>' + (DEMO ? ' <span class="lencana abu polos">Mode pratinjau</span>' : '') + (b.setelan && b.setelan.MODE_DEMO !== 'nonaktif' ? ' <a class="lencana kuning polos" href="#/admin/pengaturan" title="Semua siswa berakses penuh tanpa pembayaran">Mode Demo aktif</a>' : '') + '</div></div>'
+    k.innerHTML = '<div class="salam">' + (admin ? '<div class="logo-n"><img src="./img/maskot.png" alt=""></div><div><h1 style="font-size:24px">Nalar Language Academy</h1><div class="sub"><span class="lencana ungu polos">Admin Console</span>' + (DEMO ? ' <span class="lencana abu polos">Mode pratinjau</span>' : '') + (b.setelan && b.setelan.MODE_DEMO !== 'nonaktif' ? ' <a class="lencana kuning polos" href="#/admin/pengaturan" title="Semua siswa berakses penuh tanpa pembayaran">Mode Demo aktif</a>' : '') + '</div></div>'
       : '<div class="logo-bulat">' + ik('topi') + '</div><div style="min-width:0"><h1>Halo, ' + esc(nama) + '</h1><div class="sub">' + sub + (DEMO ? ' <span class="lencana abu polos">Pratinjau</span>' : '') + (Sesi.terkunci() ? ' <a class="lencana kuning polos" href="#/tagihan">' + ik('gembok', 'ik-kecil') + ' Akses terbatas</a>' : '') + '</div></div>') + '</div>' +
       '<div class="aksi"><button class="pil-bahasa" id="tb-bahasa"><span class="bendera"></span>Bahasa Jepang' + ik('bawah') + '</button>' +
       '<button class="tombol besar sembunyi-hp" id="tb-segar" style="height:50px">' + ik('segarkan') + 'Refresh data</button>' +
@@ -135,7 +135,7 @@ var Shell = {
   },
   semuaMenu: function (a) {
     var peran = Sesi.admin() ? 'admin' : 'siswa';
-    UI.pop(a, MENU[peran].map(function (m) { return '<a href="#/' + m[0] + '">' + ik(m[2]) + m[1] + '</a>'; }).join('') + (window.PWA && PWA.bisa() ? '<button onclick="PWA.pasang()">' + ik('hp') + 'Pasang aplikasi</button>' : ''));
+    UI.pop(a, MENU[peran].map(function (m) { return '<a href="#/' + m[0] + '">' + ik(m[2]) + m[1] + (m[3] ? ' <span class="chip-segera mini">' + m[3] + '</span>' : '') + '</a>'; }).join('') + (window.PWA && PWA.bisa() ? '<button onclick="PWA.pasang()">' + ik('hp') + 'Pasang aplikasi</button>' : ''));
   },
   menuAkun: function (a) {
     var me = Sesi.me || {};
@@ -148,9 +148,11 @@ var Shell = {
   lembar: function () {
     var peran = Sesi.admin() ? 'admin' : 'siswa', ada = BAWAH[peran], n = ((Sesi.boot && Sesi.boot.notif) || []).length;
     var el = document.createElement('div'); el.className = 'lembar';
-    el.innerHTML = '<div class="grid">' + MENU[peran].filter(function (m) { return ada.indexOf(m[0]) < 0; }).map(function (m) { return '<a href="#/' + m[0] + '">' + ik(m[2]) + m[1] + '</a>'; }).join('') + '<button id="lb-notif">' + ik('lonceng') + 'Notifikasi' + (n ? ' (' + n + ')' : '') + '</button><button id="lb-keluar">' + ik('keluar') + 'Keluar</button></div>';
+    el.innerHTML = '<div class="grid">' + MENU[peran].filter(function (m) { return ada.indexOf(m[0]) < 0; }).map(function (m) { return '<a href="#/' + m[0] + '">' + ik(m[2]) + m[1] + (m[3] ? ' <span class="chip-segera mini">' + m[3] + '</span>' : '') + '</a>'; }).join('') + '<button id="lb-notif">' + ik('lonceng') + 'Notifikasi' + (n ? ' (' + n + ')' : '') + '</button><button id="lb-keluar">' + ik('keluar') + 'Keluar</button></div>';
     var l = document.createElement('div'); l.className = 'lapis'; document.body.appendChild(l); document.body.appendChild(el);
-    var tutup = function () { el.remove(); l.remove(); }; l.onclick = tutup; el.addEventListener('click', function (e) { if (e.target.closest('a')) tutup(); });
+    var tutup = function () { el.remove(); l.remove(); document.removeEventListener('keydown', tombolEsc); window.removeEventListener('hashchange', tutup); }; l.onclick = tutup; el.addEventListener('click', function (e) { if (e.target.closest('a')) tutup(); });
+    function tombolEsc(e) { if (e.key === 'Escape') tutup(); }
+    document.addEventListener('keydown', tombolEsc); window.addEventListener('hashchange', tutup);
     el.querySelector('#lb-keluar').onclick = function () { tutup(); Shell.keluar(); };
     el.querySelector('#lb-notif').onclick = function (e) { tutup(); Shell.notif(document.getElementById('tb-lainnya')); };
   },
@@ -159,7 +161,7 @@ var Shell = {
 
 /* ---------- Masuk, daftar, lupa & atur ulang sandi, verifikasi kwitansi publik */
 function kerangkaAuth(judul, sub, isiKanan) {
-  return '<div class="aplikasi"><div class="auth"><div class="kiri"><div class="baris"><div class="logo-n">N</div><div><h2>Nalar Language Academy</h2><div class="redup kecil">Bimbel privat bahasa Jepang JFT-Basic, JLPT dan SSW</div></div></div>' +
+  return '<div class="aplikasi"><div class="auth"><div class="kiri"><div class="baris"><div class="logo-n"><img src="./img/maskot.png" alt=""></div><div><h2>Nalar Language Academy</h2><div class="redup kecil">Bimbel privat bahasa Jepang JFT-Basic, JLPT dan SSW</div></div></div>' +
     '<div class="maskot-besar" style="border-radius:24px;overflow:hidden">' + UI.maskot() + '</div>' +
     '<div class="tumpuk" style="gap:10px"><div class="rekom">' + ik('target') + '<span>Jalur dan soal disusun sesuai kemampuanmu, naik bab hanya setelah benar-benar menguasai.</span></div><div class="rekom">' + ik('ulang') + '<span>Kesalahan dicatat, diberi remedial, lalu diuji ulang dengan spaced repetition.</span></div><div class="rekom">' + ik('robot') + '<span>AI Sensei siap menjelaskan materi kapan saja.</span></div></div></div>' +
     '<div class="kanan"><div><h1 style="font-size:32px">' + judul + '</h1><p class="redup" style="margin-top:6px;font-size:15px">' + sub + '</p></div>' + isiKanan + '</div></div></div>';
@@ -315,7 +317,7 @@ Router.daftar('reset', { judul: 'Atur ulang sandi', polos: true, render: functio
 Router.daftar('verifikasi', { judul: 'Verifikasi kwitansi', polos: true, render: function (ctx) {
   var kode = ctx.q.k || '';
   return T('kwitansi.verify', { kode: kode }).then(function (r) {
-    ctx.el.innerHTML = '<div class="aplikasi"><div class="tengah-kanvas" style="max-width:640px;text-align:center"><div class="logo-n" style="margin:0 auto 14px">N</div><h1>Verifikasi Kwitansi</h1><p class="redup" style="margin:6px 0 22px">' + esc(r.lembaga || 'Nalar Language Academy') + '</p>' +
+    ctx.el.innerHTML = '<div class="aplikasi"><div class="tengah-kanvas" style="max-width:640px;text-align:center"><div class="logo-n" style="margin:0 auto 14px"><img src="./img/maskot.png" alt=""></div><h1>Verifikasi Kwitansi</h1><p class="redup" style="margin:6px 0 22px">' + esc(r.lembaga || 'Nalar Language Academy') + '</p>' +
       '<div class="kartu ' + (r.valid ? 'mint' : 'pink') + '" style="text-align:left"><div class="baris" style="gap:14px">' + '<div class="logo-bulat" style="background:#fff;color:' + (r.valid ? 'var(--a-hijau)' : 'var(--a-merah)') + '">' + ik(r.valid ? 'cek-bulat' : 'peringatan') + '</div><div><h2>' + (r.valid ? 'Kwitansi ASLI' : 'Tidak valid') + '</h2><p class="redup">' + esc(r.pesan) + '</p></div></div>' +
       (r.no ? '<table class="tabel" style="margin-top:16px;background:transparent"><tr><td>Nomor</td><td class="kanan tebal">' + esc(r.no) + '</td></tr><tr><td>Atas nama</td><td class="kanan">' + esc(r.nama) + '</td></tr><tr><td>Tanggal verifikasi</td><td class="kanan">' + esc(String(r.tgl || '').slice(0, 16)) + '</td></tr><tr><td>Jumlah</td><td class="kanan tebal">' + UI.rp(r.jumlah) + '</td></tr></table>' : '') + '</div>' +
       '<p class="redup kecil" style="margin-top:18px">Nama disamarkan untuk menjaga privasi.</p><a class="tombol" style="margin-top:14px" href="#/masuk">Ke aplikasi</a></div></div>';
@@ -372,7 +374,7 @@ function mulaiApp() {
       Sesi.muatBoot().then(function () { document.querySelector('.splash') && document.querySelector('.splash').remove(); Router.tampilkan(); prefetchPeran(); }, function (e) {
         document.querySelector('.splash') && document.querySelector('.splash').remove();
         if (e.code === 'AUTH_REQUIRED') return;
-        document.getElementById('app').innerHTML = '<div class="aplikasi"><div class="tengah-kanvas tengah" style="max-width:560px"><div class="logo-n" style="margin:0 auto 16px">N</div><h2>Tidak dapat terhubung</h2><p class="redup" style="margin:8px 0 18px">' + esc(e.message) + '</p><button class="tombol hitam" onclick="location.reload()">Coba lagi</button></div></div>';
+        document.getElementById('app').innerHTML = '<div class="aplikasi"><div class="tengah-kanvas tengah" style="max-width:560px"><div class="logo-n" style="margin:0 auto 16px"><img src="./img/maskot.png" alt=""></div><h2>Tidak dapat terhubung</h2><p class="redup" style="margin:8px 0 18px">' + esc(e.message) + '</p><button class="tombol hitam" onclick="location.reload()">Coba lagi</button></div></div>';
       });
     }
   }).catch(function (e) { document.getElementById('app').innerHTML = '<p style="padding:40px">Gagal memuat aplikasi: ' + esc(e.message) + '</p>'; });

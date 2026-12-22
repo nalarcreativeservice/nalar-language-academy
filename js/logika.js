@@ -7,7 +7,7 @@
  * browser, dan uji Node. Semua akses data lewat CC.env (adaptor).
  * ===================================================================== */
 var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
-CC.VERSI = '1.6.0';
+CC.VERSI = '1.7.0';
 CC.TIDAK_TAHU = '?';   /* nilai jawaban untuk tombol "Saya belum tahu" */
 CC.A = CC.A || {};
 CC._m = {};
@@ -72,6 +72,8 @@ CC.SKEMA = {
   ProgresKana: ['id', 'siswa_id', 'skrip', 'kode_baris', 'skor_terbaik', 'status', 'huruf_lemah_json', 'diperbarui_pada'],
   /* v1.6.0: akses lifetime — 1 kode unik untuk 1 akun (id = kode, mis. NLA-7KQ2-M9XF) */
   KodeAkses: ['id', 'status', 'batch', 'catatan', 'dibuat_oleh', 'dibuat_pada', 'dipakai_oleh', 'dipakai_pada'],
+  /* v1.7.0: Flashcards Kana Studio — isi kartu yang diubah admin (id = huruf, mis. あ / ア / きゃ). Baris kosong = isi bawaan. */
+  KanaKartu: ['id', 'skrip', 'kata_kunci', 'cerita', 'contoh', 'gambar_depan', 'gambar_belakang', 'diperbarui_oleh', 'diperbarui_pada'],
   Pengaturan_AI: ['id', 'penyedia', 'model', 'urutan_prioritas', 'status_aktif', 'pemakaian_hari_ini', 'batas_harian_catatan', 'jenis_api', 'endpoint', 'tanggal_pemakaian', 'total_berhasil', 'total_gagal', 'rata_ms', 'terakhir_error', 'diperbarui']
 };
 /* Tabel log: hanya ditambah (append), tidak pernah dimuat penuh di jalur respons */
@@ -3116,7 +3118,7 @@ CC.daftar('admin.gambar.unggah', { roles: ['admin'], kunciSendiri: true, fn: fun
   var b = p.berkas || {}, mime = String(b.mime || '');
   if (!/^image\/(png|jpeg|jpg|webp|gif|svg\+xml)$/.test(mime)) throw CC.tolak('Format gambar harus PNG, JPG, WEBP, GIF, atau SVG.');
   if (String(b.data || '').length > 4e6) throw CC.tolak('Gambar maksimal ±3 MB. Kecilkan dulu ukurannya.');
-  var idBerkas = CC.env.simpanBerkas({ folder: 'GAMBAR', nama: ('soal_' + CC.u.hari() + '_' + (b.nama || 'gambar')).slice(0, 90), mime: mime, data: b.data });
+  var idBerkas = CC.env.simpanBerkas({ folder: 'GAMBAR', nama: ((p.awalan === 'kana' ? 'kana_' : 'soal_') + CC.u.hari() + '_' + (b.nama || 'gambar')).slice(0, 90), mime: mime, data: b.data });
   var tautan = 'https://drive.google.com/thumbnail?id=' + idBerkas + '&sz=w1000';
   return CC.tulis(function () { CC.catat(ctx.u.id, 'gambar.unggah', idBerkas, { nama: CC.u.teks(b.nama, 80) }); return { id: idBerkas, tautan: tautan, pesan: 'Gambar tersimpan di Drive. Tautan sudah diisikan ke kolom gambar.' }; });
 } });
@@ -4409,6 +4411,7 @@ CC.daftar('kana.status', { roles: ['siswa', 'admin'], fn: function (ctx, p) {
   st.alasan_akses = ak.alasan;
   st.audio = CC.audioKana();
   st.wajib = CC.wajibKana(uid);
+  st.kartu = CC.kartuKana();
   st.versi = CC.VERSI;
   return st;
 } });
@@ -4416,7 +4419,7 @@ CC.daftar('kana.status', { roles: ['siswa', 'admin'], fn: function (ctx, p) {
 /* ---------- Simpan satu sesi (latihan atau tes gerbang): SATU panggilan di akhir sesi.
  * payload: { skrip, jenis: 'latihan'|'tes', gerbang: 1|2|3, mekanik, soal, benar, tidak_tahu, menit,
  *            huruf: { "か": [benar, salah, belum_tahu], ... } } */
-CC.MEKANIK_KANA = { morph: 'Morph-Story', trace: 'Stroke-Pulse & Ghost Trace', twin: 'Spot-the-Twin', snap: 'Kana Sound-Snap', kilat: 'Latihan Kilat', tes: 'Tes gerbang' };
+CC.MEKANIK_KANA = { kartu: 'Flashcards', morph: 'Morph-Story (lama)', trace: 'Stroke-Pulse & Ghost Trace', twin: 'Spot-the-Twin', snap: 'Kana Sound-Snap', kilat: 'Latihan Kilat', tes: 'Tes gerbang' };
 CC.daftar('kana.simpanSesi', { roles: ['siswa', 'admin'], tulis: true, fn: function (ctx, p) {
   var uid = ctx.u.id, skrip = String(p.skrip || '');
   if (CC.KANA_SKRIP.indexOf(skrip) < 0) throw CC.tolak('Pilih hiragana atau katakana.');
@@ -4556,3 +4559,69 @@ CC.targetKanaTTS = function (dorong, ref, s1) {
     dorong({ kunci: kunci, jenis: 'kana', judul: h + ' (' + CC.romajiKana(h) + ')', transkrip: h, segmen: [{ teks: h, suara: s1 }] }, ref[kunci] || null);
   });
 };
+
+/* =====================================================================
+ * v1.7.0 — Flashcards (pengganti Morph-Story). Isi bawaan kartu ada di
+ * frontend/data/kana_assets.json (kata kunci, cerita, 6 contoh kata,
+ * huruf mirip, goresan). Admin dapat mengganti per huruf: kata kunci,
+ * cerita, contoh kata, gambar depan (kartu utuh / ilustrasi) dan gambar
+ * belakang (opsional). Disimpan di tab KanaKartu; siswa menerimanya lewat
+ * kana.status → kartu (tanpa panggilan tambahan).
+ * ===================================================================== */
+CC.KARTU_MAKS_CONTOH = 6;
+CC.PESAN_TAB_KARTU = 'Tab KanaKartu belum ada. Jalankan setupAppEnvironment sekali dari editor Apps Script, lalu coba lagi.';
+CC.hurufKartuSah = function (ch) { ch = String(ch || ''); return ch.length >= 1 && ch.length <= 2 && !!CC.barisKana(ch); };
+/* Gambar kartu: ID/tautan Google Drive, tautan https, berkas bawaan img/…, atau ID berkas mode demo */
+CC.urlGambarKartu = function (g) {
+  g = String(g || '').trim(); if (!g) return '';
+  if (/^DEMO-[\w-]+$/.test(g)) return CC.env.urlBerkas ? CC.env.urlBerkas(g) || '' : '';
+  var o = CC.gambarSoal(g); return o ? o.src : '';
+};
+/* contoh: array [[kata, arti]] atau teks per baris "kata = arti" (juga "kata | arti", "kata : arti") */
+CC.contohKartu = function (v) {
+  var arr = Array.isArray(v) ? v : String(v || '').split(/\r?\n/).map(function (b) {
+    var m = String(b).match(/^\s*(.+?)\s*(?:=|\||:|—|–)\s*(.+?)\s*$/); return m ? [m[1], m[2]] : (String(b).trim() ? [String(b).trim(), ''] : null);
+  });
+  return arr.filter(function (x) { return x && String(x[0] || '').trim(); }).slice(0, CC.KARTU_MAKS_CONTOH)
+    .map(function (x) { return [CC.u.teks(x[0], 24), CC.u.teks(x[1], 48)]; });
+};
+CC.barisKartu = function () { try { return CC.semua('KanaKartu'); } catch (e) { return null; } };
+/* Peta ringkas untuk siswa: hanya isian yang diubah admin */
+CC.kartuKana = function () {
+  var out = {};
+  (CC.barisKartu() || []).forEach(function (r) {
+    if (!r.id) return;
+    var o = {}, c = CC.u.json(r.contoh, null), gd = CC.urlGambarKartu(r.gambar_depan), gb = CC.urlGambarKartu(r.gambar_belakang);
+    if (r.kata_kunci) o.kk = String(r.kata_kunci);
+    if (r.cerita) o.cr = String(r.cerita);
+    if (Array.isArray(c) && c.length) o.contoh = c;
+    if (gd) o.gd = gd;
+    if (gb) o.gb = gb;
+    if (Object.keys(o).length) out[r.id] = o;
+  });
+  return out;
+};
+CC.daftar('admin.kana.kartu', { roles: ['admin'], fn: function () {
+  var rows = CC.barisKartu(); if (!rows) throw CC.tolak(CC.PESAN_TAB_KARTU);
+  return { kartu: rows.filter(function (r) { return r.id; }).map(function (r) {
+    return { huruf: r.id, kata_kunci: r.kata_kunci || '', cerita: r.cerita || '', contoh: CC.u.json(r.contoh, []) || [], gambar_depan: r.gambar_depan || '', gambar_belakang: r.gambar_belakang || '',
+      url_depan: CC.urlGambarKartu(r.gambar_depan), url_belakang: CC.urlGambarKartu(r.gambar_belakang), diperbarui_pada: r.diperbarui_pada || '' };
+  }) };
+} });
+CC.daftar('admin.kana.kartu.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var ch = String(p.huruf || '').trim();
+  if (!CC.hurufKartuSah(ch)) throw CC.tolak('Huruf kana tidak dikenal.');
+  if (!CC.barisKartu()) throw CC.tolak(CC.PESAN_TAB_KARTU);
+  var kk = CC.u.teks(p.kata_kunci, 40), cr = CC.u.teks(p.cerita, 240), contoh = CC.contohKartu(p.contoh);
+  var gd = CC.u.teks(p.gambar_depan, 600), gb = CC.u.teks(p.gambar_belakang, 600), lama = CC.ambil('KanaKartu', ch);
+  if (gd && !CC.urlGambarKartu(gd)) throw CC.tolak('Gambar depan harus tautan https, tautan/ID Google Drive, atau hasil tombol Unggah.', { gambar_depan: 'tidak valid' });
+  if (gb && !CC.urlGambarKartu(gb)) throw CC.tolak('Gambar belakang harus tautan https, tautan/ID Google Drive, atau hasil tombol Unggah.', { gambar_belakang: 'tidak valid' });
+  if (!kk && !cr && !contoh.length && !gd && !gb) {
+    if (lama) CC.hapusBaris('KanaKartu', ch);
+    CC.catat(ctx.u.id, 'kana.kartu.bawaan', ch, {});
+    return { huruf: ch, bawaan: true, pesan: 'Kartu ' + ch + ' kembali memakai isi bawaan.' };
+  }
+  CC.simpanBaris('KanaKartu', ch, { skrip: CC.skripHuruf(ch), kata_kunci: kk, cerita: cr, contoh: contoh.length ? JSON.stringify(contoh) : '', gambar_depan: gd, gambar_belakang: gb, diperbarui_oleh: ctx.u.id, diperbarui_pada: CC.u.waktu() });
+  CC.catat(ctx.u.id, 'kana.kartu', ch, { gambar_depan: !!gd, gambar_belakang: !!gb, contoh: contoh.length });
+  return { huruf: ch, pesan: 'Kartu ' + ch + ' tersimpan. Siswa melihatnya di Flashcards.' };
+} });
