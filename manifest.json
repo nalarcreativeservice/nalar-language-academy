@@ -1,7 +1,7 @@
 {
   "name": "Nalar Language Academy",
   "short_name": "Nalar",
-  "description": "Bimbel privat bahasa Jepang N0–N3 dengan AI Sensei",
+  "description": "Bimbel privat bahasa Jepang JFT-Basic, JLPT dan SSW dengan AI Sensei",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

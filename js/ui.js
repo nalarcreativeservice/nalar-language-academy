@@ -169,20 +169,58 @@ var UI = (function () {
   /* ---------- Audio (PRD 5.15): hanya berkas audio yang lolos uji kenaturalan; suara bawaan browser TIDAK dipakai */
   var audioAktif = null;
   function hentikanAudio() { if (audioAktif) { try { audioAktif.pause(); } catch (e) { } audioAktif = null; } }
-  /* putar sekali dari URL (kosakata/kalimat contoh) */
-  /* v1.4.1: bila tautan Drive langsung gagal diputar browser, audio diambil lewat server (base64 → Blob) lalu diputar ulang.
-   * Hasilnya disimpan selama halaman terbuka, jadi pemutaran berikutnya langsung. */
-  var AUDIO_CADANGAN = {};
-  function idDriveAudio(u) { var m = String(u || '').match(/drive\.google\.com\/[^#]*[?&]id=([-\w]{6,})/); return m ? m[1] : ''; }
+  /* v1.6.0 — Dengar instan: audio diambil lebih dulu (prefetch) lewat server dalam paket (≤ 8 berkas per
+   * panggilan), disimpan sebagai Blob di memori + Cache Storage perangkat. Klik "Dengar" langsung berbunyi;
+   * bila audio belum sampai, tombol menunggu paket yang sedang berjalan (tanpa mencoba tautan Drive yang lambat). */
+  var AUDIO_CADANGAN = {}, AUDIO_JANJI = {}, AUDIO_ANTRE = [], AUDIO_TIMER = null, AUDIO_JALAN = 0, CACHE_AUDIO = 'nalar-audio-1';
+  function idDriveAudio(u) { var m = String(u || '').match(/drive\.google\.com\/[^#]*[?&]id=([-\w]{6,})/) || String(u || '').match(/drive\.google\.com\/file\/d\/([-\w]{6,})/); return m ? m[1] : ''; }
   function srcAudio(u) { var x = AUDIO_CADANGAN[idDriveAudio(u)]; return typeof x === 'string' ? x : u; }
-  function audioLewatServer(u) {
-    var id = idDriveAudio(u); if (!id) return Promise.reject(new Error('bukan Drive'));
-    if (!AUDIO_CADANGAN[id]) AUDIO_CADANGAN[id] = API.panggil('audio.berkas', { id: id }, { diam: true }).then(function (r) {
-      var bin = atob(r.data), b = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
-      return (AUDIO_CADANGAN[id] = URL.createObjectURL(new Blob([b], { type: r.mime || 'audio/wav' })));
-    }, function (e) { delete AUDIO_CADANGAN[id]; throw e; });
-    return Promise.resolve(AUDIO_CADANGAN[id]);
+  function blobDari(r) { var bin = atob(r.data), b = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return new Blob([b], { type: r.mime || 'audio/wav' }); }
+  function simpanPerangkat(id, blob) { try { if (window.caches) caches.open(CACHE_AUDIO).then(function (c) { return c.put('/__audio/' + id, new Response(blob, { headers: { 'Content-Type': blob.type } })); }).catch(function () { }); } catch (e) { } }
+  function dariPerangkat(id) {
+    try { if (!window.caches) return Promise.resolve(null); return caches.open(CACHE_AUDIO).then(function (c) { return c.match('/__audio/' + id); }).then(function (r) { return r ? r.blob() : null; }).catch(function () { return null; }); }
+    catch (e) { return Promise.resolve(null); }
   }
+  /* minta satu id: memori → perangkat → antrean server (digabung per 120 ms, atau segera bila diklik) */
+  function ambilAudio(id, segera) {
+    if (!id) return Promise.reject(new Error('bukan Drive'));
+    if (typeof AUDIO_CADANGAN[id] === 'string') return Promise.resolve(AUDIO_CADANGAN[id]);
+    if (AUDIO_JANJI[id]) { if (segera) kirimAntre(); return AUDIO_JANJI[id].p; }
+    var j = {}; j.p = new Promise(function (ok, gagal) { j.ok = ok; j.gagal = gagal; }); AUDIO_JANJI[id] = j;
+    dariPerangkat(id).then(function (b) {
+      if (b && b.size) { AUDIO_CADANGAN[id] = URL.createObjectURL(b); delete AUDIO_JANJI[id]; j.ok(AUDIO_CADANGAN[id]); return; }
+      AUDIO_ANTRE.push(id);
+      if (segera) kirimAntre(); else if (!AUDIO_TIMER) AUDIO_TIMER = setTimeout(kirimAntre, 120);
+    });
+    return j.p;
+  }
+  function kirimAntre() {
+    clearTimeout(AUDIO_TIMER); AUDIO_TIMER = null;
+    if (!AUDIO_ANTRE.length || AUDIO_JALAN >= 2) return;
+    var ids = AUDIO_ANTRE.splice(0, 6); AUDIO_JALAN++;
+    API.panggil('audio.paket', { ids: ids }, { diam: true }).then(function (r) {
+      AUDIO_JALAN--;
+      ids.forEach(function (id) {
+        var j = AUDIO_JANJI[id], f = r.berkas && r.berkas[id];
+        if (f) { var blob = blobDari(f); AUDIO_CADANGAN[id] = URL.createObjectURL(blob); simpanPerangkat(id, blob); delete AUDIO_JANJI[id]; if (j) j.ok(AUDIO_CADANGAN[id]); }
+        else if ((r.nanti || []).indexOf(id) >= 0) AUDIO_ANTRE.push(id);
+        else { delete AUDIO_JANJI[id]; if (j) j.gagal(new Error((r.gagal && r.gagal[id]) || 'Audio tidak tersedia.')); }
+      });
+      if (AUDIO_ANTRE.length) kirimAntre();
+    }, function (e) {
+      AUDIO_JALAN--;
+      ids.forEach(function (id) { var j = AUDIO_JANJI[id]; delete AUDIO_JANJI[id]; if (j) j.gagal(e); });
+      if (AUDIO_ANTRE.length) kirimAntre();
+    });
+  }
+  /* siapkan semua audio di dalam elemen (tombol data-url) atau daftar URL — dipanggil setelah halaman tampil */
+  function siapkanAudio(akar) {
+    var urls = [];
+    if (Array.isArray(akar)) urls = akar; else if (akar && akar.querySelectorAll) akar.querySelectorAll('[data-url]').forEach(function (b) { urls.push(b.getAttribute('data-url')); });
+    urls.forEach(function (u) { var id = idDriveAudio(u); if (id && typeof AUDIO_CADANGAN[id] !== 'string' && !AUDIO_JANJI[id]) ambilAudio(id, false).catch(function () { }); });
+  }
+  /* cadangan lama (v1.4.1): bila tautan langsung gagal diputar, ambil lewat server */
+  function audioLewatServer(u) { return ambilAudio(idDriveAudio(u), true); }
   function pasangCadangan(a, u, gagal) {
     a.onerror = function () {
       if (a._cadangan || !idDriveAudio(u)) return gagal();
@@ -190,15 +228,31 @@ var UI = (function () {
       audioLewatServer(u).then(function (b) { if (audioAktif !== a) return; a.src = b; a.play().catch(function () { }); }, gagal);
     };
   }
+  var putarSeq = 0;
   function putar(url, tombol) {
     hentikanAudio(); if (!url) return;
-    var a = new Audio(srcAudio(url)); audioAktif = a;
-    var lepas = function () { if (tombol) tombol.classList.remove('bicara'); };
+    var seq = ++putarSeq, id = idDriveAudio(url);
+    var lepas = function () { if (tombol) tombol.classList.remove('bicara', 'memuat-audio'); };
+    document.querySelectorAll('.bicara, .memuat-audio').forEach(function (x) { if (x !== tombol) x.classList.remove('bicara', 'memuat-audio'); });
     if (tombol) tombol.classList.add('bicara');
-    a.onended = a.onpause = lepas;
-    pasangCadangan(a, url, function () { lepas(); toast('Audio belum dapat diputar. Periksa koneksi.', 'galat'); });
-    a.play().catch(function (e) { if (e && e.name === 'NotAllowedError') lepas(); });
+    /* elemen audio dibuat & "dibuka" di dalam klik (syarat iOS/Safari), lalu diisi sumbernya begitu siap */
+    var a = new Audio(); audioAktif = a;
+    function mainkan(src) {
+      if (seq !== putarSeq) return;
+      if (tombol) tombol.classList.remove('memuat-audio');
+      var main = false;
+      a.onplaying = function () { main = true; };
+      a.onended = lepas; a.onpause = function () { if (main) lepas(); };
+      a.src = src;
+      pasangCadangan(a, url, function () { lepas(); toast('Audio belum dapat diputar. Periksa koneksi.', 'galat'); });
+      a.play().catch(function (e) { if (e && e.name === 'NotAllowedError') lepas(); });
+    }
+    if (!id || typeof AUDIO_CADANGAN[id] === 'string') return mainkan(srcAudio(url));
+    if (tombol) tombol.classList.add('memuat-audio');
+    try { a.src = AUDIO_DIAM; a.play().catch(function () { }); } catch (e) { }
+    ambilAudio(id, true).then(mainkan, function () { if (seq !== putarSeq) return; lepas(); toast('Audio belum dapat diputar. Periksa koneksi.', 'galat'); });
   }
+  var AUDIO_DIAM = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
   /* Pemutar soal/materi: putar–jeda, ulang dari awal, kecepatan normal/lambat, batas putar (mode ujian) */
   function pemutarHtml(au, opsi) {
     opsi = opsi || {};
@@ -213,6 +267,7 @@ var UI = (function () {
     var el = wadah.querySelector('[data-pemutar]'); if (!el || !au) return;
     var tbMain = el.querySelector('[data-pm=main]'), prog = el.querySelector('.prog-audio'), info = el.querySelector('.info-putar'), tbLaju = el.querySelector('[data-pm=laju]');
     var st = opsi.state || {}, batas = opsi.batas || 0, a = null;
+    siapkanAudio([au.url, au.url_lambat].filter(Boolean));
     st.n = st.n || 0; st.lambat = !!st.lambat;
     function tulisInfo() {
       var habis = batas && st.n >= batas;
@@ -308,7 +363,7 @@ var UI = (function () {
   function statusTagihan(s, label) { var k = { lunas: 'hijau', menunggu_verifikasi: 'kuning', terlambat: 'merah', terbit: 'biru', gratis: 'ungu', batal: 'abu' }[s] || 'abu'; return '<span class="lencana ' + k + '">' + esc(label || s) + '</span>'; }
   return { esc: esc, jp: jp, polos: polos, gambarHtml: gambarHtml, adaJp: adaJp, tgl: tgl, tglD: tglD, tglPanjang: tglPanjang, hariIni: hariIni, rp: rp, bulanLabel: bulanLabel, jamFmt: jamFmt, persenWarna: persenWarna, WARNA_K: WARNA_K,
     toast: toast, galat: galat, modal: modal, laci: laci, yakin: yakin, pop: pop, form: form, tampilGalat: tampilGalat, isian: isian,
-    garis: garis, grafikGaris: grafikGaris, donut: donut, cincin: cincin, hbar: hbar, vbar: vbar, putar: putar, hentikanAudio: hentikanAudio, pemutarHtml: pemutarHtml, pasangPemutar: pasangPemutar, bacaBerkas: bacaBerkas, unduh: unduh, muatSkrip: muatSkrip,
+    garis: garis, grafikGaris: grafikGaris, donut: donut, cincin: cincin, hbar: hbar, vbar: vbar, putar: putar, siapkanAudio: siapkanAudio, hentikanAudio: hentikanAudio, pemutarHtml: pemutarHtml, pasangPemutar: pasangPemutar, bacaBerkas: bacaBerkas, unduh: unduh, muatSkrip: muatSkrip,
     maskot: maskot, ilustrasi: ilustrasi, avatar: avatar, rangka: rangka, kosong: kosong, statusTagihan: statusTagihan, tutupAtas: tutupAtas };
 })();
 var esc = UI.esc;

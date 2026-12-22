@@ -6,7 +6,7 @@
  * 3 gerbang. Server hanya dipanggil 2 kali: kana.status (baca, cache)
  * dan kana.simpanSesi (sekali di akhir sesi). Aset: data/kana_assets.json.
  * ===================================================================== */
-var KANA_V = '1.5.0';
+var KANA_V = '1.6.0';
 var KanaAset = null, janjiKanaAset = null;
 /* Bantu baca ekstra (dari kana.status): menampilkan bacaan kana di kartu pola. Tidak mengunci apa pun. */
 var KANA_BANTU = false;
@@ -126,6 +126,7 @@ function morphHtml(A, st, ch, opsi) {
     (opsi.tulis && A.huruf[ch] ? '<a class="tombol kecil hantu" href="#/kana?skrip=' + skripDari(ch) + '&m=trace&baris=' + esc(A.barisDari[ch]) + '&h=' + encodeURIComponent(ch) + '">' + ik('pena') + 'Latih tulis</a>' : '') + '</div></div></div>';
 }
 function pasangMorph(el) {
+  if (window.UI && UI.siapkanAudio) UI.siapkanAudio(el);
   el.querySelectorAll('.kn-morph').forEach(function (m) {
     var sl = m.querySelector('input[type=range]'), hias = m.querySelector('.km-hias'), gores = m.querySelector('.km-gores'), huruf = m.querySelector('.km-huruf'), anim = null;
     function setel(v) {
@@ -204,12 +205,13 @@ function halBerandaKana(ctx, A, st, skrip) {
   };
   var dasar = A.baris.filter(function (b) { return b.dasar; }), variasi = A.baris.filter(function (b) { return !b.dasar; });
   var bInfo = barisInfo(A, pilih);
-  ctx.el.innerHTML = '<div class="judul-hal"><div><h1>Kana Studio</h1><p class="redup" style="margin-top:4px;font-size:15px">Modul pelengkap pra-N5 · hiragana & katakana · tidak mengunci materi N5.</p></div><div class="kanan-atas"><div class="tab-pil">' +
+  ctx.el.innerHTML = '<div class="judul-hal"><div><h1>Kana Studio</h1><p class="redup" style="margin-top:4px;font-size:15px">' + (st.wajib ? 'Langkah pertamamu · lulus semua gerbang untuk membuka alur N5' : 'Modul pelengkap pra-N5 · hiragana & katakana') + '</p></div><div class="kanan-atas"><div class="tab-pil">' +
     ['hiragana', 'katakana'].map(function (s) { return '<a href="#/kana?skrip=' + s + '" class="' + (s === skrip ? 'aktif' : '') + '">' + (s === 'hiragana' ? 'Hiragana あ' : 'Katakana ア') + (st.skrip[s].lulus ? ' ✓' : '') + '</a>'; }).join('') + '</div></div></div>' +
-    (pratinjau ? '<div class="kartu kunci-banner" style="margin-bottom:18px"><div class="logo-bulat">' + ik('gembok') + '</div><div class="kunci-teks"><h3>Pratinjau Kana Studio</h3><p class="redup">Baris <b class="jp">あ・か</b> (dan <b class="jp">ア・カ</b>) terbuka untuk dicoba. Baris lain dan tes gerbang terbuka setelah akses penuh aktif.</p></div><a class="tombol hitam" href="#/tagihan">' + ik('struk') + 'Lihat tagihan</a></div>' : '') +
+    (pratinjau ? '<div class="kartu kunci-banner" style="margin-bottom:18px"><div class="logo-bulat">' + ik('gembok') + '</div><div class="kunci-teks"><h3>Pratinjau Kana Studio</h3><p class="redup">Baris <b class="jp">あ・か</b> (dan <b class="jp">ア・カ</b>) terbuka untuk dicoba. Baris lain dan tes gerbang terbuka setelah akses lifetime aktif.</p></div><a class="tombol hitam" href="#/akses">' + ik('gembok') + 'Masukkan kode</a></div>' : '') +
+    (st.wajib && !pratinjau ? '<div class="kartu peach" style="margin-bottom:18px"><b>' + ik('info', 'ik-kecil') + ' Wajib dari hasil placement</b><p class="redup kecil" style="margin-top:4px">Selesaikan Gerbang 1–3 hiragana dan katakana. Begitu Kana Ready, alur belajar N5 terbuka otomatis.</p></div>' : '') +
     '<div class="kn-ringkas kartu lilac"><div class="baris rata" style="gap:12px"><div class="baris" style="gap:10px"><span class="logo-bulat" style="background:#fff;color:var(--a-ungu2)">' + ik('pena') + '</span><div><h3>' + (st.kana_ready ? 'Kana Ready — siap membaca materi N5' : 'Progres ' + (skrip === 'hiragana' ? 'hiragana' : 'katakana')) + '</h3><p class="redup kecil">' + sk.dikuasai + ' dari ' + dasar.length + ' baris dasar dikuasai · ' +
     ['G1', 'G2', 'G3'].map(function (k) { return k + ' ' + (g[k] && g[k].status === 'lulus' ? '✓' : '·'); }).join('  ') + '</p></div></div>' + lencanaKana(st) + '</div>' +
-    (st.bantu_baca_ekstra ? '<p class="kecil" style="margin-top:10px">' + ik('info', 'ik-kecil') + ' <b>Bantu baca ekstra aktif:</b> bacaan kana ditampilkan di contoh kalimat bab. Bab N5 tetap terbuka; selesaikan 3 gerbang hiragana & katakana untuk badge Kana Ready.</p>' : '') + '</div>' +
+    (st.bantu_baca_ekstra && !st.wajib ? '<p class="kecil" style="margin-top:10px">' + ik('info', 'ik-kecil') + ' <b>Bantu baca ekstra aktif:</b> bacaan kana ditampilkan di contoh kalimat bab. Selesaikan 3 gerbang hiragana & katakana untuk badge Kana Ready.</p>' : '') + '</div>' +
     '<div class="kn-dua"><div class="kartu"><div class="baris rata"><h2>Tabel ' + skrip + '</h2><span class="redup kecil">Ketuk huruf untuk Morph-Story</span></div><div class="kn-tabel">' + dasar.map(barisHtml).join('') + '</div>' +
     '<details class="kn-variasi"' + (barisTerbuka(st, 'ga') && pilih && !barisInfo(A, pilih).dasar ? ' open' : '') + '><summary>Dakuten, handakuten & yōon</summary><div class="kn-tabel">' + variasi.map(barisHtml).join('') + '</div></details></div>' +
     '<div class="tumpuk"><div class="kartu"><h2>Latihan interaktif</h2><p class="redup kecil" style="margin:4px 0 10px">Baris dipilih: <b class="jp">' + esc(bInfo.label) + '</b> — ketuk nama baris di tabel untuk mengganti.</p><div class="kn-mekanik">' +
@@ -446,6 +448,7 @@ function latihanSnap(ctx, A, st, skrip, info) {
   var keluarga = info.yoon ? (function () { var m = {}; (skrip === 'katakana' ? info.k : info.h).forEach(function (h) { var k = h.charAt(0); (m[k] = m[k] || []).push(h); }); return Object.keys(m).map(function (k) { return { kode: k, label: k + (skrip === 'katakana' ? 'ャ' : 'ゃ') + '…', huruf: m[k] }; }); })()
     : grup.map(function (b) { return { kode: b.kode, label: b.label, huruf: skrip === 'katakana' ? b.k : b.h }; });
   var keluargaDari = function (h) { return keluarga.filter(function (k) { return k.huruf.indexOf(h) >= 0; })[0]; };
+  UI.siapkanAudio(urut.map(function (h) { return audioKana(st, h); }).filter(Boolean));   /* v1.6.0: bunyi seluruh sesi diambil lebih dulu */
   function tampil() {
     var h = urut[i], url = audioKana(st, h);
     S = { h: h, langkah: 1, kel: null, salah: 0 };
@@ -690,10 +693,20 @@ function kartuKanaStudio(st, opsi) {
     (ready ? 'Hiragana & katakana tuntas.' : st ? 'Hiragana ' + gl('hiragana') + '/3 · Katakana ' + gl('katakana') + '/3 gerbang' + (pratinjau ? ' · pratinjau baris あ・か' : '') : 'Belajar hiragana & katakana dengan cerita, menulis, dan bunyi.') + '</small></span>' +
     (ready ? '<span class="lencana hijau kn-ready">' + ik('cek', 'ik-kecil') + 'Kana Ready</span>' : '<span class="tombol kecil ' + (opsi.hitam ? 'hitam' : '') + '">' + (st && st.pernah_tes ? 'Lanjut' : 'Mulai') + ' ' + ik('panah-kanan') + '</span>') + '</a>';
 }
+/* v1.6.0: kartu besar saat placement mewajibkan Kana Studio sebelum alur N5 */
+function kartuKanaWajib(st) {
+  var gl = function (s) { var g = st && st.skrip && st.skrip[s] ? st.skrip[s].gerbang : {}; return ['G1', 'G2', 'G3'].filter(function (k) { return g[k] && g[k].status === 'lulus'; }).length; };
+  var pratinjau = st && st.akses && st.akses !== 'penuh';
+  return '<div class="kartu kn-wajib"><div class="baris" style="gap:14px;align-items:flex-start;flex-wrap:wrap"><span class="kn-ikon jp">あア</span><div style="flex:1;min-width:220px"><span class="chip">Langkah pertama</span><h2 style="margin-top:6px">Selesaikan Kana Studio dulu</h2>' +
+    '<p class="redup">Hasil placement: kamu perlu lancar membaca hiragana &amp; katakana. Alur belajar N5 terbuka otomatis setelah semua gerbang lulus (Kana Ready).</p>' +
+    '<div class="baris" style="gap:8px;margin-top:10px;flex-wrap:wrap"><span class="lencana ' + (gl('hiragana') === 3 ? 'hijau' : 'ungu') + ' polos">Hiragana ' + gl('hiragana') + '/3 gerbang</span><span class="lencana ' + (gl('katakana') === 3 ? 'hijau' : 'ungu') + ' polos">Katakana ' + gl('katakana') + '/3 gerbang</span></div>' +
+    (pratinjau ? '<p class="kecil" style="margin-top:10px">' + ik('gembok', 'ik-kecil') + ' Tes gerbang terbuka setelah akses lifetime aktif. Baris あ・か tetap bisa dilatih.</p>' : '') + '</div>' +
+    '<div class="tumpuk" style="gap:8px"><a class="tombol hitam besar" href="#/kana?skrip=' + (gl('hiragana') === 3 ? 'katakana' : 'hiragana') + '">' + ik('pena') + 'Buka Kana Studio</a>' + (pratinjau ? '<a class="tombol" href="#/akses">' + ik('gembok') + 'Aktivasi</a>' : '') + '</div></div></div>';
+}
 /* Admin: ringkasan Kana siswa di laci Pengguna (sub-panel opsional) */
 function kanaAdminHtml(st) {
   var nm = { hiragana: 'Hiragana', katakana: 'Katakana' };
-  return '<div class="kartu"><div class="baris rata" style="margin-bottom:8px"><h3>Kana Studio</h3>' + (st.kana_ready ? lencanaKana(st) : st.bantu_baca_ekstra ? '<span class="lencana kuning polos">Bantu baca ekstra</span>' : '<span class="lencana abu polos">' + (st.pernah_tes ? 'Belum lulus' : 'Belum dites') + '</span>') + '</div>' +
+  return '<div class="kartu"><div class="baris rata" style="margin-bottom:8px"><h3>Kana Studio</h3>' + (st.wajib ? '<span class="lencana merah polos">Wajib (hasil placement)</span>' : '') + (st.kana_ready ? lencanaKana(st) : st.bantu_baca_ekstra ? '<span class="lencana kuning polos">Bantu baca ekstra</span>' : '<span class="lencana abu polos">' + (st.pernah_tes ? 'Belum lulus' : 'Belum dites') + '</span>') + '</div>' +
     ['hiragana', 'katakana'].map(function (s) {
       var x = st.skrip[s], g = x.gerbang;
       return '<div class="baris rata kecil" style="padding:6px 0;border-bottom:1px solid var(--garis)"><span><b>' + nm[s] + '</b> · ' + x.dikuasai + ' baris dikuasai</span><span>' + ['G1', 'G2', 'G3'].map(function (k) { var o = g[k]; return '<span class="lencana ' + (o ? (o.status === 'lulus' ? 'hijau' : 'kuning') : 'abu') + ' polos" title="' + k + '">' + k + (o ? ' ' + o.skor + '%' : '') + '</span>'; }).join(' ') + '</span></div>';

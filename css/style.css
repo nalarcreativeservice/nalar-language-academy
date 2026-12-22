@@ -621,11 +621,11 @@ button.kana.bicara, button.kana:focus-visible { background: var(--lavender); out
 .panel-validasi .soal-gambar { margin: 12px 0 0; max-width: 280px; }
 
 /* ---------- v1.4.0: halaman bab tanpa video — ringkasan visual + audio (desain Stitch) */
-.bab-kepala { background: #E3EEF8; border-radius: 26px; padding: 22px 24px; display: grid; gap: 12px; }
+.bab-kepala { background: #E6EEF8; border-radius: 26px; padding: 24px 26px; display: grid; gap: 14px; }
 .bab-kepala .bk-atas { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .bab-kepala h1 { font-size: clamp(22px, 3.2vw, 30px); line-height: 1.25; }
 .bk-chip { display: flex; flex-wrap: wrap; gap: 8px; }
-.bk-chip span { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 999px; background: #fff; font-size: 13.5px; font-weight: 600; }
+.bk-chip span { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 16px; border-radius: 999px; background: #fff; font-size: 14px; font-weight: 500; }
 .bk-progres { display: flex; align-items: center; gap: 12px; }
 .bk-progres .bar { flex: 1; height: 8px; border-radius: 99px; background: rgba(255,255,255,.8); overflow: hidden; }
 .bk-progres .bar i { display: block; height: 100%; background: var(--ink); border-radius: 99px; transition: width .3s; }
@@ -792,3 +792,54 @@ button.kana.bicara, button.kana:focus-visible { background: var(--lavender); out
 .bantu-baca-chip { background: var(--lavender) !important; color: var(--a-ungu2); font-weight: 600; }
 .jalur-i.kana-studio .jalur-k { padding: 0; background: transparent; box-shadow: none; border: 0; }
 .jalur-i.kana-studio .kn-kartu-mini { width: 100%; }
+
+/* ===================== v1.6.0 ===================== */
+/* Kepala bab: chip bertitik warna, pengantar di bawah judul, label progres sesi */
+.bab-kepala .bk-atas { justify-content: space-between; }
+.bab-kepala .bk-atas .chip { background: #fff; color: var(--a-biru); border: 0; font-weight: 600; }
+.bab-kepala .bk-atas > .redup { background: #fff; height: 40px; padding: 0 16px; border-radius: 999px; color: var(--ink2); font-weight: 500; }
+.titik-warna { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--a-biru); flex-shrink: 0; }
+.titik-warna.ungu { background: #6D4AE8; } .titik-warna.hijau { background: #4CC36B; } .titik-warna.biru { background: #2457C5; }
+.bk-pengantar { font-size: 15.5px; line-height: 1.65; color: var(--ink2); margin: 2px 0 0; }
+.bk-pengantar b { color: var(--ink); font-weight: 700; }
+.bk-progres-label { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 4px; font-size: 14px; }
+.bk-progres-label b { font-size: 14px; }
+.bk-progres .bar { height: 10px; background: #fff; }
+.bk-progres .bar i { background: #2457C5; }
+/* Dengar: status memuat saat audio belum tiba */
+.dengar.memuat-audio .lingkar, .speaker.memuat-audio, button.kana.memuat-audio, .tombol.memuat-audio { position: relative; }
+.dengar.memuat-audio .lingkar::after, .speaker.memuat-audio::after, .tombol.memuat-audio::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 3px solid transparent; border-top-color: var(--a-biru); animation: putar-muat .8s linear infinite; }
+.tombol.memuat-audio::after { inset: auto; right: 8px; top: calc(50% - 8px); width: 12px; height: 12px; }
+@keyframes putar-muat { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .dengar.memuat-audio .lingkar::after, .speaker.memuat-audio::after, .tombol.memuat-audio::after { animation-duration: 2.4s; } }
+/* Segera hadir (SSW, JLPT N3/N2) */
+.chip-segera { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: #FFE7C2; color: #8A4B00; font-size: 12px; font-weight: 700; letter-spacing: .01em; }
+.chip-segera.kecil { height: 20px; padding: 0 8px; font-size: 11px; margin-left: 4px; }
+.tujuan.segera { cursor: not-allowed; opacity: .78; }
+.tujuan.segera .chip-segera { position: absolute; top: 30px; right: 30px; }
+.tab-latihan { flex-wrap: wrap; }
+.tab-latihan a.segera { color: var(--muted); }
+.tab-latihan a.segera.aktif { color: var(--ink); }
+.segera-hadir { padding: 40px 24px; display: grid; justify-items: center; }
+/* Aktivasi akses lifetime */
+.aktivasi .logo-bulat { width: 52px; height: 52px; }
+.input-kode { font-size: 22px !important; letter-spacing: .08em; text-transform: uppercase; height: 56px !important; text-align: center; }
+.kode-galat { margin: 0; padding: 10px 12px; border-radius: 12px; background: #FDE8E8; color: #B42318; font-size: 14px; font-weight: 600; }
+.kode-aktif { display: grid; gap: 2px; background: #fff; border-radius: 16px; padding: 14px 16px; }
+.kode-aktif b { font-size: 22px; letter-spacing: .06em; }
+.harga-lifetime { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.harga-lifetime .angka-besar { font-size: 36px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.tabel-kode td { vertical-align: middle; }
+.tabel-kode .mono { font-size: 15px; letter-spacing: .04em; }
+/* Kana wajib dari placement */
+.kn-wajib { background: linear-gradient(135deg, #FFF3E6, #F1ECFF); border: 1px solid #F3D9B8; }
+.kn-wajib .kn-ikon { width: 64px; height: 64px; border-radius: 18px; background: #fff; display: grid; place-items: center; font-size: 24px; font-weight: 700; color: var(--a-ungu2); flex-shrink: 0; }
+/* Pengingat WA opsional */
+.kartu-wa .ik-wa { width: 40px; height: 40px; border-radius: 50%; background: #E3F8EA; color: #16A34A; display: grid; place-items: center; flex-shrink: 0; }
+@media (max-width: 600px) {
+  .bab-kepala { padding: 18px; } .bk-pengantar { font-size: 14.5px; }
+  .tujuan.segera .chip-segera { top: 20px; right: 20px; }
+  .input-kode { font-size: 19px !important; }
+  .harga-lifetime .angka-besar { font-size: 30px; }
+}

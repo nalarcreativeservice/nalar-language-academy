@@ -7,7 +7,7 @@
  * browser, dan uji Node. Semua akses data lewat CC.env (adaptor).
  * ===================================================================== */
 var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
-CC.VERSI = '1.5.0';
+CC.VERSI = '1.6.0';
 CC.TIDAK_TAHU = '?';   /* nilai jawaban untuk tombol "Saya belum tahu" */
 CC.A = CC.A || {};
 CC._m = {};
@@ -70,6 +70,8 @@ CC.SKEMA = {
   LogAktivitas: ['id', 'waktu', 'id_pengguna', 'aksi', 'id_target', 'detail'],
   /* v1.5.0: Kana Studio — satu baris per siswa × skrip × baris kana / gerbang tes */
   ProgresKana: ['id', 'siswa_id', 'skrip', 'kode_baris', 'skor_terbaik', 'status', 'huruf_lemah_json', 'diperbarui_pada'],
+  /* v1.6.0: akses lifetime — 1 kode unik untuk 1 akun (id = kode, mis. NLA-7KQ2-M9XF) */
+  KodeAkses: ['id', 'status', 'batch', 'catatan', 'dibuat_oleh', 'dibuat_pada', 'dipakai_oleh', 'dipakai_pada'],
   Pengaturan_AI: ['id', 'penyedia', 'model', 'urutan_prioritas', 'status_aktif', 'pemakaian_hari_ini', 'batas_harian_catatan', 'jenis_api', 'endpoint', 'tanggal_pemakaian', 'total_berhasil', 'total_gagal', 'rata_ms', 'terakhir_error', 'diperbarui']
 };
 /* Tabel log: hanya ditambah (append), tidak pernah dimuat penuh di jalur respons */
@@ -145,7 +147,11 @@ CC.DEFAULT_SET = {
   TTS_GAYA: 'Bacakan dengan jelas dan natural dalam bahasa Jepang standar, tempo sedang seperti guru bahasa Jepang.',
   CS_AKTIF: '1',
   CS_WA: '',
-  CS_PESAN: 'Halo CS {lembaga}, saya {nama} ({email}). Saya ada kendala di halaman {halaman}: '
+  CS_PESAN: 'Halo CS {lembaga}, saya {nama} ({email}). Saya ada kendala di halaman {halaman}: ',
+  HARGA_LIFETIME: '75000',
+  CARA_BELI: 'Transfer sesuai harga ke rekening di bawah, lalu kirim bukti transfer ke CS lewat WhatsApp. CS mengirim kode akses kamu.',
+  PENGINGAT_TAGIHAN: '0',
+  JALUR_SEGERA: 'N3,N2'
 };
 CC.KET_SET = {
   NAMA_LEMBAGA: 'Nama lembaga di aplikasi, pesan, dan kwitansi',
@@ -177,7 +183,7 @@ CC.KET_SET = {
   AI_KUOTA_GLOBAL: 'Batas panggilan AI seluruh aplikasi per hari',
   AI_GRATIS_SAJA: '1 = hanya model gratis (OpenRouter wajib berakhiran :free)',
   MODE_ANAK: '1 = ada siswa di bawah 18 tahun: Gemini tidak dipakai',
-  MODE_DEMO: 'mode_demo — aktif: semua siswa berakses penuh tanpa pembayaran (tahap testing); nonaktif: akses mengikuti tagihan',
+  MODE_DEMO: 'mode_demo — aktif: semua siswa berakses penuh tanpa kode (tahap testing); nonaktif: akses penuh setelah kode akses dimasukkan',
   JEDA_ULANG_PLACEMENT_JAM: 'jeda_ulang_placement_jam — jeda minimal antarpercobaan placement test (jam)',
   BERHENTI_TIDAK_TAHU: 'Placement berhenti naik di satu kompetensi setelah N kali "Saya belum tahu" berturut-turut',
   MODE_PENDAFTARAN: 'terbuka: siswa baru boleh daftar (sandi atau Google); undangan: hanya akun yang dibuat admin',
@@ -193,9 +199,13 @@ CC.KET_SET = {
   TTS_TERPAKAI: 'Pemakaian Gemini TTS hari ini (diisi otomatis)',
   CS_AKTIF: '1 = tampilkan tombol "Ada kendala? Hubungi CS" di pojok kanan bawah',
   CS_WA: 'Nomor WhatsApp CS (mis. 081234567890)',
-  CS_PESAN: 'Pesan awal WhatsApp ke CS. Penanda: {lembaga} {nama} {email} {halaman}'
+  CS_PESAN: 'Pesan awal WhatsApp ke CS. Penanda: {lembaga} {nama} {email} {halaman}',
+  HARGA_LIFETIME: 'Harga akses lifetime (Rp), tampil di halaman Aktivasi',
+  CARA_BELI: 'Cara membeli kode akses, tampil di halaman Aktivasi',
+  PENGINGAT_TAGIHAN: '1 = kirim pengingat tagihan bulanan lama (H-3, H-0, terlambat). Akses lifetime: biarkan 0',
+  JALUR_SEGERA: 'Tab Latihan yang ditampilkan "Segera hadir" (pisahkan koma, mis. N3,N2). Tulis N2 saja untuk membuka latihan N3, atau - bila semua dibuka'
 };
-CC.SET_PUBLIK = ['NAMA_LEMBAGA', 'AMBANG_LULUS', 'AI_KUOTA_SISWA', 'AI_MODE', 'INFO_REKENING', 'MENIT_HARIAN', 'MODE_DEMO', 'JEDA_ULANG_PLACEMENT_JAM', 'MODE_PENDAFTARAN', 'BATAS_PUTAR_UJIAN', 'BERHENTI_TIDAK_TAHU', 'CS_AKTIF', 'CS_WA', 'CS_PESAN'];
+CC.SET_PUBLIK = ['NAMA_LEMBAGA', 'AMBANG_LULUS', 'AI_KUOTA_SISWA', 'AI_MODE', 'INFO_REKENING', 'MENIT_HARIAN', 'MODE_DEMO', 'JEDA_ULANG_PLACEMENT_JAM', 'MODE_PENDAFTARAN', 'BATAS_PUTAR_UJIAN', 'BERHENTI_TIDAK_TAHU', 'CS_AKTIF', 'CS_WA', 'CS_PESAN', 'HARGA_LIFETIME', 'CARA_BELI', 'JALUR_SEGERA'];
 
 CC.set = function (k) {
   if (!CC._m.set) { var m = {}; CC.env.db.all('Pengaturan').forEach(function (r) { m[r.id] = r.nilai; }); CC._m.set = m; }
@@ -764,7 +774,7 @@ CC.BLOK_PLACEMENT = {
   N4: { kotoba: 2, bunpou: 4, kanji: 2, dokkai: 1, choukai: 1 },
   N3: { kotoba: 2, bunpou: 5, kanji: 1, dokkai: 1, choukai: 1 }
 };
-CC.persenTahap = function (th, sudah) { if (sudah) return 100; var ids = CC.TAHAP.map(function (t) { return t.id; }); return Math.min(95, Math.round(th.filter(function (t) { return ids.indexOf(t) >= 0 && t !== 'kaiwa' && t !== 'remedial'; }).length / 6 * 100)); };
+CC.persenTahap = function (th, sudah) { if (sudah) return 100; var ids = CC.TAHAP.map(function (t) { return t.id; }); return Math.min(95, Math.round(th.filter(function (t) { return ids.indexOf(t) >= 0 && t !== 'kaiwa' && t !== 'remedial' && t !== 'pengantar'; }).length / 5 * 100)); };
 CC.JENIS_SESI = { latihan: 'Latihan bab', remedial: 'Remedial', review: 'Review berkala', retensi: 'Tes retensi', evaluasi: 'Evaluasi bab', bagian: 'Latihan per bagian', simulasi: 'Simulasi ujian', placement: 'Placement test' };
 CC.SESI_DENGAN_KUNCI = { latihan: 1, remedial: 1, review: 1, bagian: 1 };
 /* "Saya belum tahu" hanya di placement & latihan (harian, remedial, review, per bagian) — tidak di evaluasi, retensi, simulasi */
@@ -936,8 +946,8 @@ CC.daftar('siswa.onboarding', { roles: ['siswa', 'admin'], tulis: true, fn: func
   if (tgl && (!CC.u.tgl(tgl) || tgl <= CC.u.hari())) throw CC.tolak('Tanggal ujian harus setelah hari ini.', { tgl_ujian: 'Tanggal tidak valid' });
   if (ctx.u.id !== 'darurat') {
     var pg = CC.ambil('Pengguna', ctx.u.id);
-    if (pg && (p.no_wa !== undefined || !pg.no_wa)) {
-      var wa = CC.u.hp(p.no_wa); if (!wa) throw CC.tolak('Nomor WhatsApp wajib diisi untuk pengingat tagihan.', { no_wa: 'Nomor tidak valid (contoh 0812xxxx)' });
+    if (pg && String(p.no_wa || '').trim()) {                  /* v1.6.0: WhatsApp opsional, bisa diisi nanti di Profil */
+      var wa = CC.u.hp(p.no_wa); if (!wa) throw CC.tolak('Nomor WhatsApp tidak valid. Kosongkan bila ingin diisi nanti di Profil.', { no_wa: 'Nomor tidak valid (contoh 0812xxxx)' });
       CC.ubah('Pengguna', pg.id, { no_wa: wa });
     }
   }
@@ -985,7 +995,7 @@ CC.infoUlangPlacement = function (u) {
 CC.daftar('placement.info', { roles: ['siswa', 'admin'], fn: function (ctx) {
   var u = ctx.u.id === 'darurat' ? CC.uDarurat() : CC.ambil('Pengguna', ctx.u.id), j = CC.jalurSiswa(ctx.u.id);
   return { ulang: CC.infoUlangPlacement(u), sudah: !!(j && j.tgl_placement), riwayat: CC.riwayatPlacement(j).map(function (r) { return { t: r.t, level: r.l, nilai: r.n, tidak_tahu: r.tt || 0, salah: r.s || 0, total: r.q || 0 }; }).reverse(),
-    level_awal: j ? j.level_awal : '', level_kompetensi: j ? CC.u.json(j.level_kompetensi, {}) : {} };
+    level_awal: j ? j.level_awal : '', level_kompetensi: j ? CC.u.json(j.level_kompetensi, {}) : {}, kana: CC.infoKanaPlacement ? CC.infoKanaPlacement(ctx.u.id) : null };
 } });
 CC.daftar('placement.mulai', { roles: ['siswa', 'admin'], fn: function (ctx) {
   var u = ctx.u.id === 'darurat' ? CC.uDarurat() : CC.ambil('Pengguna', ctx.u.id), ul = CC.infoUlangPlacement(u);
@@ -1173,6 +1183,7 @@ CC.daftar('sesi.mulai', { roles: ['siswa', 'admin'], belajar: true, tulis: true,
       var stJ = CC.statusJalur(uid), x = stJ.daftar.filter(function (d) { return d.id === idBab; })[0];
       if (x && (x.st === 'terkunci' || x.st === 'segera')) throw CC.tolak('Bab ini masih terkunci. Selesaikan bab sebelumnya dulu.');
     }
+    if (ctx.u.peran !== 'admin' && CC.wajibKana && CC.wajibKana(uid)) throw CC.galat('KANA_WAJIB', CC.PESAN_KANA_WAJIB);
     var nn = jenis === 'evaluasi' ? CC.setNum('JUMLAH_SOAL_EVALUASI') : jenis === 'retensi' ? CC.setNum('JUMLAH_SOAL_RETENSI') : (p.jumlah || CC.setNum('JUMLAH_SOAL_LATIHAN'));
     hasil = CC.rencanaSoal(uid, { id_bab: idBab, jumlah: nn, mode: jenis === 'latihan' ? 'campur' : 'murni' });
     judul = CC.JENIS_SESI[jenis] + ' · ' + b.judul_bab;
@@ -1368,13 +1379,14 @@ CC.kanaBab = function (id) {
   return out;
 };
 CC.tahapBab = function (b, isi) {
-  var ada = { retensi: !!isi.sebelumnya, pengantar: true, kotoba: isi.kosakata.length > 0 || isi.kana.length > 0 || isi.kanji.length > 0, bunpou: isi.bunpou.length > 0, kaiwa: b.jenis_bab !== 'pelengkap', choukai_dokkai: isi.audio.length > 0 || isi.bacaan.length > 0, evaluasi: true, remedial: true };
+  var ada = { retensi: !!isi.sebelumnya, pengantar: false, kotoba: isi.kosakata.length > 0 || isi.kana.length > 0 || isi.kanji.length > 0, bunpou: isi.bunpou.length > 0, kaiwa: b.jenis_bab !== 'pelengkap', choukai_dokkai: isi.audio.length > 0 || isi.bacaan.length > 0, evaluasi: true, remedial: true };
   return CC.TAHAP.filter(function (t) { return ada[t.id]; });
 };
 CC.daftar('bab.detail', { roles: ['siswa', 'admin'], belajar: true, fn: function (ctx, p) {
   var uid = CC.siswaId(ctx, p), b = CC.petaBab()[p.id_bab]; if (!b) throw CC.galat('NOT_FOUND', 'Bab tidak ditemukan.');
   var stJ = CC.statusJalur(uid), info = stJ.daftar.filter(function (x) { return x.id === b.id; })[0], st = info ? info.st : (b.status_terbit === 'terbit' ? 'sekarang' : 'segera');
   if (ctx.u.peran !== 'admin' && (st === 'terkunci' || st === 'segera')) throw CC.galat('FORBIDDEN', st === 'segera' ? 'Bab ini belum diterbitkan.' : 'Bab ini masih terkunci. Selesaikan bab sebelumnya dulu.');
+  if (ctx.u.peran !== 'admin' && CC.wajibKana && CC.wajibKana(uid)) throw CC.galat('KANA_WAJIB', CC.PESAN_KANA_WAJIB);
   var milik = function (r) { return r.id_bab === b.id && (r.status_validasi === 'terbit' || r.status_validasi === ''); };
   var idx = stJ.daftar.map(function (x) { return x.id; }).indexOf(b.id), sebelumnya = null;
   for (var i = idx - 1; i >= 0; i--) { var d = stJ.daftar[i]; if (d.st === 'dikuasai' || d.st === 'ulang') { sebelumnya = { id: d.id, judul: d.b.judul_bab }; break; } }
@@ -1449,7 +1461,7 @@ CC.daftar('auth.register', { publik: true, tulis: true, fn: function (ctx, p) {
   var nama = CC.u.teks(p.nama, 80), email = CC.u.email(p.email), wa = CC.u.hp(p.no_wa), sandi = String(p.sandi || ''), f = {};
   if (nama.length < 2) f.nama = 'Nama wajib diisi';
   if (!email) f.email = 'Email tidak valid';
-  if (!wa) f.no_wa = 'Nomor WhatsApp tidak valid (contoh 0812xxxx)';
+  if (String(p.no_wa || '').trim() && !wa) f.no_wa = 'Nomor WhatsApp tidak valid (contoh 0812xxxx)';   /* v1.6.0: opsional */
   if (sandi.length < 8) f.sandi = 'Minimal 8 karakter';
   if (Object.keys(f).length) throw CC.tolak('Periksa kembali isian Anda.', f);
   /* satu email satu akun: tidak pernah membuat baris kedua */
@@ -1458,7 +1470,7 @@ CC.daftar('auth.register', { publik: true, tulis: true, fn: function (ctx, p) {
   if (batas > 0 && CC.cari('Pengguna', function (u) { return String(u.tgl_daftar).indexOf(hari) === 0 && u.metode_login === 'sandi' && u.email_terverifikasi === 'tidak'; }).length >= batas)
     throw CC.galat('RATE_LIMIT', 'Kuota pendaftaran hari ini sudah penuh. Coba lagi besok, atau masuk dengan Google.');
   var salt = CC.env.acak(16), now = CC.u.waktu();
-  var u = CC.tambah('Pengguna', { id: CC.id('USR'), nama: nama, email: email, no_wa: wa, peran: 'siswa', status: 'aktif', tgl_daftar: now, hash_sandi: CC.env.hashSandi(sandi, salt), salt: salt, kontak_wali: CC.u.teks(p.kontak_wali, 120), email_terverifikasi: 'tidak', status_akses: 'placement_saja', metode_login: 'sandi' });
+  var u = CC.tambah('Pengguna', { id: CC.id('USR'), nama: nama, email: email, no_wa: wa || '', peran: 'siswa', status: 'aktif', tgl_daftar: now, hash_sandi: CC.env.hashSandi(sandi, salt), salt: salt, kontak_wali: CC.u.teks(p.kontak_wali, 120), email_terverifikasi: 'tidak', status_akses: 'placement_saja', metode_login: 'sandi' });
   return CC.pesanVerifikasi(email, CC.kirimVerifikasi(u));
 } });
 
@@ -1623,11 +1635,11 @@ CC.daftar('auth.boot', { roles: ['siswa', 'admin'], fn: function (ctx) {
     var j = CC.jalurSiswa(u.id), tg = CC.cari('Tagihan', function (t) { return t.id_siswa === u.id && (t.status === 'terbit' || t.status === 'menunggu_verifikasi'); });
     var telat = tg.filter(function (t) { return t.status === 'terbit' && t.jatuh_tempo && t.jatuh_tempo < hari; }).length;
     var due = CC.logSiswa(u.id).filter(function (r) { return r.status !== 'selesai' && r.tgl_ulang_berikutnya <= hari; }).length;
-    out.siswa = { akses: CC.aksesSiswa(u), ulang_placement: CC.infoUlangPlacement(u), lengkapi_profil: !u.no_wa, onboarding: !!j && !!u.no_wa, placement: !!(j && j.tgl_placement), level: CC.lv(j ? j.level_saat_ini : ''), target: j ? j.target_ujian : '', target_label: j ? CC.TARGET[j.target_ujian] : '', target_harian: j ? CC.u.num(j.target_harian) : 0, tagihan_aktif: tg.filter(function (t) { return t.status === 'terbit'; }).length, tagihan_terlambat: telat, review_hari_ini: due };
-    if (telat) out.notif.push({ jenis: 'bahaya', judul: telat + ' tagihan terlambat', teks: 'Segera lakukan pembayaran dan unggah bukti.', href: '#/tagihan' });
+    out.siswa = { akses: CC.aksesSiswa(u), ulang_placement: CC.infoUlangPlacement(u), lengkapi_profil: !u.no_wa, onboarding: !!j, placement: !!(j && j.tgl_placement), level: CC.lv(j ? j.level_saat_ini : ''), target: j ? j.target_ujian : '', target_label: j ? CC.TARGET[j.target_ujian] : '', target_harian: j ? CC.u.num(j.target_harian) : 0, tagihan_aktif: tg.filter(function (t) { return t.status === 'terbit'; }).length, tagihan_terlambat: telat, review_hari_ini: due };
+    if (telat && String(CC.set('PENGINGAT_TAGIHAN')) === '1') out.notif.push({ jenis: 'bahaya', judul: telat + ' tagihan terlambat', teks: 'Segera lakukan pembayaran dan unggah bukti.', href: '#/tagihan' });
     if (due) out.notif.push({ jenis: 'info', judul: due + ' soal siap direview', teks: 'Jadwal spaced repetition hari ini.', href: '#/latihan' });
     if (j && !j.tgl_placement) out.notif.push({ jenis: 'info', judul: 'Placement test belum dikerjakan', teks: 'Kerjakan agar jalur belajar sesuai kemampuan.', href: '#/placement' });
-    if (out.siswa.akses.status !== 'penuh') out.notif.unshift({ jenis: 'peringatan', judul: 'Akses penuh belum aktif', teks: CC.PESAN_TERKUNCI + ' Placement test, tagihan, dan profil tetap terbuka.', href: '#/tagihan' });
+    if (out.siswa.akses.status !== 'penuh') out.notif.unshift({ jenis: 'peringatan', judul: 'Akses penuh belum aktif', teks: 'Masukkan kode akses lifetime di menu Aktivasi. Placement test dan profil tetap terbuka.', href: '#/akses' });
   } else {
     var grup = {}; CC.cari('Pembayaran', function (x) { return x.status_verifikasi === 'menunggu'; }).forEach(function (x) { grup[x.grup_bayar] = 1; });
     var nv = Object.keys(grup).length, ns = CC.cari('BankSoal', function (q) { return q.status === 'menunggu_validasi'; }).length;
@@ -1644,7 +1656,7 @@ CC.daftar('auth.profil', { roles: ['siswa', 'admin'], tulis: true, fn: function 
   var u = CC.ambil('Pengguna', ctx.u.id); if (!u) throw CC.galat('AUTH_REQUIRED', 'Akun tidak ditemukan.');
   var patch = {}, f = {};
   if (p.nama !== undefined) { patch.nama = CC.u.teks(p.nama, 80); if (patch.nama.length < 2) f.nama = 'Nama wajib diisi'; }
-  if (p.no_wa !== undefined) { patch.no_wa = CC.u.hp(p.no_wa); if (!patch.no_wa) f.no_wa = 'Nomor tidak valid'; }
+  if (p.no_wa !== undefined) { patch.no_wa = String(p.no_wa || '').trim() ? CC.u.hp(p.no_wa) : ''; if (String(p.no_wa || '').trim() && !patch.no_wa) f.no_wa = 'Nomor tidak valid'; }
   if (p.kontak_wali !== undefined) patch.kontak_wali = CC.u.teks(p.kontak_wali, 120);
   if (p.sandi_baru) {
     if (!CC.env.samaAman(CC.env.hashSandi(String(p.sandi_lama || ''), u.salt), u.hash_sandi)) f.sandi_lama = 'Sandi lama salah';
@@ -1785,6 +1797,7 @@ CC.daftar('admin.siswa.hapus', { roles: ['admin'], tulis: true, fn: function (ct
  * Logika_Akses — status akses siswa (placement_saja / penuh), Mode Demo,
  * penegakan "akses_terkunci" di backend, sinkron harian dengan tagihan,
  * dan ubah akses manual oleh admin (tercatat di LogAktivitas). PRD 5.17.
+ * v1.6.0: akses lifetime lewat kode unik (1 kode = 1 akun, sekali pakai, tanpa langganan).
  * ===================================================================== */
 var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
 CC.A = CC.A || {}; CC.daftar = CC.daftar || function (n, d) { CC.A[n] = d; };
@@ -1800,6 +1813,7 @@ CC.tunggakanSiswa = function (uid) {
 CC.aksesResmi = function (u) {
   if (!u || u.peran !== 'siswa') return { status: 'penuh', alasan: 'admin' };
   if (u.akses_manual === 'penuh' || u.akses_manual === 'placement_saja') return { status: u.akses_manual, alasan: 'manual' };
+  if (CC.kodeSiswa(u.id)) return { status: 'penuh', alasan: 'kode' };          /* v1.6.0: kode lifetime mengalahkan tagihan lama */
   var tg = CC.tunggakanSiswa(u.id);
   if (tg.length) return { status: 'placement_saja', alasan: 'tunggakan', tunggakan: tg.length };
   if (u.status_akses === 'penuh') return { status: 'penuh', alasan: 'lunas' };
@@ -1820,10 +1834,10 @@ CC.aksesSiswa = function (uOrId) {
   CC._m[key] = out;
   return out;
 };
-CC.PESAN_TERKUNCI = 'Akses penuh aktif setelah pembayaran.';
+CC.PESAN_TERKUNCI = 'Akses penuh aktif setelah kode akses dimasukkan.';
 CC.cekAkses = function (uid) {
   var a = CC.aksesSiswa(uid);
-  if (a.status !== 'penuh') throw CC.galat('akses_terkunci', CC.PESAN_TERKUNCI + (a.alasan === 'tunggakan' ? ' Ada tagihan yang lewat jatuh tempo.' : ''), { alasan: a.alasan });
+  if (a.status !== 'penuh') throw CC.galat('akses_terkunci', CC.PESAN_TERKUNCI + ' Buka menu Aktivasi.', { alasan: a.alasan });
   return a;
 };
 
@@ -1861,6 +1875,107 @@ CC.daftar('admin.log.list', { roles: ['admin'], fn: function (ctx, p) {
   return CC.env.db.tail('LogAktivitas', 300).filter(function (r) { return !p.aksi || String(r.aksi).indexOf(p.aksi) === 0; }).reverse().map(function (r) {
     return { waktu: r.waktu, oleh: r.id_pengguna === 'sistem' ? 'Sistem' : (nama[r.id_pengguna] || r.id_pengguna), aksi: r.aksi, target: nama[r.id_target] || r.id_target, detail: CC.u.json(r.detail, r.detail) };
   });
+} });
+
+
+/* =====================================================================
+ * v1.6.0 — Kode akses lifetime
+ * - Admin membuat kode sekaligus (1–500) lalu mengirimkannya ke pembeli. Tidak ada tagihan bulanan,
+ *   verifikasi bukti, atau pengingat.
+ * - Siswa memasukkan kode di menu Aktivasi: kode langsung terkunci ke akun itu (sekali pakai) dan
+ *   akses penuh aktif selamanya.
+ * - Salah memasukkan kode 5× → input dikunci 15 menit (melindungi dari tebak-tebakan).
+ * ===================================================================== */
+CC.HURUF_KODE = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';        /* tanpa 0/O/1/I agar tidak tertukar */
+CC.KODE_BATAS_SALAH = 5; CC.KODE_KUNCI_DETIK = 900;
+CC.normalKode = function (v) {
+  var s = String(v || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+  if (s.indexOf('NLA') === 0) s = s.slice(3);
+  s = s.replace(/O/g, '0').replace(/I/g, '1');
+  return s.length === 8 ? 'NLA-' + s.slice(0, 4) + '-' + s.slice(4) : '';
+};
+CC.petaKodeSiswa = function () {
+  if (!CC._m.kodeSiswa) { var m = {}; CC.semua('KodeAkses').forEach(function (k) { if (k.status === 'dipakai' && k.dipakai_oleh) m[k.dipakai_oleh] = k; }); CC._m.kodeSiswa = m; }
+  return CC._m.kodeSiswa;
+};
+CC.kodeSiswa = function (uid) { try { return CC.petaKodeSiswa()[uid] || null; } catch (e) { return null; } };
+CC.buatKode = function (ada) {
+  for (var coba = 0; coba < 50; coba++) {
+    var acak = String(CC.env.acak(40)).toUpperCase(), s = '';
+    for (var i = 0; i < acak.length && s.length < 8; i++) if (CC.HURUF_KODE.indexOf(acak.charAt(i)) >= 0) s += acak.charAt(i);
+    if (s.length < 8) continue;
+    var kode = 'NLA-' + s.slice(0, 4) + '-' + s.slice(4);
+    if (!ada[kode]) { ada[kode] = 1; return kode; }
+  }
+  throw CC.tolak('Gagal membuat kode unik. Coba lagi.');
+};
+CC.hargaLifetime = function () { return CC.u.num(CC.set('HARGA_LIFETIME'), 75000); };
+
+/* Siswa: status aktivasi + cara membeli */
+CC.daftar('aktivasi.data', { roles: ['siswa'], fn: function (ctx) {
+  var u = CC.ambil('Pengguna', ctx.u.id), a = CC.aksesSiswa(u), k = CC.kodeSiswa(ctx.u.id);
+  var lama = CC.cari('Tagihan', function (t) { return t.id_siswa === ctx.u.id; }).length;
+  return {
+    akses: a, kode: k ? { kode: k.id, dipakai_pada: k.dipakai_pada } : null, harga: CC.hargaLifetime(),
+    cara_beli: CC.set('CARA_BELI'), rekening: CC.set('INFO_REKENING'), cs_wa: CC.set('CS_WA'), tagihan_lama: lama
+  };
+} });
+/* Siswa: tukar kode. Sekali pakai; kode yang sama dimasukkan lagi oleh pemiliknya tetap berhasil. */
+CC.daftar('akses.tukarKode', { roles: ['siswa'], tulis: true, fn: function (ctx, p) {
+  var uid = ctx.u.id, kc = 'kodegagal_' + uid, cat = {};
+  try { cat = JSON.parse(CC.env.cache.get(kc) || '{}') || {}; } catch (e) { cat = {}; }
+  var kini = CC.env.now().getTime();
+  if (cat.sampai && cat.sampai > kini) throw CC.galat('TERKUNCI', 'Terlalu banyak kode salah. Coba lagi dalam ' + Math.ceil((cat.sampai - kini) / 60000) + ' menit.');
+  var kode = CC.normalKode(p.kode);
+  var r = kode ? CC.ambil('KodeAkses', kode) : null;
+  if (r && r.status === 'dipakai' && r.dipakai_oleh === uid) return { akses: CC.aksesSiswa(uid), kode: r.id, baru: false };
+  if (!r || r.status !== 'tersedia') {
+    cat.n = (cat.n || 0) + 1;
+    if (cat.n >= CC.KODE_BATAS_SALAH) { cat = { n: 0, sampai: kini + CC.KODE_KUNCI_DETIK * 1000 }; }
+    CC.env.cache.put(kc, JSON.stringify(cat), CC.KODE_KUNCI_DETIK);
+    var sisa = CC.KODE_BATAS_SALAH - (cat.n || 0);
+    throw CC.tolak(!kode ? 'Format kode tidak dikenali. Contoh: NLA-7KQ2-M9XF.' : 'Kode tidak ditemukan atau sudah dipakai.' + (cat.sampai ? ' Input dikunci 15 menit.' : sisa <= 2 ? ' Sisa ' + sisa + '× percobaan.' : ''), { kode: 'Periksa lagi kodenya' });
+  }
+  var lain = CC.kodeSiswa(uid);
+  if (lain) return { akses: CC.aksesSiswa(uid), kode: lain.id, baru: false, catatan: 'Akun ini sudah aktif lifetime. Kode baru tidak dipakai.' };
+  var now = CC.u.waktu();
+  CC.ubah('KodeAkses', kode, { status: 'dipakai', dipakai_oleh: uid, dipakai_pada: now });
+  var u = CC.ambil('Pengguna', uid);
+  if (u) CC.ubah('Pengguna', uid, { status_akses: 'penuh' });
+  CC.catat(uid, 'akses.kode', uid, { kode: kode });
+  CC.env.cache.put(kc, '{}', 60);
+  CC._m = {};
+  return { akses: CC.aksesSiswa(uid), kode: kode, baru: true };
+} });
+
+/* Admin: daftar, buat, batalkan */
+CC.daftar('admin.kode.list', { roles: ['admin'], fn: function (ctx, p) {
+  var nama = {}; CC.semua('Pengguna').forEach(function (u) { nama[u.id] = u.nama + (u.email ? ' · ' + u.email : ''); });
+  var semua = CC.semua('KodeAkses'), st = p.status || '';
+  var q = String(p.q || '').toLowerCase();
+  var rows = semua.filter(function (k) { return (!st || k.status === st) && (!q || (k.id + ' ' + (k.catatan || '') + ' ' + (k.batch || '') + ' ' + (nama[k.dipakai_oleh] || '')).toLowerCase().indexOf(q) >= 0); })
+    .sort(function (a, b) { return String(b.dibuat_pada).localeCompare(String(a.dibuat_pada)) || String(a.id).localeCompare(String(b.id)); });
+  var hitung = { tersedia: 0, dipakai: 0, dibatalkan: 0 }; semua.forEach(function (k) { hitung[k.status] = (hitung[k.status] || 0) + 1; });
+  return {
+    hitung: hitung, total: semua.length, harga: CC.hargaLifetime(),
+    kode: rows.slice(0, 1000).map(function (k) { return { kode: k.id, status: k.status, batch: k.batch, catatan: k.catatan, dibuat: k.dibuat_pada, siswa: k.dipakai_oleh ? (nama[k.dipakai_oleh] || k.dipakai_oleh) : '', id_siswa: k.dipakai_oleh || '', dipakai: k.dipakai_pada }; })
+  };
+} });
+CC.daftar('admin.kode.buat', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var n = Math.round(CC.u.num(p.jumlah, 0)); if (!(n >= 1 && n <= 500)) throw CC.tolak('Jumlah kode 1–500 sekali buat.', { jumlah: '1–500' });
+  var ada = {}; CC.semua('KodeAkses').forEach(function (k) { ada[k.id] = 1; });
+  var now = CC.u.waktu(), batch = 'B' + now.replace(/\D/g, '').slice(2, 12), catatan = CC.u.teks(p.catatan, 120), baru = [];
+  for (var i = 0; i < n; i++) baru.push({ id: CC.buatKode(ada), status: 'tersedia', batch: batch, catatan: catatan, dibuat_oleh: ctx.u.id, dibuat_pada: now, dipakai_oleh: '', dipakai_pada: '' });
+  CC.tambahBanyak('KodeAkses', baru);
+  CC.catat(ctx.u.id, 'kode.buat', batch, { jumlah: n, catatan: catatan });
+  return { batch: batch, kode: baru.map(function (k) { return k.id; }) };
+} });
+CC.daftar('admin.kode.batal', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var k = CC.ambil('KodeAkses', CC.normalKode(p.kode)); if (!k) throw CC.tolak('Kode tidak ditemukan.');
+  if (k.status !== 'tersedia') throw CC.tolak('Hanya kode yang belum dipakai yang bisa dibatalkan.');
+  CC.ubah('KodeAkses', k.id, { status: 'dibatalkan' });
+  CC.catat(ctx.u.id, 'kode.batal', k.id, {});
+  return { kode: k.id, status: 'dibatalkan' };
 } });
 
 /* =====================================================================
@@ -2814,12 +2929,14 @@ CC.daftar('pengingat.pratinjau', { roles: ['admin'], fn: function () {
   var ada = {}; CC.semua('Notifikasi').forEach(function (r) { if (r.kunci) ada[r.kunci] = 1; });
   return CC.rencanaPengingat().map(function (x) { return { nama: x.u.nama, tagihan: x.t.nama_tagihan, jumlah: CC.u.num(x.t.jumlah), jatuh_tempo: x.t.jatuh_tempo, jenis: x.jenis, sudah: CC.setDaftar('KANAL_NOTIF').every(function (k) { return ada[x.kunci + '|' + k]; }), pesan: CC.pesanPengingat(x) }; });
 } });
-CC.jalankanPengingat = function () {
+CC.jalankanPengingat = function (paksa) {
+  /* v1.6.0: akses lifetime — pengingat tagihan bulanan lama mati kecuali PENGINGAT_TAGIHAN = 1 */
+  if (!paksa && String(CC.set('PENGINGAT_TAGIHAN')) !== '1') return { diantrekan: 0, nonaktif: true };
   var n = 0;
   CC.rencanaPengingat().forEach(function (x) { n += CC.antreNotif({ id_siswa: x.u.id, jenis: x.jenis, kunci: x.kunci, subjek: 'Pengingat tagihan — ' + CC.set('NAMA_LEMBAGA'), pesan: CC.pesanPengingat(x) }); });
   return { diantrekan: n };
 };
-CC.daftar('pengingat.jalankan', { roles: ['admin'], tulis: true, fn: function () { return CC.jalankanPengingat(); } });
+CC.daftar('pengingat.jalankan', { roles: ['admin'], tulis: true, fn: function () { return CC.jalankanPengingat(true); } });
 
 /* =====================================================================
  * Logika_Admin — ringkasan admin, kurikulum & konten, bank soal dan
@@ -2850,6 +2967,7 @@ CC.daftar('admin.ringkas', { roles: ['admin'], fn: function () {
   return {
     siswa: { total: siswa.length, aktif: siswa.filter(function (u) { return u.status === 'aktif'; }).length, aktif7: aktif7, per_level: lvl },
     keuangan: { lunas_bulan_ini: lunasBulan, tunggakan: tunggakan, terlambat: nTelat, verifikasi: Object.keys(grup).length },
+    kode: (function () { var o = { tersedia: 0, dipakai: 0, bulan_ini: 0 }, bln = CC.u.hari().slice(0, 7); CC.semua('KodeAkses').forEach(function (k) { if (k.status === 'tersedia') o.tersedia++; if (k.status === 'dipakai') { o.dipakai++; if (String(k.dipakai_pada).indexOf(bln) === 0) o.bulan_ini++; } }); o.harga = CC.hargaLifetime ? CC.hargaLifetime() : 0; return o; })(),
     soal: { terbit: soal.filter(function (q) { return q.status === 'terbit'; }).length, menunggu: soal.filter(function (q) { return q.status === 'menunggu_validasi'; }).length, draf: soal.filter(function (q) { return q.status === 'draf'; }).length, per_level: perLevel },
     ai: { live: g.total, cache: g.cache, kuota_global: CC.setNum('AI_KUOTA_GLOBAL'), mode: CC.set('AI_MODE') },
     kurikulum: { terbit: CC.cari('Kurikulum', function (b) { return b.status_terbit === 'terbit'; }).length, total: CC.semua('Kurikulum').length },
@@ -3106,7 +3224,8 @@ CC.daftar('admin.siswa.detail', { roles: ['admin'], fn: function (ctx, p) {
     bab: stJ.daftar.map(function (x) { return { id: x.id, judul: x.b.judul_bab, level: x.b.level, st: x.st }; }),
     profil: Object.keys(profil).map(function (k) { return { k: k, label: CC.LABEL_KOMP[k], skor: profil[k].skor, tingkat: profil[k].tingkat, jumlah: profil[k].jumlah }; }),
     statistik: { sesi: s.total_sesi, soal: s.total_soal, akurasi: s.total_soal ? Math.round(s.total_benar / s.total_soal * 100) : 0, menit: s.total_menit, streak: s.streak, aktif: s.aktif },
-    tagihan: CC.cari('Tagihan', function (t) { return t.id_siswa === u.id && t.status !== 'batal'; }).map(function (t) { return CC.tagihanKlien(t); })
+    tagihan: CC.cari('Tagihan', function (t) { return t.id_siswa === u.id && t.status !== 'batal'; }).map(function (t) { return CC.tagihanKlien(t); }),
+    kode: (function () { var k = CC.kodeSiswa ? CC.kodeSiswa(u.id) : null; return k ? { kode: k.id, dipakai_pada: k.dipakai_pada } : null; })()
   };
 } });
 CC.daftar('admin.jalur.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
@@ -3469,6 +3588,23 @@ CC.daftar('audio.berkas', { roles: ['siswa', 'admin'], fn: function (ctx, p) {
   if (!CC.env.bacaBerkas) throw CC.tolak('Pemutaran lewat server tidak tersedia.');
   var r = CC.env.bacaBerkas(id);
   return { mime: r.mime || 'audio/wav', data: r.data };
+} });
+/* v1.6.0: ambil beberapa audio sekaligus (prefetch tombol Dengar) — satu panggilan untuk ≤ 8 berkas,
+ * dibatasi ±4 MB per balasan; sisanya dikembalikan di 'nanti' agar klien memintanya lagi. */
+CC.daftar('audio.paket', { roles: ['siswa', 'admin'], fn: function (ctx, p) {
+  var ids = (Array.isArray(p.ids) ? p.ids : []).map(function (x) { return String(x || '').trim(); }).filter(function (x, i, a) { return /^[-\w]{6,}$/.test(x) && a.indexOf(x) === i; }).slice(0, 8);
+  if (!CC.env.bacaBerkas) throw CC.tolak('Pemutaran lewat server tidak tersedia.');
+  var peta = {}; CC.semua('Audio').forEach(function (a) { var d = CC.idDrive(a.tautan_drive); if (d) peta[d] = a; });
+  var admin = ctx.u.peran === 'admin', berkas = {}, gagal = {}, nanti = [], ukuran = 0;
+  ids.forEach(function (id) {
+    if (ukuran > 4000000) { nanti.push(id); return; }
+    var au = peta[id];
+    if (!au) { gagal[id] = 'Audio tidak ditemukan.'; return; }
+    if (!admin && !CC.audioSiap(au)) { gagal[id] = 'Audio ini belum lulus uji.'; return; }
+    try { var r = CC.env.bacaBerkas(id); berkas[id] = { mime: r.mime || 'audio/wav', data: r.data }; ukuran += String(r.data || '').length; }
+    catch (e) { gagal[id] = 'Berkas audio tidak dapat dibaca.'; }
+  });
+  return { berkas: berkas, gagal: gagal, nanti: nanti };
 } });
 
 /* =====================================================================
@@ -4272,6 +4408,7 @@ CC.daftar('kana.status', { roles: ['siswa', 'admin'], fn: function (ctx, p) {
   st.baris_terbuka = ak.baris;
   st.alasan_akses = ak.alasan;
   st.audio = CC.audioKana();
+  st.wajib = CC.wajibKana(uid);
   st.versi = CC.VERSI;
   return st;
 } });
@@ -4330,6 +4467,79 @@ CC.daftar('kana.simpanSesi', { roles: ['siswa', 'admin'], tulis: true, fn: funct
   var st = CC.statusKana(uid);
   res.kana_ready = st.kana_ready; res.bantu_baca_ekstra = st.bantu_baca_ekstra;
   if (res.kana_ready && jenis === 'tes' && res.lulus && res.gerbang === 'G3') res.baru_ready = true;
+  if (res.kana_ready) CC.tandaiCekKana(uid, 'lulus');
+  res.wajib = CC.wajibKana(uid);
+  return res;
+} });
+
+/* ---------- v1.6.0: cek Hiragana & Katakana di awal placement
+ * Urutan: G1 hiragana → G1 katakana → G2 hiragana → G2 katakana → G3 hiragana → G3 katakana (5 soal per gerbang).
+ * Lulus semua → Kana Ready, placement lanjut ke N5 seperti biasa.
+ * Ada yang belum lulus → baris ProgresKana '<uid>|placement|CEK' berstatus 'wajib': alur belajar N5 terkunci
+ * sampai semua gerbang lulus di Kana Studio. Gerbang yang sudah lulus di placement tetap tercatat lulus. */
+CC.KANA_PL_SOAL = 5;
+CC.KANA_PL_URUT = [['hiragana', 'G1'], ['katakana', 'G1'], ['hiragana', 'G2'], ['katakana', 'G2'], ['hiragana', 'G3'], ['katakana', 'G3']];
+CC.PESAN_KANA_WAJIB = 'Selesaikan Kana Studio dulu: lulus Gerbang 1–3 hiragana dan katakana. Setelah Kana Ready, alur belajar N5 terbuka.';
+CC.idCekKana = function (uid) { return uid + '|placement|CEK'; };
+CC.tandaiCekKana = function (uid, status) {
+  var id = CC.idCekKana(uid), lama = CC.ambil('ProgresKana', id);
+  if (!lama || lama.status === status) return;
+  CC.ubah('ProgresKana', id, { status: status, diperbarui_pada: CC.u.waktu() });
+};
+CC.wajibKana = function (uid) {
+  var r = CC.ambil('ProgresKana', CC.idCekKana(uid));
+  return !!(r && r.status === 'wajib' && !CC.statusKana(uid).kana_ready);
+};
+CC.infoKanaPlacement = function (uid) {
+  var st = CC.statusKana(uid), g = {};
+  CC.KANA_SKRIP.forEach(function (s) { g[s] = {}; CC.KANA_GERBANG.forEach(function (k) { var x = st.skrip[s].gerbang[k]; g[s][k] = x ? x.status : ''; }); });
+  return { ready: st.kana_ready, gerbang: g, wajib: CC.wajibKana(uid), soal_per_gerbang: CC.KANA_PL_SOAL, urut: CC.KANA_PL_URUT, ambang: CC.KANA_AMBANG, lemah: st.lemah };
+};
+CC.daftar('placement.kana', { roles: ['siswa', 'admin'], tulis: true, fn: function (ctx, p) {
+  var uid = ctx.u.id, kini = CC.u.waktu(), daftar = Array.isArray(p.hasil) ? p.hasil.slice(0, 6) : [];
+  if (!daftar.length) throw CC.tolak('Belum ada jawaban cek kana.');
+  var gNow = CC.statusKana(uid).skrip, lulusLokal = {}, ringkas = [], total = 0, benarTot = 0, ttTot = 0;
+  CC.KANA_SKRIP.forEach(function (s) { lulusLokal[s] = {}; CC.KANA_GERBANG.forEach(function (k) { lulusLokal[s][k] = !!(gNow[s].gerbang[k] && gNow[s].gerbang[k].status === 'lulus'); }); });
+  daftar.forEach(function (h) {
+    var skrip = String(h.skrip || ''), kodeG = 'G' + CC.u.num(h.gerbang);
+    if (CC.KANA_SKRIP.indexOf(skrip) < 0 || !CC.KANA_AMBANG[kodeG]) throw CC.tolak('Gerbang kana tidak dikenal.');
+    var i = CC.KANA_GERBANG.indexOf(kodeG); if (i > 0 && !lulusLokal[skrip][CC.KANA_GERBANG[i - 1]]) throw CC.tolak('Urutan gerbang tidak valid.');
+    var soal = Math.round(CC.u.num(h.soal)), benar = Math.round(CC.u.num(h.benar)), tt = Math.round(CC.u.num(h.tidak_tahu));
+    if (!(soal >= 1 && soal <= 20) || benar < 0 || benar > soal || tt < 0 || benar + tt > soal) throw CC.tolak('Ringkasan cek kana tidak valid.');
+    /* gerbang dihentikan lebih awal bila sudah pasti tidak lulus: nilai dihitung dari jumlah soal penuh */
+    var penuh = Math.max(soal, CC.KANA_PL_SOAL), skor = Math.round(benar / penuh * 100), ambang = CC.KANA_AMBANG[kodeG], lulus = skor >= ambang;
+    var lemah = {}; var hf = h.huruf && typeof h.huruf === 'object' ? h.huruf : {};
+    Object.keys(hf).slice(0, 40).forEach(function (x) { var v = hf[x]; if (CC.skripHuruf(x) === skrip && Array.isArray(v) && (CC.u.num(v[1]) + CC.u.num(v[2])) > 0) lemah[x] = Math.min(9, CC.u.num(v[1]) + CC.u.num(v[2])); });
+    var idG = CC.idProgresKana(uid, skrip, kodeG), lama = CC.ambil('ProgresKana', idG), sudah = !!(lama && lama.status === 'lulus');
+    CC.simpanBaris('ProgresKana', idG, { siswa_id: uid, skrip: skrip, kode_baris: kodeG, skor_terbaik: Math.max(skor, CC.u.num(lama && lama.skor_terbaik)), status: lulus || sudah ? 'lulus' : 'belum_lulus', huruf_lemah_json: JSON.stringify(lemah), diperbarui_pada: kini });
+    if (lulus || sudah) lulusLokal[skrip][kodeG] = true;
+    /* huruf yang salah/belum tahu → daftar huruf lemah per baris (dipakai Kana Studio untuk latihan berbobot) */
+    Object.keys(lemah).forEach(function (x) {
+      var b = CC.barisKana(x); if (!b) return;
+      var idB = CC.idProgresKana(uid, skrip, b), lb = CC.ambil('ProgresKana', idB), lm = CC.u.json(lb && lb.huruf_lemah_json, {}) || {};
+      lm[x] = Math.min(9, (lm[x] || 0) + lemah[x]);
+      CC.simpanBaris('ProgresKana', idB, { siswa_id: uid, skrip: skrip, kode_baris: b, skor_terbaik: CC.u.num(lb && lb.skor_terbaik), status: (lb && lb.status) || 'latihan', huruf_lemah_json: JSON.stringify(lm), diperbarui_pada: kini });
+    });
+    total += penuh; benarTot += benar; ttTot += tt;
+    ringkas.push({ skrip: skrip, gerbang: kodeG, skor: skor, ambang: ambang, lulus: lulus || sudah });
+  });
+  var st = CC.statusKana(uid), idC = CC.idCekKana(uid), nilai = total ? Math.round(benarTot / total * 100) : 0;
+  CC.simpanBaris('ProgresKana', idC, { siswa_id: uid, skrip: 'placement', kode_baris: 'CEK', skor_terbaik: nilai, status: st.kana_ready ? 'lulus' : 'wajib', huruf_lemah_json: '{}', diperbarui_pada: kini });
+  var res = { lulus: st.kana_ready, kana_ready: st.kana_ready, wajib: !st.kana_ready, gerbang: ringkas, nilai: nilai, lemah: st.lemah.slice(0, 8) };
+  if (st.kana_ready) return res;
+  /* belum lulus: placement selesai di sini dengan level N5 dari bab pertama (tanpa blok soal N5) */
+  var jLama = CC.jalurSiswa(uid), riw = CC.riwayatPlacement(jLama);
+  riw.push({ t: kini, l: 'N5', n: nilai, tt: ttTot, s: total - benarTot - ttTot, q: total, kana: 1, ids: [] });
+  var j = CC.perbaruiJalur(uid, { level_awal: 'N5', lewat: [], tgl_placement: CC.u.hari(), level_kompetensi: JSON.stringify({ hiragana: 'N5', katakana: 'N5' }), riwayat_placement: JSON.stringify(riw.slice(-5)) });
+  ['hiragana', 'katakana'].forEach(function (k) {
+    var r = ringkas.filter(function (x) { return x.skrip === k; }), sk = r.length ? Math.round(r.reduce(function (a, b) { return a + b.skor; }, 0) / r.length) : 0;
+    CC.simpanBaris('ProfilKemampuan', uid + '|' + k, { id_siswa: uid, kompetensi: k, skor: sk, jumlah_data: CC.KANA_PL_SOAL * Math.max(1, r.length), tingkat: 1, beruntun_benar: 0, beruntun_salah: 0, tgl_update: kini });
+  });
+  if (uid !== 'darurat' && CC.ambil('Pengguna', uid)) CC.ubah('Pengguna', uid, { tgl_placement_terakhir: kini });
+  CC.tambah('Ujian', { id: CC.id('UJN'), id_siswa: uid, jenis: 'placement', target: j.target_ujian, tgl_mulai: kini, tgl_selesai: kini, nilai: nilai, mode: 'mandiri', jumlah_soal: total, benar: benarTot, hasil_bagian: JSON.stringify({ kana: ringkas }), level_hasil: 'Kana', durasi_detik: '', tidak_tahu: ttTot });
+  var stJ = CC.statusJalur(uid, j);
+  res.level_awal = 'N5'; res.bab_awal = stJ.sekarang ? CC.petaBab()[stJ.sekarang].judul_bab : '';
+  res.ulang = CC.infoUlangPlacement(uid === 'darurat' ? CC.uDarurat() : CC.ambil('Pengguna', uid));
   return res;
 } });
 

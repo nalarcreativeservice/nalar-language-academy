@@ -12,7 +12,9 @@ var BACA = {};
 function aksiBaca(daftar) { daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
 aksiBaca('sys.ping auth.boot auth.config placement.info admin.audio.list admin.log.list dash.data jalur.data praktik.data jadwal.data laporan.data laporan.semua laporan.pdf bab.detail placement.mulai billing.mine billing.receipt billing.bukti kwitansi.verify ' +
   'billing.list billing.pratinjau billing.antrean potongan.list pengingat.pratinjau ai.status admin.ringkas admin.kurikulum.list admin.konten.list admin.soal.list admin.data.list ' +
-  'admin.pengguna.list admin.siswa.detail admin.sumber.list admin.pengaturan.get admin.notif.list admin.ai.data admin.ai.cache ai.list ai.katalog admin.integrasi.get admin.integrasi.uji auth.lupa admin.tts.info admin.tts.coba admin.konten.cek kana.status');
+  'admin.pengguna.list admin.siswa.detail admin.sumber.list admin.pengaturan.get admin.notif.list admin.ai.data admin.ai.cache ai.list ai.katalog admin.integrasi.get admin.integrasi.uji auth.lupa admin.tts.info admin.tts.coba admin.konten.cek kana.status ' +
+  /* v1.6.0: audio tidak lagi dianggap tulis (sebelumnya setiap putar audio lewat server membuat semua cache halaman basi) */
+  'audio.berkas audio.paket aktivasi.data admin.kode.list');
 function ApiError(code, message, fields) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; }
 ApiError.prototype = Object.create(Error.prototype);
 

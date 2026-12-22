@@ -3,7 +3,7 @@
  * prefetch per peran & per niat, PWA, polling adaptif.
  * ===================================================================== */
 var Halaman = {};
-var PESAN_KUNCI = 'Akses penuh aktif setelah pembayaran';
+var PESAN_KUNCI = 'Akses penuh aktif setelah kode akses dimasukkan';
 /* rute fitur belajar: terkunci untuk siswa tanpa akses penuh (server tetap menolak dengan kode akses_terkunci) */
 var ROUTE_BELAJAR = { jalur: 1, bab: 1, kerjakan: 1, hasil: 1, latihan: 1, sensei: 1, jadwal: 1 };
 function parseQS(s) { var o = {}; String(s || '').split('&').forEach(function (p) { if (!p) return; var i = p.indexOf('='), k = decodeURIComponent(i < 0 ? p : p.slice(0, i)), v = i < 0 ? '' : decodeURIComponent(p.slice(i + 1).replace(/\+/g, ' ')); o[k] = v; }); return o; }
@@ -26,7 +26,7 @@ var Router = {
     if (def.peran && !Sesi.token) { try { sessionStorage.setItem('tujuan', location.hash); } catch (e) { } location.replace('#/masuk'); return; }
     if (def.peran && Sesi.me && def.peran.indexOf(Sesi.me.peran) < 0) { location.replace(this.awal()); return; }
     if (def.tamu && Sesi.token) { location.replace(this.awal()); return; }
-    if (def.peran && Sesi.me && Sesi.me.peran === 'siswa' && Sesi.boot && Sesi.boot.siswa && !Sesi.boot.siswa.onboarding && r.id !== 'onboarding' && r.id !== 'profil' && r.id !== 'tagihan' && r.id !== 'kwitansi') { location.replace('#/onboarding'); return; }
+    if (def.peran && Sesi.me && Sesi.me.peran === 'siswa' && Sesi.boot && Sesi.boot.siswa && !Sesi.boot.siswa.onboarding && r.id !== 'onboarding' && r.id !== 'profil' && r.id !== 'tagihan' && r.id !== 'akses' && r.id !== 'kwitansi') { location.replace('#/onboarding'); return; }
     var seq = ++this.seq, self = this, polos = !!def.polos || !Sesi.token;
     if (polos) Shell.lepas(); else Shell.pasang();
     var wadah = polos ? document.getElementById('app') : document.getElementById('isi');
@@ -70,10 +70,10 @@ var Router = {
 
 /* ---------- Kerangka aplikasi */
 var MENU = {
-  siswa: [['beranda', 'Dashboard', 'rumah'], ['jalur', 'Jalur Belajar', 'buku'], ['latihan', 'Latihan', 'terjemah'], ['sensei', 'AI Sensei', 'robot'], ['jadwal', 'Jadwal', 'kalender'], ['laporan', 'Laporan', 'grafik'], ['tagihan', 'Tagihan', 'struk'], ['profil', 'Profil', 'profil']],
-  admin: [['admin', 'Ringkasan', 'rumah'], ['admin/siswa', 'Pengguna', 'pengguna'], ['admin/kurikulum', 'Kurikulum', 'cabang'], ['admin/soal', 'Bank Soal', 'soal'], ['admin/materi', 'Materi & Impor', 'impor'], ['admin/tagihan', 'Tagihan', 'uang'], ['admin/laporan', 'Laporan', 'grafik'], ['admin/ai', 'Manajemen AI', 'robot'], ['admin/pengaturan', 'Pengaturan', 'gerigi']]
+  siswa: [['beranda', 'Dashboard', 'rumah'], ['jalur', 'Jalur Belajar', 'buku'], ['latihan', 'Latihan', 'terjemah'], ['sensei', 'AI Sensei', 'robot'], ['jadwal', 'Jadwal', 'kalender'], ['laporan', 'Laporan', 'grafik'], ['akses', 'Aktivasi', 'gembok'], ['profil', 'Profil', 'profil']],
+  admin: [['admin', 'Ringkasan', 'rumah'], ['admin/siswa', 'Pengguna', 'pengguna'], ['admin/kurikulum', 'Kurikulum', 'cabang'], ['admin/soal', 'Bank Soal', 'soal'], ['admin/materi', 'Materi & Impor', 'impor'], ['admin/kode', 'Kode Akses', 'gembok'], ['admin/laporan', 'Laporan', 'grafik'], ['admin/ai', 'Manajemen AI', 'robot'], ['admin/pengaturan', 'Pengaturan', 'gerigi']]
 };
-var BAWAH = { siswa: ['beranda', 'jalur', 'latihan', 'sensei', 'jadwal'], admin: ['admin', 'admin/siswa', 'admin/soal', 'admin/tagihan', 'admin/ai'] };
+var BAWAH = { siswa: ['beranda', 'jalur', 'latihan', 'sensei', 'jadwal'], admin: ['admin', 'admin/siswa', 'admin/soal', 'admin/kode', 'admin/ai'] };
 var Shell = {
   dipasang: false,
   pasang: function () {
@@ -100,7 +100,7 @@ var Shell = {
   },
   lepas: function () { if (!this.dipasang) return; this.dipasang = false; document.getElementById('app').innerHTML = ''; },
   aktif: function (id) {
-    document.querySelectorAll('.menu-i, .nav-bawah a').forEach(function (a) { var m = a.getAttribute('data-m'); a.classList.toggle('aktif', m === id || (m !== 'admin' && id.indexOf(m + '/') === 0) || (m === 'jalur' && (id === 'bab' || id === 'kana')) || (m === 'latihan' && (id === 'kerjakan' || id === 'hasil'))); });
+    document.querySelectorAll('.menu-i, .nav-bawah a').forEach(function (a) { var m = a.getAttribute('data-m'); a.classList.toggle('aktif', m === id || (m !== 'admin' && id.indexOf(m + '/') === 0) || (m === 'jalur' && (id === 'bab' || id === 'kana')) || (m === 'akses' && (id === 'tagihan' || id === 'kwitansi')) || (m === 'admin/kode' && id === 'admin/tagihan') || (m === 'latihan' && (id === 'kerjakan' || id === 'hasil'))); });
   },
   perbarui: function () {
     if (!this.dipasang) return;
@@ -109,7 +109,7 @@ var Shell = {
     var sub = admin ? '' : (b.siswa ? UI.tglPanjang() + (b.siswa.target_harian ? ', <b>' + b.siswa.target_harian + ' pelajaran hari ini</b>' : '') : UI.tglPanjang());
     k.innerHTML = '<div class="salam">' + (admin ? '<div class="logo-n">N</div><div><h1 style="font-size:24px">Nalar Language Academy</h1><div class="sub"><span class="lencana ungu polos">Admin Console</span>' + (DEMO ? ' <span class="lencana abu polos">Mode pratinjau</span>' : '') + (b.setelan && b.setelan.MODE_DEMO !== 'nonaktif' ? ' <a class="lencana kuning polos" href="#/admin/pengaturan" title="Semua siswa berakses penuh tanpa pembayaran">Mode Demo aktif</a>' : '') + '</div></div>'
       : '<div class="logo-bulat">' + ik('topi') + '</div><div style="min-width:0"><h1>Halo, ' + esc(nama) + '</h1><div class="sub">' + sub + (DEMO ? ' <span class="lencana abu polos">Pratinjau</span>' : '') + (Sesi.terkunci() ? ' <a class="lencana kuning polos" href="#/tagihan">' + ik('gembok', 'ik-kecil') + ' Akses terbatas</a>' : '') + '</div></div>') + '</div>' +
-      '<div class="aksi"><button class="pil-bahasa" id="tb-bahasa"><span class="bendera"></span>Bahasa Jepang (N5–N3)' + ik('bawah') + '</button>' +
+      '<div class="aksi"><button class="pil-bahasa" id="tb-bahasa"><span class="bendera"></span>Bahasa Jepang' + ik('bawah') + '</button>' +
       '<button class="tombol besar sembunyi-hp" id="tb-segar" style="height:50px">' + ik('segarkan') + 'Refresh data</button>' +
       '<button class="tombol besar sembunyi-hp" id="tb-ekspor" style="height:50px">' + ik('unduh') + 'Export</button>' +
       '<button class="bulat hitam" id="tb-tambah" aria-label="Aksi cepat">' + ik('tambah') + '</button><button class="bulat sembunyi-hp" id="tb-grid" aria-label="Semua menu">' + ik('grid9') + '</button>' +
@@ -126,11 +126,11 @@ var Shell = {
     document.getElementById('tb-tambah').onclick = function (e) { Shell.aksiCepat(e.currentTarget); };
     document.getElementById('tb-grid').onclick = function (e) { Shell.semuaMenu(e.currentTarget); };
     document.getElementById('tb-avatar').onclick = function (e) { Shell.menuAkun(e.currentTarget); };
-    document.getElementById('tb-bahasa').onclick = function (e) { UI.pop(e.currentTarget, '<button>' + ik('cek') + 'Bahasa Jepang (N5–N3)</button><button disabled style="opacity:.55">' + ik('jam') + 'Bahasa Inggris · segera</button><button disabled style="opacity:.55">' + ik('jam') + 'Bahasa Korea · segera</button><button disabled style="opacity:.55">' + ik('jam') + 'Bahasa Mandarin · segera</button>'); };
+    document.getElementById('tb-bahasa').onclick = function (e) { UI.pop(e.currentTarget, '<button>' + ik('cek') + 'Bahasa Jepang</button><button disabled style="opacity:.55">' + ik('jam') + 'Bahasa Inggris · segera</button><button disabled style="opacity:.55">' + ik('jam') + 'Bahasa Korea · segera</button><button disabled style="opacity:.55">' + ik('jam') + 'Bahasa Mandarin · segera</button>'); };
   },
   aksiCepat: function (a) {
-    var h = Sesi.admin() ? [['#/admin/soal?baru=1', 'tambah', 'Tambah soal'], ['#/admin/tagihan?tab=terbit', 'uang', 'Terbitkan tagihan'], ['#/admin/siswa?baru=1', 'pengguna', 'Tambah pengguna'], ['#/admin/materi?tab=impor', 'impor', 'Impor CSV']]
-      : [['#/kerjakan?jenis=review', 'ulang', 'Review hari ini'], ['#/latihan', 'pena', 'Latihan per bagian'], ['#/sensei', 'robot', 'Tanya AI Sensei'], ['#/latihan?simulasi=1', 'jam', 'Simulasi ujian'], ['#/tagihan', 'unggah', 'Unggah bukti bayar']];
+    var h = Sesi.admin() ? [['#/admin/soal?baru=1', 'tambah', 'Tambah soal'], ['#/admin/kode?baru=1', 'gembok', 'Buat kode akses'], ['#/admin/siswa?baru=1', 'pengguna', 'Tambah pengguna'], ['#/admin/materi?tab=impor', 'impor', 'Impor CSV']]
+      : [['#/kerjakan?jenis=review', 'ulang', 'Review hari ini'], ['#/latihan', 'pena', 'Latihan per bagian'], ['#/sensei', 'robot', 'Tanya AI Sensei'], ['#/latihan?simulasi=1', 'jam', 'Simulasi ujian'], ['#/akses', 'gembok', 'Masukkan kode akses']];
     UI.pop(a, h.map(function (x) { return '<a href="' + x[0] + '">' + ik(x[1]) + x[2] + '</a>'; }).join(''));
   },
   semuaMenu: function (a) {
@@ -159,7 +159,7 @@ var Shell = {
 
 /* ---------- Masuk, daftar, lupa & atur ulang sandi, verifikasi kwitansi publik */
 function kerangkaAuth(judul, sub, isiKanan) {
-  return '<div class="aplikasi"><div class="auth"><div class="kiri"><div class="baris"><div class="logo-n">N</div><div><h2>Nalar Language Academy</h2><div class="redup kecil">Bimbel privat bahasa Jepang N5–N3 · JFT-Basic & JLPT</div></div></div>' +
+  return '<div class="aplikasi"><div class="auth"><div class="kiri"><div class="baris"><div class="logo-n">N</div><div><h2>Nalar Language Academy</h2><div class="redup kecil">Bimbel privat bahasa Jepang JFT-Basic, JLPT dan SSW</div></div></div>' +
     '<div class="maskot-besar" style="border-radius:24px;overflow:hidden">' + UI.maskot() + '</div>' +
     '<div class="tumpuk" style="gap:10px"><div class="rekom">' + ik('target') + '<span>Jalur dan soal disusun sesuai kemampuanmu, naik bab hanya setelah benar-benar menguasai.</span></div><div class="rekom">' + ik('ulang') + '<span>Kesalahan dicatat, diberi remedial, lalu diuji ulang dengan spaced repetition.</span></div><div class="rekom">' + ik('robot') + '<span>AI Sensei siap menjelaskan materi kapan saja.</span></div></div></div>' +
     '<div class="kanan"><div><h1 style="font-size:32px">' + judul + '</h1><p class="redup" style="margin-top:6px;font-size:15px">' + sub + '</p></div>' + isiKanan + '</div></div></div>';
@@ -280,7 +280,7 @@ Router.daftar('daftar', { judul: 'Daftar', polos: true, tamu: true, render: func
   var undangan = Google.cfg && Google.cfg.pendaftaran === 'undangan';
   ctx.el.innerHTML = kerangkaAuth('Daftar akun siswa', undangan ? 'Pendaftaran saat ini hanya lewat undangan admin.' : 'Gratis. Setelah daftar, verifikasi email, pilih target ujian, lalu kerjakan placement test.',
     blokGoogle() + '<form class="form" id="f-daftar" novalidate>' + UI.isian('nama', 'Nama lengkap', { wajib: true, atr: ' autocomplete="name"' }) + UI.isian('email', 'Email', { tipe: 'email', wajib: true, atr: ' autocomplete="email"' }) +
-    UI.isian('no_wa', 'Nomor WhatsApp', { tipe: 'tel', wajib: true, ph: '0812xxxxxxx', bantu: 'Untuk pengingat tagihan dan kwitansi.' }) + UI.isian('kontak_wali', 'Kontak wali (opsional)', { ph: 'Nama & nomor wali bila dibantu pembayaran' }) +
+    UI.isian('no_wa', 'Nomor WhatsApp (opsional)', { tipe: 'tel', ph: '0812xxxxxxx', bantu: 'Untuk info kelas dan bantuan CS. Bisa diisi nanti di Profil.' }) + UI.isian('kontak_wali', 'Kontak wali (opsional)', { ph: 'Nama & nomor wali' }) +
     UI.isian('sandi', 'Kata sandi', { tipe: 'password', wajib: true, bantu: 'Minimal 8 karakter.', atr: ' autocomplete="new-password"' }) +
     '<button class="tombol hitam besar penuh" type="submit">Daftar ' + ik('panah-kanan') + '</button></form><p class="redup tengah">Sudah punya akun? <a href="#/masuk" style="color:var(--a-biru);font-weight:700">Masuk</a></p>');
   var f = ctx.el.querySelector('#f-daftar');
@@ -300,7 +300,7 @@ Router.daftar('aktivasi', { judul: 'Verifikasi email', polos: true, render: func
 /* halaman pengganti rute fitur belajar saat akses terbatas */
 Router.daftar('terkunci', { judul: 'Akses terbatas', peran: ['siswa'], render: function (ctx) {
   ctx.el.innerHTML = '<div class="judul-hal"><h1>Akses terbatas</h1></div>' + kartuTerkunci(Sesi.boot && Sesi.boot.siswa && Sesi.boot.siswa.akses) + (window.kartuKanaStudio ? '<div style="margin-top:16px">' + kartuKanaStudio(null, { pra: true, hitam: true }) + '</div>' : '') +
-    '<div class="grid g3" style="margin-top:20px"><a class="kartu mint" href="#/placement"><b>' + ik('target', 'ik-kecil') + ' Placement test</b><p class="redup kecil">Tetap bisa dikerjakan dan diulang setelah jeda.</p></a><a class="kartu peach" href="#/tagihan"><b>' + ik('struk', 'ik-kecil') + ' Tagihan & pembayaran</b><p class="redup kecil">Lihat tagihan dan unggah bukti bayar.</p></a><a class="kartu lilac" href="#/profil"><b>' + ik('profil', 'ik-kecil') + ' Profil</b><p class="redup kecil">Ubah data diri dan metode masuk.</p></a></div>';
+    '<div class="grid g3" style="margin-top:20px"><a class="kartu mint" href="#/placement"><b>' + ik('target', 'ik-kecil') + ' Placement test</b><p class="redup kecil">Tetap bisa dikerjakan dan diulang setelah jeda.</p></a><a class="kartu peach" href="#/akses"><b>' + ik('gembok', 'ik-kecil') + ' Aktivasi akses lifetime</b><p class="redup kecil">Masukkan kode akses untuk membuka semua materi selamanya.</p></a><a class="kartu lilac" href="#/profil"><b>' + ik('profil', 'ik-kecil') + ' Profil</b><p class="redup kecil">Ubah data diri dan metode masuk.</p></a></div>';
 } });
 Router.daftar('lupa', { judul: 'Lupa sandi', polos: true, tamu: true, render: function (ctx) {
   ctx.el.innerHTML = kerangkaAuth('Lupa kata sandi', 'Kami kirim tautan sekali pakai ke email Anda (berlaku 1 jam).', '<form class="form" id="f-lupa">' + UI.isian('email', 'Email terdaftar', { tipe: 'email', wajib: true }) + '<button class="tombol hitam besar penuh" type="submit">Kirim tautan</button></form><p class="tengah"><a href="#/masuk" style="color:var(--a-biru);font-weight:600">Kembali ke halaman masuk</a></p>');
@@ -326,7 +326,7 @@ if (/^#kwitansi=/.test(location.hash)) location.replace('#/verifikasi?k=' + loca
 
 /* ---------- Prefetch per peran (idle) & per niat (kursor/jari) */
 function prefetchPeran() {
-  var daftar = Sesi.admin() ? ['admin', 'admin/tagihan', 'admin/soal', 'admin/siswa'] : (Sesi.terkunci() ? ['beranda', 'tagihan'] : ['beranda', 'jalur', 'latihan', 'jadwal']);
+  var daftar = Sesi.admin() ? ['admin', 'admin/kode', 'admin/soal', 'admin/siswa'] : (Sesi.terkunci() ? ['beranda', 'akses'] : ['beranda', 'jalur', 'latihan', 'jadwal']);
   Data.prefetch(daftar.reduce(function (a, id) { var d = Halaman[id]; return d && d.muat ? a.concat(d.muat({})) : a; }, []));
 }
 var niatTerakhir = {};

@@ -5,7 +5,7 @@
  * logika asli pada tanggal mundur sehingga semua angka konsisten.
  * ===================================================================== */
 var Demo = (function () {
-  var KUNCI = 'nalar_demo_v1', VERSI_DATA = '1.5.0-d', db = { tabel: {}, props: {}, berkas: {}, versi: VERSI_DATA }, idx = {}, cacheMem = {}, geserWaktu = null;
+  var KUNCI = 'nalar_demo_v1', VERSI_DATA = '1.6.0-d', db = { tabel: {}, props: {}, berkas: {}, versi: VERSI_DATA }, idx = {}, cacheMem = {}, geserWaktu = null;
   var simpan = debounce(function () {
     try {
       Object.keys(CC.LOG).forEach(function (t) { var a = db.tabel[t]; if (a && a.length > 2500) db.tabel[t] = a.slice(-2000); });
