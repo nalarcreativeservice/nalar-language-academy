@@ -669,7 +669,7 @@ Router.daftar('admin/pengaturan', { judul: 'Pengaturan', peran: ['admin'], muat:
 } });
 
 /* ===================== v1.7.0: Flashcard Kana — gambar & isi kartu per huruf =====================
- * Gambar depan = kartu utuh (rasio 2:3) yang tampil penuh sebagai muka kartu. Gambar belakang opsional;
+ * Gambar depan = kartu utuh tegak (rasio 2:3) yang tampil penuh sebagai muka kartu. Gambar belakang opsional;
  * tanpa gambar, sisi belakang dibuat otomatis. Isian kosong = isi bawaan (data/kana_assets.json). */
 /* Pengurai contoh kata untuk pratinjau (aturan sama dengan pengurai di server, kana.js). logika.js hanya dimuat
  * di mode demo, jadi halaman admin tidak boleh memakai fungsi CC saat terhubung ke Apps Script. */
@@ -701,8 +701,8 @@ Router.daftar('admin/kana', { judul: 'Flashcard Kana', peran: ['admin'], muat: f
     ctx.el.innerHTML = judulAdmin('Flashcard Kana', 'Gambar dan isi kartu Kana Studio. Isian kosong memakai isi bawaan.') +
       '<div class="grid g3" style="margin-bottom:18px"><div class="stat"><div class="lbl">Kartu dengan gambar depan</div><div class="nil">' + nDepan + '<small class="redup" style="font-size:15px"> / ' + total + '</small></div></div><div class="stat"><div class="lbl">Kartu diubah admin</div><div class="nil">' + d.kartu.length + '</div></div><div class="stat"><div class="lbl">Kartu lain</div><div class="nil" style="font-size:15px;line-height:1.4;margin-top:6px">ilustrasi &amp; isi bawaan</div></div></div>' +
       '<div class="kartu lilac" style="margin-bottom:18px"><b>' + ik('info', 'ik-kecil') + ' Panduan gambar kartu</b><ul class="kecil" style="margin:8px 0 0 18px;line-height:1.65;color:var(--ink2)">' +
-      '<li><b>Gambar depan</b>: kartu utuh tegak rasio <b>2:3</b> (mis. 1024 × 1536 px) — huruf &amp; romaji di pojok kanan atas, ilustrasi di tengah, kata kunci di bawahnya, kotak centang di kiri bawah. Tampil penuh sebagai muka kartu.</li>' +
-      '<li><b>Gambar belakang</b> (opsional). Bila kosong, sisi belakang dibuat otomatis: huruf besar, 6 contoh kata, urutan goresan, nomor kartu, Hiragana/Katakana, dan huruf yang mirip.</li>' +
+      '<li><b>Gambar depan</b>: kartu utuh <b>tegak rasio 2:3</b> (mis. 1024 × 1536 px) — huruf &amp; romaji di pojok kanan atas, ilustrasi di tengah, kata kunci di bawahnya, kotak centang di kiri bawah. Tampil penuh sebagai muka kartu.</li>' +
+      '<li><b>Gambar belakang</b> (opsional, juga tegak 2:3). Bila kosong, sisi belakang dibuat otomatis: huruf besar, 6 contoh kata, urutan goresan, nomor kartu, Hiragana/Katakana, dan huruf yang mirip.</li>' +
       '<li>PNG/JPG/WEBP. Gambar diperkecil otomatis (maks. 1600 px) lalu disimpan di folder Gambar di Google Drive.</li></ul></div>' +
       '<div class="kartu"><div class="baris rata" style="gap:10px;flex-wrap:wrap;margin-bottom:14px"><div class="tab-pil">' +
       [['hiragana', 'Hiragana あ'], ['katakana', 'Katakana ア']].map(function (t) { return '<a href="' + href({ skrip: t[0] }) + '" class="' + (skrip === t[0] ? 'aktif' : '') + '">' + t[1] + '</a>'; }).join('') + '</div><div class="tab-pil">' +
@@ -722,7 +722,7 @@ function bukaEditorKartu(ctx, A, peta, ch) {
     UI.isian('kata_kunci', 'Kata kunci', { nilai: k.kata_kunci, ph: bawaan.kk, bantu: 'Kosongkan untuk memakai bawaan: ' + bawaan.kk }) +
     UI.isian('cerita', 'Cerita singkat', { tipe: 'textarea', baris: 3, nilai: k.cerita, ph: bawaan.cr }) +
     UI.isian('contoh', 'Contoh kata (maks. 6, satu per baris: kata = arti)', { tipe: 'textarea', baris: 6, nilai: garis(k.contoh), ph: garis(bawaan.contoh) || 'あさ = pagi' }) +
-    bidangKartuGambar('gambar_depan', 'Gambar depan (kartu utuh, 2:3)', k.gambar_depan) + bidangKartuGambar('gambar_belakang', 'Gambar belakang (opsional)', k.gambar_belakang) + '</form></div>';
+    bidangKartuGambar('gambar_depan', 'Gambar depan (kartu utuh tegak, 2:3)', k.gambar_depan) + bidangKartuGambar('gambar_belakang', 'Gambar belakang (opsional, 2:3)', k.gambar_belakang) + '</form></div>';
   var kaki = '<button type="button" class="tombol hantu" data-kk="bawaan"' + (peta[ch] ? '' : ' disabled') + '>' + ik('ulang') + 'Kembalikan bawaan</button><button type="button" class="tombol hitam" data-kk="simpan">' + ik('cek') + 'Simpan kartu</button>';
   UI.laci({ judul: 'Kartu ' + ch + ' · ' + romaji(A, ch), isi: isi, kaki: kaki, siap: function (el, tutup) {
     var f = el.querySelector('#f-kartu'), pra = el.querySelector('#kk-pra'), jeda = null;
