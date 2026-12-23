@@ -5,7 +5,7 @@
  * logika asli pada tanggal mundur sehingga semua angka konsisten.
  * ===================================================================== */
 var Demo = (function () {
-  var KUNCI = 'nalar_demo_v1', VERSI_DATA = '1.7.0-d', db = { tabel: {}, props: {}, berkas: {}, versi: VERSI_DATA }, idx = {}, cacheMem = {}, geserWaktu = null;
+  var KUNCI = 'nalar_demo_v1', VERSI_DATA = '1.8.0-d', db = { tabel: {}, props: {}, berkas: {}, versi: VERSI_DATA }, idx = {}, cacheMem = {}, geserWaktu = null;
   var simpan = debounce(function () {
     try {
       Object.keys(CC.LOG).forEach(function (t) { var a = db.tabel[t]; if (a && a.length > 2500) db.tabel[t] = a.slice(-2000); });
@@ -179,6 +179,15 @@ function jawabDemo(p, o) {
     /* AI: beberapa jawaban tersimpan */
     ['Apa beda partikel は dan が?', 'Kapan memakai に untuk waktu?', 'Bagaimana cara membaca 先生?', 'apa beda partikel は dan が', 'Kapan memakai に untuk waktu'].forEach(function (q, i) { try { aksi('ai.tanya', i < 3 ? raka : sari, { q: q }); } catch (e) { } });
     CC.cari('AICache', function () { return true; }).slice(0, 1).forEach(function (c) { c.tervalidasi = 1; });
+    /* v1.8.0: testimoni. Contoh hanya ada di mode demo dan selalu berlabel "Contoh". Testimoni Budi menunggu persetujuan admin. */
+    [['Contoh: Dimas', 'Siswa · JFT-Basic', 'Bekasi', 5, 'Belajarnya urut per bab, jadi tidak bingung harus mulai dari mana. Latihan soalnya ada pembahasan yang mudah dipahami.'],
+     ['Contoh: Nurul', 'Siswa · JLPT N5', 'Garut', 5, 'Flashcard kana-nya membantu sekali. Saya hafal hiragana dalam dua minggu sambil latihan menulis tiap malam.'],
+     ['Contoh: Yoga', 'Siswa · JFT-Basic', 'Cirebon', 4, 'AI Sensei enak buat tanya pola kalimat yang belum paham. Jawabannya pakai bahasa Indonesia.']].forEach(function (x, i) {
+      db.tabel.Testimoni.push(CC.lengkapi('Testimoni', { id: 'TM-CONTOH-' + (i + 1), nama: x[0], peran: x[1], kota: x[2], rating: x[3], isi: x[4], sumber: 'contoh', izin: '1', status: 'tampil', urutan: i + 1, dibuat_pada: CC.u.waktu(new Date(hariLalu(10 - i))) }));
+    });
+    geserWaktu = hariLalu(1, 20);
+    try { aksi('testimoni.kirim', budi, { rating: 5, isi: 'Saya suka laporan progresnya. Jadi tahu bagian mana yang masih lemah dan harus diulang sebelum simulasi.', tampil_nama: 'depan', kota: 'Bandung', izin: true }); } catch (e) { }
+    geserWaktu = null;
     CC.kurasNotif(50);
     db.versi = VERSI_DATA; simpan();
   }

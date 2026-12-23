@@ -7,7 +7,7 @@
  * browser, dan uji Node. Semua akses data lewat CC.env (adaptor).
  * ===================================================================== */
 var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
-CC.VERSI = '1.7.0';
+CC.VERSI = '1.8.0';
 CC.TIDAK_TAHU = '?';   /* nilai jawaban untuk tombol "Saya belum tahu" */
 CC.A = CC.A || {};
 CC._m = {};
@@ -74,6 +74,9 @@ CC.SKEMA = {
   KodeAkses: ['id', 'status', 'batch', 'catatan', 'dibuat_oleh', 'dibuat_pada', 'dipakai_oleh', 'dipakai_pada'],
   /* v1.7.0: Flashcards Kana Studio — isi kartu yang diubah admin (id = huruf, mis. あ / ア / きゃ). Baris kosong = isi bawaan. */
   KanaKartu: ['id', 'skrip', 'kata_kunci', 'cerita', 'contoh', 'gambar_depan', 'gambar_belakang', 'diperbarui_oleh', 'diperbarui_pada'],
+  /* v1.8.0: halaman promosi (id = nama bagian, isi = JSON) & testimoni (sumber siswa/admin/contoh; tampil publik hanya bila status "tampil" & izin 1) */
+  KontenLanding: ['id', 'isi', 'diperbarui_oleh', 'diperbarui_pada'],
+  Testimoni: ['id', 'nama', 'peran', 'kota', 'rating', 'isi', 'foto', 'sumber', 'id_siswa', 'izin', 'status', 'urutan', 'dibuat_pada', 'disetujui_oleh', 'disetujui_pada'],
   Pengaturan_AI: ['id', 'penyedia', 'model', 'urutan_prioritas', 'status_aktif', 'pemakaian_hari_ini', 'batas_harian_catatan', 'jenis_api', 'endpoint', 'tanggal_pemakaian', 'total_berhasil', 'total_gagal', 'rata_ms', 'terakhir_error', 'diperbarui']
 };
 /* Tabel log: hanya ditambah (append), tidak pernah dimuat penuh di jalur respons */
@@ -1645,9 +1648,10 @@ CC.daftar('auth.boot', { roles: ['siswa', 'admin'], fn: function (ctx) {
   } else {
     var grup = {}; CC.cari('Pembayaran', function (x) { return x.status_verifikasi === 'menunggu'; }).forEach(function (x) { grup[x.grup_bayar] = 1; });
     var nv = Object.keys(grup).length, ns = CC.cari('BankSoal', function (q) { return q.status === 'menunggu_validasi'; }).length;
-    out.admin = { verifikasi: nv, soal_validasi: ns, siswa_aktif: CC.cari('Pengguna', function (x) { return x.peran === 'siswa' && x.status === 'aktif'; }).length };
+    out.admin = { verifikasi: nv, soal_validasi: ns, siswa_aktif: CC.cari('Pengguna', function (x) { return x.peran === 'siswa' && x.status === 'aktif'; }).length, testimoni: CC.jumlahTestiMenunggu ? CC.jumlahTestiMenunggu() : 0 };
     if (nv) out.notif.push({ jenis: 'peringatan', judul: nv + ' bukti bayar menunggu verifikasi', teks: 'Verifikasi dengan satu klik.', href: '#/admin/tagihan' });
     if (ns) out.notif.push({ jenis: 'info', judul: ns + ' soal menunggu validasi', teks: 'Soal buatan AI wajib divalidasi sebelum terbit.', href: '#/admin/soal' });
+    if (out.admin.testimoni) out.notif.push({ jenis: 'info', judul: out.admin.testimoni + ' testimoni menunggu persetujuan', teks: 'Setujui agar tampil di halaman promosi.', href: '#/admin/landing?tab=testimoni' });
     if (ctx.u.id === 'darurat') out.notif.push({ jenis: 'peringatan', judul: 'Anda masuk dengan akses darurat', teks: 'Buat akun admin pribadi di menu Pengguna, lalu pakai akun itu.', href: '#/admin/siswa' });
   }
   return out;
@@ -4625,3 +4629,193 @@ CC.daftar('admin.kana.kartu.simpan', { roles: ['admin'], tulis: true, fn: functi
   CC.catat(ctx.u.id, 'kana.kartu', ch, { gambar_depan: !!gd, gambar_belakang: !!gb, contoh: contoh.length });
   return { huruf: ch, pesan: 'Kartu ' + ch + ' tersimpan. Siswa melihatnya di Flashcards.' };
 } });
+
+/* =====================================================================
+ * Logika_Landing — v1.8.0: halaman promosi publik, Studio Landing (admin),
+ * dan testimoni siswa.
+ *
+ * - Isi bawaan landing ada di frontend (js/hal-landing.js). Server hanya
+ *   menyimpan bagian yang diubah admin di tab KontenLanding (id = nama bagian,
+ *   isi = JSON). Bagian yang dikosongkan kembali ke isi bawaan.
+ * - landing.data bersifat publik dan di-cache (L2); isinya hanya data yang
+ *   boleh dilihat siapa saja: konten, testimoni berstatus "tampil", angka
+ *   isi aplikasi yang dihitung dari database, harga lifetime, kontak CS.
+ * - Testimoni: siswa mengirim sendiri (wajib izin tampil, status "menunggu"),
+ *   atau admin menambahkan testimoni yang izinnya sudah didapat. Hanya yang
+ *   disetujui admin (status "tampil") yang muncul di halaman publik.
+ * ===================================================================== */
+var CC = (typeof CC !== 'undefined' && CC) ? CC : {}; CC.A = CC.A || {}; CC.daftar = CC.daftar || function (n, d) { CC.A[n] = d; };
+CC.LANDING_BAGIAN = ['tampil', 'promo', 'hero', 'masalah', 'fitur', 'layar', 'langkah', 'statistik', 'harga', 'testimoni', 'faq', 'cta', 'kontak', 'seo'];
+CC.LANDING_MAKS_JSON = 40000;
+CC.TESTI_STATUS = ['menunggu', 'tampil', 'sembunyi'];
+CC.PESAN_TAB_LANDING = 'Tab KontenLanding/Testimoni belum ada. Jalankan setupAppEnvironment sekali dari editor Apps Script, lalu coba lagi.';
+
+/* Bersihkan isi bagian: hanya teks/angka/boolean, kedalaman & panjang dibatasi. HTML di-escape saat ditampilkan. */
+CC.bersihLanding = function (v, d) {
+  d = d || 0;
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  if (typeof v === 'string') return v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').slice(0, 1200);
+  if (d >= 4) return '';
+  if (Array.isArray(v)) return v.slice(0, 24).map(function (x) { return CC.bersihLanding(x, d + 1); });
+  if (typeof v === 'object') {
+    var o = {};
+    Object.keys(v).slice(0, 40).forEach(function (k) { if (/^[a-z_][a-z0-9_]{0,30}$/i.test(k)) o[k] = CC.bersihLanding(v[k], d + 1); });
+    return o;
+  }
+  return '';
+};
+/* Kolom gambar/foto: ubah ID/tautan Drive menjadi tautan tampil (sama dengan gambar kartu kana) */
+CC.urlLanding = function (g) { return CC.urlGambarKartu ? CC.urlGambarKartu(g) : (CC.gambarSoal(g) || {}).src || ''; };
+CC.gambarLanding = function (v, d) {
+  d = d || 0;
+  if (d > 4 || !v || typeof v !== 'object') return v;
+  if (Array.isArray(v)) return v.map(function (x) { return CC.gambarLanding(x, d + 1); });
+  var o = {};
+  Object.keys(v).forEach(function (k) { o[k] = /^(gambar|foto)$/.test(k) && typeof v[k] === 'string' ? CC.urlLanding(v[k]) : CC.gambarLanding(v[k], d + 1); });
+  return o;
+};
+CC.cekGambarLanding = function (v, d, jalur) {
+  d = d || 0;
+  if (d > 4 || !v || typeof v !== 'object') return;
+  Object.keys(v).forEach(function (k) {
+    if (/^(gambar|foto)$/.test(k) && typeof v[k] === 'string' && v[k].trim() && !CC.urlLanding(v[k])) throw CC.tolak('Gambar harus tautan https, tautan/ID Google Drive, atau hasil tombol Unggah.', { gambar: (jalur || '') + k });
+    else CC.cekGambarLanding(v[k], d + 1, (jalur || '') + k + '.');
+  });
+};
+CC.barisLanding = function (t) { try { return CC.semua(t); } catch (e) { return null; } };
+
+/* Angka isi aplikasi untuk bagian statistik — selalu dihitung dari database, bukan diketik */
+CC.statistikLanding = function () {
+  var hitung = function (t, fn) { var r = CC.barisLanding(t); return r ? (fn ? r.filter(fn) : r).length : 0; };
+  return {
+    bab: hitung('Kurikulum', function (b) { return CC.LEVEL.indexOf(b.level) >= 0; }),
+    kosakata: hitung('Kosakata'),
+    kanji: hitung('Kanji'),
+    pola: hitung('PolaBunpou'),
+    soal: hitung('BankSoal', function (q) { return q.status === 'terbit'; }),
+    kana: 208,
+    siswa: hitung('Pengguna', function (u) { return u.peran === 'siswa' && u.status === 'aktif'; })
+  };
+};
+CC.testiPublik = function (r) {
+  return { id: r.id, nama: r.nama || '', peran: r.peran || '', kota: r.kota || '', rating: Math.max(1, Math.min(5, CC.u.num(r.rating, 5))), isi: r.isi || '',
+    foto: CC.urlLanding(r.foto), contoh: r.sumber === 'contoh' };
+};
+CC.urutTesti = function (a, b) { return (CC.u.num(a.urutan, 999) - CC.u.num(b.urutan, 999)) || String(b.dibuat_pada || '').localeCompare(String(a.dibuat_pada || '')); };
+
+CC.daftar('landing.data', { publik: true, fn: function () {
+  var konten = {};
+  (CC.barisLanding('KontenLanding') || []).forEach(function (r) {
+    if (CC.LANDING_BAGIAN.indexOf(r.id) < 0) return;
+    var v = CC.u.json(r.isi, null); if (v && typeof v === 'object') konten[r.id] = CC.gambarLanding(v);
+  });
+  var testi = (CC.barisLanding('Testimoni') || []).filter(function (r) { return r.status === 'tampil' && String(r.izin) === '1' && r.isi; }).sort(CC.urutTesti).slice(0, 24).map(CC.testiPublik);
+  return { konten: konten, testimoni: testi, statistik: CC.statistikLanding(), harga: CC.hargaLifetime(), lembaga: CC.set('NAMA_LEMBAGA') || 'Nalar Language Academy',
+    cs: { aktif: String(CC.set('CS_AKTIF')) !== '0', wa: CC.set('CS_WA') || '' }, pendaftaran: CC.pendaftaranTerbuka() ? 'terbuka' : 'undangan', versi: CC.VERSI };
+} });
+
+/* ---------- Studio Landing (admin) */
+CC.daftar('admin.landing.data', { roles: ['admin'], fn: function () {
+  var rows = CC.barisLanding('KontenLanding'), testi = CC.barisLanding('Testimoni');
+  if (!rows || !testi) throw CC.tolak(CC.PESAN_TAB_LANDING);
+  var konten = {}, url = {}, waktu = {};
+  rows.forEach(function (r) {
+    if (CC.LANDING_BAGIAN.indexOf(r.id) < 0) return;
+    var v = CC.u.json(r.isi, null); if (!v) return;
+    konten[r.id] = v; url[r.id] = CC.gambarLanding(v); waktu[r.id] = r.diperbarui_pada || '';
+  });
+  return { konten: konten, konten_url: url, diperbarui: waktu, statistik: CC.statistikLanding(), harga: CC.hargaLifetime(), cs: { aktif: String(CC.set('CS_AKTIF')) !== '0', wa: CC.set('CS_WA') || '' },
+    pendaftaran: CC.pendaftaranTerbuka() ? 'terbuka' : 'undangan', lembaga: CC.set('NAMA_LEMBAGA') || 'Nalar Language Academy',
+    testimoni: testi.slice().sort(CC.urutTesti).map(function (r) { var o = CC.testiPublik(r); o.status = r.status; o.sumber = r.sumber; o.foto_asli = r.foto || ''; o.urutan = r.urutan; o.dibuat_pada = r.dibuat_pada; o.izin = String(r.izin) === '1'; return o; }) };
+} });
+CC.daftar('admin.landing.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var bagian = String(p.bagian || '');
+  if (CC.LANDING_BAGIAN.indexOf(bagian) < 0) throw CC.tolak('Bagian landing tidak dikenal.');
+  if (!CC.barisLanding('KontenLanding')) throw CC.tolak(CC.PESAN_TAB_LANDING);
+  if (p.isi === null || p.isi === undefined || p.isi === '') {
+    if (CC.ambil('KontenLanding', bagian)) CC.hapusBaris('KontenLanding', bagian);
+    CC.catat(ctx.u.id, 'landing.bawaan', bagian, {});
+    return { bagian: bagian, bawaan: true, pesan: 'Bagian ini kembali memakai isi bawaan.' };
+  }
+  if (typeof p.isi !== 'object' || Array.isArray(p.isi)) throw CC.tolak('Isi bagian tidak valid.');
+  var isi = CC.bersihLanding(p.isi), json = JSON.stringify(isi);
+  if (json.length > CC.LANDING_MAKS_JSON) throw CC.tolak('Isi bagian terlalu panjang. Kurangi teks atau jumlah butir.');
+  CC.cekGambarLanding(isi);
+  CC.simpanBaris('KontenLanding', bagian, { isi: json, diperbarui_oleh: ctx.u.id, diperbarui_pada: CC.u.waktu() });
+  CC.catat(ctx.u.id, 'landing.simpan', bagian, { ukuran: json.length });
+  return { bagian: bagian, pesan: 'Bagian tersimpan. Halaman promosi langsung memakai isi baru.' };
+} });
+CC.daftar('admin.testimoni.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  if (!CC.barisLanding('Testimoni')) throw CC.tolak(CC.PESAN_TAB_LANDING);
+  if (Array.isArray(p.urutan_ids)) {                                         /* atur ulang urutan dalam 1 panggilan */
+    var ids = p.urutan_ids.slice(0, 60).map(String), ada = 0;
+    ids.forEach(function (x, j) { if (CC.ambil('Testimoni', x)) { CC.simpanBaris('Testimoni', x, { urutan: j + 1 }); ada++; } });
+    if (!ada) throw CC.tolak('Testimoni tidak ditemukan.');
+    CC.catat(ctx.u.id, 'testimoni.urutan', '', { jumlah: ada });
+    return { pesan: 'Urutan disimpan.' };
+  }
+  var id = String(p.id || ''), lama = id ? CC.ambil('Testimoni', id) : null;
+  if (id && !lama) throw CC.tolak('Testimoni tidak ditemukan.');
+  if (p.hanya_status || p.hanya_urutan) {                                   /* setujui / sembunyikan / ubah urutan */
+    if (!lama) throw CC.tolak('Testimoni tidak ditemukan.');
+    var ubah = {};
+    if (p.hanya_status) {
+      if (CC.TESTI_STATUS.indexOf(p.status) < 0) throw CC.tolak('Status tidak dikenal.');
+      if (p.status === 'tampil' && String(lama.izin) !== '1') throw CC.tolak('Testimoni ini belum punya izin tampil.');
+      ubah.status = p.status; ubah.disetujui_oleh = ctx.u.id; ubah.disetujui_pada = CC.u.waktu();
+    }
+    if (p.hanya_urutan) ubah.urutan = CC.u.num(p.urutan, 999);
+    CC.simpanBaris('Testimoni', id, ubah);
+    CC.catat(ctx.u.id, 'testimoni.status', id, ubah);
+    return { id: id, pesan: p.hanya_status ? (p.status === 'tampil' ? 'Testimoni tampil di halaman promosi.' : p.status === 'sembunyi' ? 'Testimoni disembunyikan.' : 'Status diperbarui.') : 'Urutan disimpan.' };
+  }
+  var nama = CC.u.teks(p.nama, 60), isi = CC.u.teks(p.isi, 600), f = {};
+  if (nama.length < 2) f.nama = 'Nama wajib diisi';
+  if (isi.length < 10) f.isi = 'Isi testimoni minimal 10 karakter';
+  if (!lama && !p.izin) f.izin = 'Centang bila orang ini sudah mengizinkan testimoninya ditampilkan';
+  if (p.foto && !CC.urlLanding(p.foto)) f.foto = 'Foto harus tautan https, tautan/ID Google Drive, atau hasil tombol Unggah';
+  if (Object.keys(f).length) throw CC.tolak('Periksa kembali isian testimoni.', f);
+  var status = CC.TESTI_STATUS.indexOf(p.status) >= 0 ? p.status : (lama ? lama.status : 'tampil');
+  var o = { nama: nama, peran: CC.u.teks(p.peran, 80), kota: CC.u.teks(p.kota, 40), rating: Math.max(1, Math.min(5, CC.u.num(p.rating, 5))), isi: isi, foto: CC.u.teks(p.foto, 600), status: status };
+  if (lama) { CC.simpanBaris('Testimoni', id, o); CC.catat(ctx.u.id, 'testimoni.ubah', id, {}); return { id: id, pesan: 'Testimoni diperbarui.' }; }
+  id = CC.id('TM');
+  o.id = id; o.sumber = 'admin'; o.id_siswa = ''; o.izin = '1'; o.urutan = 999; o.dibuat_pada = CC.u.waktu(); o.disetujui_oleh = ctx.u.id; o.disetujui_pada = CC.u.waktu();
+  CC.tambah('Testimoni', o);
+  CC.catat(ctx.u.id, 'testimoni.tambah', id, {});
+  return { id: id, pesan: 'Testimoni ditambahkan' + (status === 'tampil' ? ' dan tampil di halaman promosi.' : '.') };
+} });
+CC.daftar('admin.testimoni.hapus', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  if (!CC.barisLanding('Testimoni')) throw CC.tolak(CC.PESAN_TAB_LANDING);
+  var id = String(p.id || '');
+  if (!CC.ambil('Testimoni', id)) throw CC.tolak('Testimoni tidak ditemukan.');
+  CC.hapusBaris('Testimoni', id);
+  CC.catat(ctx.u.id, 'testimoni.hapus', id, {});
+  return { id: id, pesan: 'Testimoni dihapus.' };
+} });
+
+/* ---------- Testimoni dari siswa (satu per akun; diubah → menunggu persetujuan lagi) */
+CC.idTestiSiswa = function (uid) { return 'TS-' + uid; };
+CC.daftar('testimoni.saya', { roles: ['siswa'], fn: function (ctx) {
+  var rows = CC.barisLanding('Testimoni'); if (!rows) return { testimoni: null, siap: false };
+  var r = CC.ambil('Testimoni', CC.idTestiSiswa(ctx.u.id));
+  return { siap: true, testimoni: r ? { rating: CC.u.num(r.rating, 5), isi: r.isi, kota: r.kota, tampil_nama: r.nama && r.nama.indexOf(' ') < 0 && ctx.u.nama.indexOf(' ') > 0 ? 'depan' : 'lengkap', status: r.status, nama: r.nama, dibuat_pada: r.dibuat_pada } : null };
+} });
+CC.daftar('testimoni.kirim', { roles: ['siswa'], tulis: true, fn: function (ctx, p) {
+  if (!CC.barisLanding('Testimoni')) throw CC.tolak('Fitur testimoni belum disiapkan admin. Coba lagi nanti.');
+  var isi = CC.u.teks(p.isi, 400), rating = CC.u.num(p.rating, 0), f = {};
+  if (isi.length < 20) f.isi = 'Ceritakan minimal 20 karakter';
+  if (rating < 1 || rating > 5) f.rating = 'Pilih 1–5 bintang';
+  if (!p.izin) f.izin = 'Centang izin agar testimoni boleh ditampilkan';
+  if (Object.keys(f).length) throw CC.tolak('Periksa kembali isian testimoni.', f);
+  var nm = String(ctx.u.nama || 'Siswa Nalar').trim(), nama = p.tampil_nama === 'depan' ? nm.split(/\s+/)[0] : nm;
+  var j = CC.ambil('JalurBelajar', ctx.u.id), level = j ? (j.level_saat_ini || j.level_awal || '') : '';
+  var id = CC.idTestiSiswa(ctx.u.id), lama = CC.ambil('Testimoni', id);
+  var o = { nama: CC.u.teks(nama, 60), peran: 'Siswa Nalar' + (level ? ' · ' + level : ''), kota: CC.u.teks(p.kota, 40), rating: rating, isi: isi, status: 'menunggu', izin: '1', sumber: 'siswa', id_siswa: ctx.u.id, disetujui_oleh: '', disetujui_pada: '' };
+  if (lama) CC.simpanBaris('Testimoni', id, o);
+  else { o.id = id; o.foto = ''; o.urutan = 999; o.dibuat_pada = CC.u.waktu(); CC.tambah('Testimoni', o); }
+  CC.catat(ctx.u.id, 'testimoni.kirim', id, { rating: rating });
+  return { pesan: 'Terima kasih! Testimonimu akan tampil setelah disetujui admin.', status: 'menunggu' };
+} });
+CC.jumlahTestiMenunggu = function () { var r = CC.barisLanding('Testimoni'); return r ? r.filter(function (x) { return x.status === 'menunggu'; }).length : 0; };
