@@ -1,7 +1,7 @@
 /* Service worker Nalar: aset statis cache-dulu + segarkan di latar; navigasi jaringan-dulu dengan cadangan offline.
  * Permintaan ke Google Apps Script TIDAK PERNAH di-cache. Naikkan VERSI setiap rilis. */
-var VERSI = 'nalar-v1.8.2';
-var ASET = ['./', './index.html', './css/style.css?v=1.8.2', './js/config.js?v=1.8.2', './js/ikon.js?v=1.8.2', './js/qr.js?v=1.8.2', './js/api.js?v=1.8.2', './js/ui.js?v=1.8.2', './js/app.js?v=1.8.2', './js/hal-siswa.js?v=1.8.2', './js/hal-kana.js?v=1.8.2', './data/kana_assets.json?v=1.7.0', './js/hal-admin.js?v=1.8.2', './js/hal-landing.js?v=1.8.2', './js/ai-setup.js?v=1.8.2', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './img/maskot.png', './img/maskot-besar.webp', './img/landing/layar-beranda.webp', './img/landing/layar-kartu.webp', './img/landing/layar-latihan.webp'];
+var VERSI = 'nalar-v1.8.3';
+var ASET = ['./', './index.html', './css/style.css?v=1.8.3', './js/config.js?v=1.8.3', './js/ikon.js?v=1.8.3', './js/qr.js?v=1.8.3', './js/api.js?v=1.8.3', './js/ui.js?v=1.8.3', './js/app.js?v=1.8.3', './js/hal-siswa.js?v=1.8.3', './js/hal-kana.js?v=1.8.3', './data/kana_assets.json?v=1.7.0', './js/hal-admin.js?v=1.8.3', './js/hal-landing.js?v=1.8.3', './js/ai-setup.js?v=1.8.3', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './img/maskot.png', './img/maskot-besar.webp', './img/landing/layar-beranda.webp', './img/landing/layar-kartu.webp', './img/landing/layar-latihan.webp'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(VERSI).then(function (c) { return c.addAll(ASET); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (x) { return x !== VERSI; }).map(function (x) { return caches.delete(x); })); })); self.clients.claim(); });
 self.addEventListener('fetch', function (e) {

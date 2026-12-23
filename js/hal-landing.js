@@ -1,5 +1,5 @@
 /* =====================================================================
- * hal-landing.js — v1.8.0
+ * hal-landing.js — v1.8.3
  * 1. Halaman promosi publik (#/promo; juga halaman utama untuk pengunjung yang belum masuk).
  * 2. Studio Landing di dashboard admin (#/admin/landing): ubah isi tiap bagian + pratinjau langsung.
  * 3. Testimoni siswa (#/testimoni): siswa menulis, admin menyetujui sebelum tampil.
@@ -8,6 +8,7 @@
  * testimoni yang disetujui, dan angka isi aplikasi yang dihitung dari database.
  * Halaman tampil seketika dari isi bawaan/cache perangkat, lalu diperbarui dari server di latar.
  * File ini tidak memakai fungsi CC.* (logika.js hanya dimuat di mode demo).
+ * v1.8.3: form pembayaran OrderHero disematkan di bagian Harga (diatur di Studio Landing → Harga).
  * ===================================================================== */
 var LANDING_BAWAAN = {
   tampil: { beranda: true, bagian: { promo: true, masalah: true, fitur: true, layar: true, langkah: true, statistik: true, harga: true, testimoni: true, faq: true, cta: true } },
@@ -58,7 +59,9 @@ var LANDING_BAWAAN = {
   harga: {
     judul: 'Satu kali bayar, belajar selamanya', label: 'Akses lifetime', harga_coret: '', catatan: 'Tanpa biaya bulanan. Satu kode untuk satu akun.',
     poin: ['Semua bab jalur belajar', 'Kana Studio lengkap (hiragana & katakana)', 'Latihan JFT-Basic & JLPT', 'Simulasi ujian berwaktu', 'AI Sensei dengan kuota harian', 'Laporan progres belajar'],
-    tombol: 'Daftar & aktifkan', gratis: 'Belum yakin? Daftar gratis dulu, ikut tes penempatan, dan coba Kana Studio.'
+    tombol: 'Daftar & aktifkan', gratis: 'Belum yakin? Daftar gratis dulu, ikut tes penempatan, dan coba Kana Studio.',
+    form_aktif: true, form: 'https://nalar-language-academy.orderhero.id/form/6b2b8b14a87613266204b37c', form_judul: 'Beli akses lifetime',
+    form_info: 'Isi data dan selesaikan pembayaran di sini. Setelah pembayaran diterima, kamu mendapat kode akses untuk dimasukkan di menu Aktivasi.'
   },
   testimoni: { judul: 'Kata mereka yang sudah belajar', sub: 'Cerita asli dari siswa Nalar.' },
   faq: {
@@ -67,7 +70,7 @@ var LANDING_BAWAAN = {
       { t: 'Apakah cocok untuk pemula yang belum bisa hiragana?', j: 'Cocok. Tes penempatan mengecek huruf lebih dulu. Kalau belum lulus, kamu diarahkan ke Kana Studio sampai hafal hiragana dan katakana, baru masuk jalur N5.' },
       { t: 'Apa bedanya JFT-Basic dan JLPT?', j: 'JFT-Basic menguji bahasa Jepang sehari-hari dan dipakai sebagai syarat bahasa untuk visa kerja SSW. JLPT adalah ujian kemampuan bahasa Jepang umum dari N5 sampai N1. Nalar menyiapkan keduanya mulai dari dasar.' },
       { t: 'Berapa biayanya?', j: 'Akses lifetime {harga}, bayar sekali tanpa biaya bulanan. Setelah membayar, kamu menerima kode akses untuk akunmu.' },
-      { t: 'Bagaimana cara membayar?', j: 'Hubungi CS lewat WhatsApp, lakukan pembayaran, lalu kamu menerima kode akses. Masukkan kodenya di menu Aktivasi di aplikasi.' },
+      { t: 'Bagaimana cara membayar?', j: 'Isi form pembayaran di bagian Harga, atau hubungi CS lewat WhatsApp. Setelah pembayaran diterima, kamu mendapat kode akses. Masukkan kodenya di menu Aktivasi di aplikasi.' },
       { t: 'Apakah bisa dipakai di HP?', j: 'Bisa. Nalar berjalan di browser HP maupun laptop, dan bisa dipasang di layar utama seperti aplikasi biasa.' },
       { t: 'Apakah soalnya sama dengan ujian resmi?', j: 'Tidak. Soal latihan dibuat dengan gaya yang mirip ujian untuk berlatih, bukan soal resmi JFT-Basic atau JLPT. Hasil ujianmu tetap ditentukan oleh usahamu sendiri.' },
       { t: 'Apakah ada materi SSW?', j: 'Materi SSW sedang disiapkan dan akan hadir di aplikasi.' }
@@ -126,6 +129,49 @@ function lpPromoAktif(p) {
   return true;
 }
 
+/* ---------- v1.8.3: form pembayaran OrderHero
+ * Admin boleh menempel seluruh kode embed; yang dipakai hanya alamat form-nya (wajib https://….orderhero.id/form/…),
+ * jadi skrip tempelan tidak pernah dijalankan. Tinggi form mengikuti pesan "orderhero:resize" dari OrderHero. */
+function lpFormUrl(v) { var m = String(v || '').match(/https:\/\/(?:[a-z0-9-]+\.)+orderhero\.id\/form\/[\w-]+/i); return m ? m[0] : ''; }
+function lpFormHtml(L, opsi) {
+  var u = L.harga.form_aktif === false ? '' : lpFormUrl(L.harga.form); if (!u) return '';
+  var diam = opsi.pratinjau || DEMO;                                        /* Studio & mode pratinjau: tanpa memuat form asli */
+  return '<div class="lp-form" id="lp-bayar" data-form="' + esc(u) + '"><div class="lp-form-kepala">' + (L.harga.form_judul ? '<h3>' + lpTeks(L, L.harga.form_judul) + '</h3>' : '') + (L.harga.form_info ? '<p>' + lpTeks(L, L.harga.form_info) + '</p>' : '') + '</div>' +
+    '<div class="lp-form-isi' + (diam ? ' diam' : '') + '">' + (diam ? '<div class="lp-form-contoh">' + ik('kartu') + '<b>Form OrderHero tampil di sini</b><small>' + esc(u.replace(/^https:\/\//, '')) + '</small></div>' : '<div class="lp-form-muat" role="status"><span></span>Memuat form pembayaran…</div>') + '</div>' +
+    '<p class="lp-form-bantu">Form tidak muncul? <a href="' + esc(u) + '" target="_blank" rel="noopener">Buka di tab baru</a></p></div>';
+}
+function lpTinggiForm(f, t) { t = Math.round(Number(t) || 0); if (t < 40) return; f._siap = 1; f.style.height = Math.min(t, 8000) + 'px'; var k = f.closest('.lp-form'); if (k) k.classList.add('siap'); }
+function lpMuatForm(k) {
+  var isi = k.querySelector('.lp-form-isi'); if (!isi || isi.classList.contains('diam') || isi.querySelector('iframe')) return;
+  var f = document.createElement('iframe');
+  f.title = 'Form pembayaran'; f.setAttribute('data-orderhero', '1'); f.setAttribute('width', '100%'); f.setAttribute('frameborder', '0'); f.setAttribute('allow', 'payment; clipboard-write');
+  f.style.height = '0px';
+  /* cadangan: form sudah termuat tetapi tidak mengirim tingginya → tampil setinggi 900px dan bisa digulir sendiri */
+  f.addEventListener('load', function () { setTimeout(function () { if (!f._siap) lpTinggiForm(f, 900); }, 4000); });
+  f.src = k.getAttribute('data-form'); isi.appendChild(f);
+}
+window.addEventListener('message', function (e) {
+  var d = e.data; if (!d || typeof d !== 'object' || !e.source || String(d.type || '').indexOf('orderhero:') !== 0) return;
+  var f = [].filter.call(document.querySelectorAll('iframe[data-orderhero]'), function (x) { return x.contentWindow === e.source; })[0];
+  if (!f || !/^https:\/\/([a-z0-9-]+\.)+orderhero\.id$/i.test(e.origin)) return;
+  if (d.type === 'orderhero:resize') lpTinggiForm(f, d.height);
+  if (d.type === 'orderhero:request-viewport') { var y = window.scrollY || window.pageYOffset || 0; e.source.postMessage({ type: 'orderhero:viewport-info', iframeY: f.getBoundingClientRect().top + y, scrollY: y, viewH: window.innerHeight }, e.origin); }
+  if (d.type === 'orderhero:navigate' && typeof d.url === 'string') { var u; try { u = new URL(d.url, e.origin); } catch (x) { return; } if (u.protocol === 'https:') window.location.href = u.href; }
+});
+/* Gambar ulang halaman tanpa menyentuh form yang sudah termuat, supaya isian pembeli tidak hilang */
+function lpGanti(el, html) {
+  var f = el.querySelector('.lp-form iframe'), kL = f && f.closest('.lp-form'), t = document.createElement('div'); t.innerHTML = html;
+  var kB = t.querySelector('.lp-form');
+  if (!kL || !kB || kL.getAttribute('data-form') !== kB.getAttribute('data-form')) { el.innerHTML = html; return; }
+  var sL = kL.closest('.lp-bag'), sB = kB.closest('.lp-bag'), lp = sL.parentNode;
+  var tukar = function (a, b, s) { var x = a.querySelector(s), y = b.querySelector(s); if (x && y) x.parentNode.replaceChild(y, x); };
+  tukar(kL, kB, '.lp-form-kepala'); tukar(sL, sB, '.lp-harga-kartu'); tukar(el, t, '.lp-bar-hp');
+  while (lp.firstChild !== sL) lp.removeChild(lp.firstChild);
+  while (sL.nextSibling) lp.removeChild(sL.nextSibling);
+  while (sB.previousSibling) lp.insertBefore(sB.previousSibling, lp.firstChild);
+  while (sB.nextSibling) lp.appendChild(sB.nextSibling);
+}
+
 function landingHtml(L, opsi) {
   opsi = opsi || {}; L._tamu = !!opsi.pratinjau || !(window.Sesi && Sesi.token);   /* pratinjau Studio selalu tampilan pengunjung */
   var d = L._d, tp = L.tampil.bagian, cta = lpCta(L, L.hero.tombol1 || 'Daftar gratis'), wa = lpWa(L), stat = d.statistik || {}, testi = d.testimoni || [], h = '';
@@ -151,7 +197,7 @@ function landingHtml(L, opsi) {
   if (tp.harga !== false) h += bagian('harga', 'lp-harga', '<div class="lp-harga-kartu lp-muncul"><div class="lp-harga-kiri"><span class="lp-label">' + lpTeks(L, L.harga.label) + '</span><h2>' + lpJudul(L, L.harga.judul) + '</h2>' +
     '<div class="lp-harga-angka">' + (L.harga.harga_coret ? '<s>' + lpTeks(L, L.harga.harga_coret) + '</s>' : '') + '<b>' + lpRupiah(d.harga || 75000) + '</b><small>sekali bayar</small></div>' + (L.harga.catatan ? '<p class="lp-catatan">' + lpTeks(L, L.harga.catatan) + '</p>' : '') +
     lpTombol(lpCta(L, L.harga.tombol || 'Daftar & aktifkan'), 'hitam besar') + (L.harga.gratis ? '<p class="lp-gratis">' + ik('info', 'ik-kecil') + lpTeks(L, L.harga.gratis) + '</p>' : '') + '</div>' +
-    '<ul class="lp-harga-poin">' + (L.harga.poin || []).slice(0, 10).map(function (p) { return '<li>' + ik('cek') + lpTeks(L, p) + '</li>'; }).join('') + '</ul></div>');
+    '<ul class="lp-harga-poin">' + (L.harga.poin || []).slice(0, 10).map(function (p) { return '<li>' + ik('cek') + lpTeks(L, p) + '</li>'; }).join('') + '</ul></div>' + lpFormHtml(L, opsi));
   if (tp.testimoni !== false && testi.length) h += bagian('testimoni', 'lp-testi', kepala(L.testimoni) + '<div class="lp-testi-baris">' + testi.map(function (t) {
     var f = lpGambar(t.foto);
     return '<figure class="lp-testi-kartu lp-muncul">' + (t.contoh ? '<span class="lp-contoh">Contoh (mode demo)</span>' : '') + lpBintang(t.rating) + '<blockquote>“' + esc(t.isi) + '”</blockquote><figcaption>' + (f ? '<img src="' + esc(f) + '" alt="" loading="lazy">' : '<span class="lp-inisial">' + lpInisial(t.nama) + '</span>') + '<span><b>' + esc(t.nama) + '</b><small>' + esc([t.peran, t.kota].filter(Boolean).join(' · ')) + '</small></span></figcaption></figure>';
@@ -183,15 +229,22 @@ function pasangLanding(el, opsi) {
   if (!opsi.pratinjau) {
     var bar = el.querySelector('.lp-bar-hp'), hero = el.querySelector('.lp-hero');
     if (bar && hero && 'IntersectionObserver' in window) new IntersectionObserver(function (es) { bar.classList.toggle('tampak', !es[0].isIntersecting); }).observe(hero);
+    var form = el.querySelector('.lp-form');
+    if (form && !('IntersectionObserver' in window)) lpMuatForm(form);
+    else if (form) {
+      /* form dimuat saat hampir terlihat agar halaman tetap ringan; bilah HP disembunyikan selama form di layar */
+      var iof = new IntersectionObserver(function (es) { if (es.some(function (x) { return x.isIntersecting; })) { iof.disconnect(); lpMuatForm(form); } }, { rootMargin: '900px 0px' }); iof.observe(form);
+      if (bar) new IntersectionObserver(function (es) { bar.classList.toggle('minggir', es[es.length - 1].isIntersecting); }, { rootMargin: '-25% 0px -25% 0px' }).observe(form);
+    }
   }
 }
 function landingSeo(L) {
   document.title = String(L.seo.judul || LANDING_BAWAAN.seo.judul).slice(0, 90);
   var m = document.querySelector('meta[name="description"]'); if (m) m.setAttribute('content', String(L.seo.deskripsi || LANDING_BAWAAN.seo.deskripsi).slice(0, 200));
 }
-Router.daftar('promo', { judul: 'Belajar bahasa Jepang untuk kerja ke Jepang', polos: true, render: function (ctx) {
+Router.daftar('promo', { judul: 'Belajar bahasa Jepang untuk kerja ke Jepang', polos: true, get tanpaSegar() { return !!document.querySelector('.lp-form iframe'); }, render: function (ctx) {
   var cache = landingCache(), terakhir = JSON.stringify(cache || {}), dariAwal = _lpAwal; _lpAwal = 0;
-  function gambar(d) { var L = landingGabung(d); ctx.el.innerHTML = landingHtml(L); pasangLanding(ctx.el); landingSeo(L); }
+  function gambar(d) { var L = landingGabung(d); lpGanti(ctx.el, landingHtml(L)); pasangLanding(ctx.el); landingSeo(L); }
   gambar(cache || {});
   Q('landing.data', {}).then(function (d) {
     landingSimpanCache(d);
@@ -217,7 +270,8 @@ var STUDIO_SKEMA = {
   layar: [['judul', 'Judul bagian', 'teks', 90], ['sub', 'Kalimat pendukung', 'area', 200], ['item', 'Tangkapan layar (tegak, rasio HP)', 'ulang', 3, [['gambar', 'Gambar', 'gambar'], ['judul', 'Judul', 'teks', 40], ['teks', 'Keterangan', 'area', 120]]]],
   langkah: [['judul', 'Judul bagian', 'teks', 90], ['item', 'Langkah', 'ulang', 5, [['judul', 'Langkah', 'teks', 50], ['teks', 'Penjelasan', 'area', 160]]]],
   statistik: [['judul', 'Judul bagian', 'teks', 60], ['tampil', 'Angka yang ditampilkan (dihitung otomatis dari database; angka 0 disembunyikan)', 'ceks']],
-  harga: [['label', 'Label', 'teks', 40], ['judul', 'Judul', 'teks', 90], ['harga_coret', 'Harga coret (opsional, mis. Rp150.000)', 'teks', 30, 'Isi hanya bila harga normal itu memang pernah berlaku.'], ['catatan', 'Catatan di bawah harga', 'teks', 120], ['poin', 'Yang didapat (satu per baris, maks. 10)', 'daftar', 10], ['tombol', 'Teks tombol', 'teks', 30], ['gratis', 'Ajakan coba gratis', 'area', 200]],
+  harga: [['label', 'Label', 'teks', 40], ['judul', 'Judul', 'teks', 90], ['harga_coret', 'Harga coret (opsional, mis. Rp150.000)', 'teks', 30, 'Isi hanya bila harga normal itu memang pernah berlaku.'], ['catatan', 'Catatan di bawah harga', 'teks', 120], ['poin', 'Yang didapat (satu per baris, maks. 10)', 'daftar', 10], ['tombol', 'Teks tombol', 'teks', 30], ['gratis', 'Ajakan coba gratis', 'area', 200],
+    ['form_aktif', 'Tampilkan form pembayaran OrderHero', 'cek', 0, 'Bila dimatikan, sesuaikan juga jawaban FAQ "Bagaimana cara membayar?".'], ['form', 'Kode embed atau tautan form OrderHero', 'sematkan', 0, 'Tempel kode embed utuh dari OrderHero. Yang disimpan hanya alamat form-nya.'], ['form_judul', 'Judul di atas form', 'teks', 60], ['form_info', 'Petunjuk di atas form', 'area', 260]],
   testimoni: [['judul', 'Judul bagian', 'teks', 90], ['sub', 'Kalimat pendukung', 'teks', 160]],
   faq: [['judul', 'Judul bagian', 'teks', 90], ['item', 'Pertanyaan', 'ulang', 12, [['t', 'Pertanyaan', 'teks', 140], ['j', 'Jawaban', 'area', 600]]]],
   cta: [['judul', 'Judul', 'teks', 100, 'Apit kata dengan *bintang* untuk menyorotnya.'], ['sub', 'Kalimat pendukung', 'area', 200], ['tombol', 'Teks tombol', 'teks', 30]],
@@ -229,6 +283,7 @@ function stBidang(f, v, awalan) {
   var n = (awalan || '') + f[0], id = 'st-' + n.replace(/\W/g, '-'), lbl = '<label class="st-lbl" for="' + id + '">' + esc(f[1]) + '</label>', bantu = f[4] ? '<small class="st-bantu">' + esc(f[4]) + '</small>' : '';
   if (f[2] === 'cek') return '<label class="st-cek"><input type="checkbox" data-f="' + f[0] + '"' + (v ? ' checked' : '') + '><span>' + esc(f[1]) + '</span></label>' + bantu;
   if (f[2] === 'teks' || f[2] === 'tanggal') return '<div class="st-bidang">' + lbl + '<input id="' + id + '" type="' + (f[2] === 'tanggal' ? 'date' : 'text') + '" data-f="' + f[0] + '" value="' + esc(v) + '"' + (f[3] ? ' maxlength="' + f[3] + '"' : '') + '>' + bantu + '</div>';
+  if (f[2] === 'sematkan') return '<div class="st-bidang">' + lbl + '<textarea id="' + id + '" rows="3" data-f="' + f[0] + '" data-sematkan spellcheck="false" placeholder="https://….orderhero.id/form/…">' + esc(v) + '</textarea><small class="st-galat" hidden>Tautan form tidak dikenali. Harus berisi alamat https://….orderhero.id/form/…</small>' + bantu + '</div>';
   if (f[2] === 'area') return '<div class="st-bidang">' + lbl + '<textarea id="' + id + '" rows="' + (f[3] > 300 ? 4 : f[3] > 150 ? 3 : 2) + '" data-f="' + f[0] + '" maxlength="' + f[3] + '">' + esc(v) + '</textarea>' + bantu + '</div>';
   if (f[2] === 'daftar') return '<div class="st-bidang">' + lbl + '<textarea id="' + id + '" rows="' + Math.min(6, f[3] + 1) + '" data-f="' + f[0] + '" data-daftar="' + f[3] + '">' + esc((v || []).join('\n')) + '</textarea>' + bantu + '</div>';
   if (f[2] === 'ikon') return '<div class="st-bidang">' + lbl + '<div class="st-ikon-pilih" data-f="' + f[0] + '" data-nilai="' + esc(v || 'bintang') + '">' + LANDING_IKON.map(function (x) { return '<button type="button" class="' + (x === (v || 'bintang') ? 'on' : '') + '" data-ikon="' + x + '" aria-label="Ikon ' + x + '">' + ik(x) + '</button>'; }).join('') + '</div></div>';
@@ -248,6 +303,7 @@ function stBaca(wadah, skema) {
     if (!el) return;
     if (f[2] === 'cek') o[f[0]] = el.checked;
     else if (f[2] === 'daftar') o[f[0]] = el.value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).slice(0, f[3]);
+    else if (f[2] === 'sematkan') o[f[0]] = lpFormUrl(el.value);
     else if (f[2] === 'ikon') o[f[0]] = el.getAttribute('data-nilai') || 'bintang';
     else if (f[2] === 'ceks') o[f[0]] = [].slice.call(el.querySelectorAll('input:checked')).map(function (c) { return c.value; });
     else if (f[2] === 'ulang') o[f[0]] = [].slice.call(el.querySelectorAll(':scope > .st-butir-daftar > .st-butir')).map(function (b) { return stBaca(b, f[4]); });
@@ -292,7 +348,7 @@ Router.daftar('admin/landing', { judul: 'Studio Landing', peran: ['admin'], tanp
       form = '<label class="st-cek besar"><input type="checkbox" data-f="beranda"' + (L0.tampil.beranda !== false ? ' checked' : '') + '><span><b>Jadikan halaman utama situs</b><small>Pengunjung yang belum masuk langsung melihat halaman promosi. Matikan agar alamat utama kembali ke halaman Masuk.</small></span></label>' +
         '<div class="st-bidang"><span class="st-lbl">Bagian yang ditampilkan</span><div class="st-ceks">' + Object.keys(LANDING_BAWAAN.tampil.bagian).map(function (b) { var nm = (STUDIO_TAB.filter(function (t) { return t[0] === b; })[0] || [b, b])[1]; return '<label class="st-cek"><input type="checkbox" data-bagian="' + b + '"' + (L0.tampil.bagian[b] !== false ? ' checked' : '') + '><span>' + esc(nm) + '</span></label>'; }).join('') + '</div><small class="st-bantu">Hero, Harga di bagian atas, dan kaki halaman selalu tampil. Testimoni hanya muncul bila ada yang disetujui.</small></div>';
     } else form = STUDIO_SKEMA[tab].map(function (f) { return stBidang(f, nilai[f[0]], ''); }).join('');
-    if (tab === 'harga') form = '<div class="kartu lilac kecil" style="padding:12px 14px;margin-bottom:12px">' + ik('info', 'ik-kecil') + ' Harga diambil dari <b>Pengaturan → HARGA_LIFETIME</b> (sekarang ' + lpRupiah(d.harga) + ').</div>' + form;
+    if (tab === 'harga') form = '<div class="kartu lilac kecil" style="padding:12px 14px;margin-bottom:12px">' + ik('info', 'ik-kecil') + ' Harga diambil dari <b>Pengaturan → HARGA_LIFETIME</b> (sekarang ' + lpRupiah(d.harga) + '). Harga di form diatur di OrderHero, jadi samakan keduanya.</div>' + form;
     if (tab === 'kontak') form = '<div class="kartu lilac kecil" style="padding:12px 14px;margin-bottom:12px">' + ik('wa', 'ik-kecil') + ' Tombol WhatsApp memakai nomor CS di <b>Pengaturan → CS_WA</b>' + (d.cs && d.cs.wa ? ' (' + esc(d.cs.wa) + ').' : ' — belum diisi.') + '</div>' + form;
     var testiHtml = tab !== 'testimoni' ? '' : '<div class="st-testi-kepala"><div><b>Daftar testimoni</b><small class="redup"> · ' + tampil.length + ' tampil · ' + menunggu + ' menunggu</small></div><button type="button" class="tombol kecil hitam" data-st="testi-tambah">' + ik('tambah') + 'Tambah testimoni</button></div>' +
       (d.testimoni.length ? d.testimoni.filter(function (t) { return t.status === 'menunggu'; }).concat(d.testimoni.filter(function (t) { return t.status !== 'menunggu'; })).map(function (t) {
@@ -329,7 +385,8 @@ Router.daftar('admin/landing', { judul: 'Studio Landing', peran: ['admin'], tanp
     }
     pasangLanding(bingkai, { pratinjau: true });
     if (window.ResizeObserver) new ResizeObserver(skala).observe(layar);
-    w.addEventListener('input', function () { clearTimeout(jeda); jeda = setTimeout(pratinjau, 250); });
+    function cekSematkan(t) { var u = lpFormUrl(t.value), salah = !!t.value.trim() && !u; if (u && t.value !== u) t.value = u; t.parentNode.querySelector('.st-galat').hidden = !salah; return !salah; }
+    w.addEventListener('input', function (e) { if (e.target.matches('[data-sematkan]')) cekSematkan(e.target); clearTimeout(jeda); jeda = setTimeout(pratinjau, 250); });
     w.addEventListener('change', function (e) {
       if (e.target.matches('input[type=checkbox]')) return pratinjau();
       var lb = e.target.closest && e.target.closest('[data-st-unggah]'); if (!lb || !e.target.files || !e.target.files[0]) return;
@@ -357,6 +414,7 @@ Router.daftar('admin/landing', { judul: 'Studio Landing', peran: ['admin'], tanp
     ctx.el.querySelector('.st-kaki').addEventListener('click', function (e) {
       var b = e.target.closest('[data-st]'); if (!b) return;
       if (b.getAttribute('data-st') === 'simpan') {
+        var sm = w.querySelector('[data-sematkan]'); if (sm && !cekSematkan(sm)) { sm.focus(); UI.toast('Periksa tautan form OrderHero.', 'galat'); return; }
         b.classList.add('memuat');
         T('admin.landing.simpan', { bagian: tab, isi: draf() }, { sesudah: [['admin.landing.data', {}]] }).then(function (r) { UI.toast(r.pesan, 'ok'); ctx.muatUlang(); }, function (err) { b.classList.remove('memuat'); UI.galat(err); });
       } else UI.yakin('Kembalikan bagian ini ke isi bawaan?', 'Isian bagian "' + (STUDIO_TAB.filter(function (t) { return t[0] === tab; })[0] || [0, tab])[1] + '" diganti isi bawaan aplikasi.', 'Kembalikan bawaan').then(function (ya) {
