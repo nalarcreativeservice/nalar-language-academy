@@ -6,7 +6,7 @@
  * 3 gerbang. Server hanya dipanggil 2 kali: kana.status (baca, cache)
  * dan kana.simpanSesi (sekali di akhir sesi). Aset: data/kana_assets.json.
  * ===================================================================== */
-var KANA_V = '1.7.0';
+var KANA_V = '1.7.0'; /* versi aset data/kana_assets.json (tidak berubah di v1.7.2) */
 var KanaAset = null, janjiKanaAset = null;
 /* Bantu baca ekstra (dari kana.status): menampilkan bacaan kana di kartu pola. Tidak mengunci apa pun. */
 var KANA_BANTU = false;
@@ -174,7 +174,7 @@ function kartuHtml(A, st, ch, opsi) {
     '<div class="kf-bawah"><button type="button" class="kf-cek' + (hafal ? ' on' : '') + '" data-kf="hafal" aria-pressed="' + hafal + '" aria-label="Tandai ' + esc(ch) + ' sudah hafal"><span class="kf-kotak">' + ik('cek') + '</span><span class="kf-rom-kecil">' + esc(k.romaji) + '</span></button><span class="kf-huruf-kecil jp">' + esc(ch) + '</span></div>' +
     '</div>' + (k.gd ? '<img class="kf-gbr" src="' + esc(k.gd) + '" alt="' + esc('Kartu depan ' + ch + (k.kk ? ': ' + k.kk : '')) + '" decoding="async">' : '') + '</div>';
   var belakang = '<div class="kf-muka kf-belakang' + (k.gb ? ' ada-gbr' : '') + '"><div class="kf-isi">' +
-    '<div class="kf-b-atas"><span class="kf-b-huruf jp' + (ch.length > 1 ? ' dua' : '') + '" style="color:' + k.w + '">' + esc(ch) + '</span>' + kata + '</div>' +
+    '<span class="kf-b-huruf jp' + (ch.length > 1 ? ' dua' : '') + '" style="color:' + k.w + '">' + esc(ch) + '</span>' + kata +
     '<div class="kf-urut"><span class="kf-label">Urutan goresan</span><div class="kf-gores">' + urutanGoresHtml(A, ch, k.w) + '</div></div>' +
     '<div class="kf-kaki"><b>KARTU ' + k.nomor + '</b><span class="kf-jenis">' + nm + '</span><span class="kf-mirip">' + kaki + '</span><i class="kf-lubang" aria-hidden="true"></i></div>' +
     '</div>' + (k.gb ? '<img class="kf-gbr" src="' + esc(k.gb) + '" alt="' + esc('Kartu belakang ' + ch) + '" decoding="async" loading="lazy">' : '') + '</div>';
