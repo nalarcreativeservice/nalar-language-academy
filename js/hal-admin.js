@@ -671,6 +671,13 @@ Router.daftar('admin/pengaturan', { judul: 'Pengaturan', peran: ['admin'], muat:
 /* ===================== v1.7.0: Flashcard Kana — gambar & isi kartu per huruf =====================
  * Gambar depan = kartu utuh (rasio 2:3) yang tampil penuh sebagai muka kartu. Gambar belakang opsional;
  * tanpa gambar, sisi belakang dibuat otomatis. Isian kosong = isi bawaan (data/kana_assets.json). */
+/* Pengurai contoh kata untuk pratinjau (aturan sama dengan pengurai di server, kana.js). logika.js hanya dimuat
+ * di mode demo, jadi halaman admin tidak boleh memakai fungsi CC saat terhubung ke Apps Script. */
+function contohKartuAdmin(v) {
+  return String(v || '').split(/\r?\n/).map(function (b) {
+    var m = String(b).match(/^\s*(.+?)\s*(?:=|\||:|—|–)\s*(.+?)\s*$/); return m ? [m[1], m[2]] : (String(b).trim() ? [String(b).trim(), ''] : null);
+  }).filter(Boolean).slice(0, 6).map(function (x) { return [String(x[0]).slice(0, 24), String(x[1]).slice(0, 48)]; });
+}
 function srcKartuAdmin(v, lokal, server) {
   v = String(v || '').trim(); if (!v) return '';
   if (lokal && lokal[v]) return lokal[v];
@@ -722,7 +729,7 @@ function bukaEditorKartu(ctx, A, peta, ch) {
     function nilai() { return UI.form(f); }
     function pratinjau() {
       var v = nilai(), balik = pra.querySelector('.kf-kartu.terbalik'), st = { kartu: {}, audio: {} };
-      st.kartu[ch] = { kk: v.kata_kunci, cr: v.cerita, contoh: CC.contohKartu(v.contoh), gd: srcKartuAdmin(v.gambar_depan, lokal, { nilai: k.gambar_depan, url: k.url_depan }), gb: srcKartuAdmin(v.gambar_belakang, lokal, { nilai: k.gambar_belakang, url: k.url_belakang }) };
+      st.kartu[ch] = { kk: v.kata_kunci, cr: v.cerita, contoh: contohKartuAdmin(v.contoh), gd: srcKartuAdmin(v.gambar_depan, lokal, { nilai: k.gambar_depan, url: k.url_depan }), gb: srcKartuAdmin(v.gambar_belakang, lokal, { nilai: k.gambar_belakang, url: k.url_belakang }) };
       if (!st.kartu[ch].contoh.length) delete st.kartu[ch].contoh;
       pra.innerHTML = kartuHtml(A, st, ch); pasangKartu(pra);
       if (balik) pra.querySelector('.kf-kartu').classList.add('terbalik');
@@ -733,7 +740,8 @@ function bukaEditorKartu(ctx, A, peta, ch) {
       var inp = lb.closest('.kk-bidang').querySelector('input[name]'); lb.classList.add('memuat');
       UI.bacaBerkas(e.target.files[0], 1600).then(function (b) {
         return T('admin.gambar.unggah', { awalan: 'kana', berkas: { nama: 'kartu_' + romaji(A, ch) + '_' + inp.name.replace('gambar_', '') + '_' + b.nama, mime: b.mime, data: b.data } }).then(function (r) {
-          lokal[r.id] = b.pratinjau; inp.value = r.id; pratinjau(); UI.toast('Gambar terunggah. Tekan Simpan kartu agar siswa melihatnya.', 'ok');
+          var nilai = /^DEMO-/.test(r.id) ? r.id : (r.tautan || r.id);
+          lokal[nilai] = b.pratinjau; inp.value = nilai; pratinjau(); UI.toast('Gambar terunggah. Tekan Simpan kartu agar siswa melihatnya.', 'ok');
         });
       }).then(function () { lb.classList.remove('memuat'); e.target.value = ''; }, function (err) { lb.classList.remove('memuat'); e.target.value = ''; UI.galat(err); });
     });
