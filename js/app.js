@@ -70,7 +70,7 @@ var Router = {
 
 /* ---------- Kerangka aplikasi */
 var MENU = {
-  siswa: [['beranda', 'Dashboard', 'rumah'], ['jalur', 'Jalur Belajar', 'buku'], ['latihan', 'Latihan', 'terjemah'], ['ssw', 'SSW', 'kerja', 'Segera'], ['sensei', 'AI Sensei', 'robot'], ['jadwal', 'Jadwal', 'kalender'], ['laporan', 'Laporan', 'grafik'], ['akses', 'Aktivasi', 'gembok'], ['profil', 'Profil', 'profil']],
+  siswa: [['beranda', 'Dashboard', 'rumah'], ['jalur', 'Jalur Belajar', 'buku'], ['latihan', 'Latihan', 'terjemah'], ['flashcard', 'Flashcard', 'kartu', 'Segera'], ['ssw', 'SSW', 'kerja', 'Segera'], ['sensei', 'AI Sensei', 'robot'], ['jadwal', 'Jadwal', 'kalender'], ['laporan', 'Laporan', 'grafik'], ['akses', 'Aktivasi', 'gembok'], ['profil', 'Profil', 'profil']],
   admin: [['admin', 'Ringkasan', 'rumah'], ['admin/siswa', 'Pengguna', 'pengguna'], ['admin/kurikulum', 'Kurikulum', 'cabang'], ['admin/soal', 'Bank Soal', 'soal'], ['admin/materi', 'Materi & Impor', 'impor'], ['admin/kana', 'Flashcard Kana', 'kartu'], ['admin/landing', 'Studio Landing', 'situs'], ['admin/kode', 'Kode Akses', 'gembok'], ['admin/laporan', 'Laporan', 'grafik'], ['admin/ai', 'Manajemen AI', 'robot'], ['admin/pengaturan', 'Pengaturan', 'gerigi']]
 };
 var BAWAH = { siswa: ['beranda', 'jalur', 'latihan', 'sensei', 'jadwal'], admin: ['admin', 'admin/siswa', 'admin/soal', 'admin/kode', 'admin/ai'] };
@@ -282,7 +282,7 @@ Router.daftar('daftar', { judul: 'Daftar', polos: true, tamu: true, render: func
   var undangan = Google.cfg && Google.cfg.pendaftaran === 'undangan';
   ctx.el.innerHTML = kerangkaAuth('Daftar akun siswa', undangan ? 'Pendaftaran saat ini hanya lewat undangan admin.' : 'Gratis. Setelah daftar, verifikasi email, pilih target ujian, lalu kerjakan placement test.',
     blokGoogle() + '<form class="form" id="f-daftar" novalidate>' + UI.isian('nama', 'Nama lengkap', { wajib: true, atr: ' autocomplete="name"' }) + UI.isian('email', 'Email', { tipe: 'email', wajib: true, atr: ' autocomplete="email"' }) +
-    UI.isian('no_wa', 'Nomor WhatsApp (opsional)', { tipe: 'tel', ph: '0812xxxxxxx', bantu: 'Untuk info kelas dan bantuan CS. Bisa diisi nanti di Profil.' }) + UI.isian('kontak_wali', 'Kontak wali (opsional)', { ph: 'Nama & nomor wali' }) +
+    UI.isian('no_wa', 'Nomor WhatsApp (opsional)', { tipe: 'tel', ph: '0812xxxxxxx', bantu: 'Untuk info kelas dan bantuan CS. Bisa diisi nanti di Profil.' }) +
     UI.isian('sandi', 'Kata sandi', { tipe: 'password', wajib: true, bantu: 'Minimal 8 karakter.', atr: ' autocomplete="new-password"' }) +
     '<button class="tombol hitam besar penuh" type="submit">Daftar ' + ik('panah-kanan') + '</button></form><p class="redup tengah">Sudah punya akun? <a href="#/masuk" style="color:var(--a-biru);font-weight:700">Masuk</a></p>');
   var f = ctx.el.querySelector('#f-daftar');
