@@ -880,6 +880,8 @@ CC.soalKlien = function (q, kunci) {
 
 /* ---------- Jalur belajar */
 CC.skorKomp = function (profil, k) { var p = profil[k]; return p && p.jumlah > 0 ? p.skor : 50; };
+/* v1.8.6: pelengkap baru disisipkan setelah sekian bab inti, supaya kosakata & polanya sudah dipelajari */
+CC.PELENGKAP_SETELAH = { 'N5-K1': 3, 'N5-SI': 3, 'N5-K2': 6, 'N5-K3': 9, 'N5-K4': 12, 'N5-CH': 12, 'N5-DK': 15 };
 CC.susunJalur = function (jalur, profil) {
   var target = jalur.target_ujian || 'UMUM', idxT = CC.levelIdx(CC.LEVEL_TARGET[target] || 'N3'), idxA = CC.levelIdx(CC.lv(jalur.level_awal));
   var bobot = CC.BOBOT[target] || CC.BOBOT.UMUM, urutan = [], lewat = (jalur.lewat || []).slice();
@@ -887,13 +889,18 @@ CC.susunJalur = function (jalur, profil) {
     if (li > idxT) return;
     var babs = CC.bab().filter(function (b) { return b.level === lv; });
     var inti = babs.filter(function (b) { return b.jenis_bab !== 'pelengkap'; });
-    var plk = babs.filter(function (b) { return b.jenis_bab === 'pelengkap'; }).sort(function (a, b) {
+    /* v1.8.6: bab Strategi ujian (id berakhiran -ST) selalu paling akhir di levelnya */
+    var strategi = babs.filter(function (b) { return b.jenis_bab === 'pelengkap' && /-ST$/.test(b.id); });
+    var plk = babs.filter(function (b) { return b.jenis_bab === 'pelengkap' && !/-ST$/.test(b.id); }).sort(function (a, b) {
       var pa = (100 - CC.skorKomp(profil, a.kompetensi_utama)) * (bobot[a.kompetensi_utama] || 1), pb = (100 - CC.skorKomp(profil, b.kompetensi_utama)) * (bobot[b.kompetensi_utama] || 1);
       return pb - pa;
     });
-    var j = 0;
-    inti.forEach(function (b, i) { urutan.push(b.id); if ((i + 1) % 3 === 0 && j < plk.length) urutan.push(plk[j++].id); });
-    while (j < plk.length) urutan.push(plk[j++].id);
+    inti.forEach(function (b, i) {
+      urutan.push(b.id); if ((i + 1) % 3 !== 0) return;
+      for (var j = 0; j < plk.length; j++) if ((CC.PELENGKAP_SETELAH[plk[j].id] || 0) <= i + 1) { urutan.push(plk.splice(j, 1)[0].id); break; }
+    });
+    plk.forEach(function (b) { urutan.push(b.id); });
+    strategi.forEach(function (b) { urutan.push(b.id); });
     if (li < idxA) babs.forEach(function (b) { if (lewat.indexOf(b.id) < 0 && !CC.babDasar(jalur, b)) lewat.push(b.id); });
   });
   lewat = lewat.filter(function (id) { return !CC.babDasar(jalur, CC.petaBab()[id]); });
@@ -2521,7 +2528,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
 CC.A = CC.A || {}; CC.daftar = CC.daftar || function (n, d) { CC.A[n] = d; };
 CC.sistemSensei = function (level) {
   return 'Kamu adalah AI Sensei di ' + CC.set('NAMA_LEMBAGA') + ', guru bahasa Jepang yang ramah untuk pelajar Indonesia level ' + (level || 'pemula') + '. ' +
-    'Jawab dalam bahasa Indonesia sederhana, maksimal 120 kata. Saat memberi contoh, tulis kalimat Jepang, lalu cara baca (romaji) dalam kurung, lalu artinya. ' +
+    'Jawab dalam bahasa Indonesia sederhana, maksimal 120 kata. Saat memberi contoh, tulis kalimat Jepang, lalu cara bacanya dengan hiragana atau katakana dalam kurung, lalu artinya. Jangan menulis romaji. ' +
     'Jangan memberi jawaban kunci soal ujian; jelaskan konsepnya. Bila pertanyaan di luar belajar bahasa Jepang, JLPT, atau JFT-Basic, arahkan kembali dengan sopan.';
 };
 CC.kuotaHari = function (uid) { var id = uid + '|' + CC.u.hari(), r = CC.ambil('KuotaAI', id) || {}; return { id: id, tanya: CC.u.num(r.jumlah_tanya_ai), analisis: CC.u.num(r.jumlah_analisis) }; };
@@ -2569,7 +2576,7 @@ CC.catatAI = function (fitur, uid, hasil, opsi) {
 CC.jawabanTersimpan = function (q) {
   var t = String(q || ''), hasil = [];
   CC.semua('PolaBunpou').forEach(function (b) { var kunci = CC.polos(b.pola).replace(/N\d?|V|～|\s/g, ''); if ((kunci && kunci.length >= 1 && t.indexOf(kunci) >= 0) || t.toLowerCase().indexOf(String(b.arti_id).toLowerCase()) >= 0) hasil.push('• ' + b.pola + ' — ' + b.arti_id + '. ' + b.penjelasan + ' Contoh: ' + CC.polos(b.contoh_kalimat)); });
-  CC.semua('Kosakata').forEach(function (k) { if (hasil.length < 5 && k.kata.length > 1 && (t.indexOf(k.kata) >= 0 || t.indexOf(k.baca) >= 0)) hasil.push('• ' + k.kata + ' (' + k.baca + ', ' + k.romaji + ') = ' + k.arti_id); });
+  CC.semua('Kosakata').forEach(function (k) { if (hasil.length < 5 && k.kata.length > 1 && (t.indexOf(k.kata) >= 0 || t.indexOf(k.baca) >= 0)) hasil.push('• ' + k.kata + ' (' + k.baca + ') = ' + k.arti_id); });
   CC.semua('Kanji').forEach(function (k) { if (hasil.length < 5 && t.indexOf(k.kanji) >= 0) hasil.push('• ' + k.kanji + ' = ' + k.arti_id + ' (kun: ' + k.kunyomi + ', on: ' + k.onyomi + ')'); });
   return hasil.slice(0, 4);
 };
@@ -2581,8 +2588,10 @@ CC.pesanFallback = function (alasan, q) {
 CC.daftar('ai.tanya', { roles: ['siswa', 'admin'], belajar: true, kunciSendiri: true, fn: function (ctx, p) {
   var q = CC.u.teks(p.q, 600); if (q.length < 2) throw CC.tolak('Tulis pertanyaan Anda.');
   var uid = ctx.u.id, admin = ctx.u.peran === 'admin', j = admin ? null : CC.jalurSiswa(uid), level = j ? j.level_saat_ini : 'N5';
-  var kunci = CC.u.normal(q), cid = 'C-' + CC.u.hash(kunci + '|' + level), c = CC.ambil('AICache', cid), maks = CC.setNum('AI_KUOTA_SISWA');
+  var kunci = CC.u.normal(q), cid = 'C-' + CC.u.hash(kunci + '|' + level + '|kana'), c = CC.ambil('AICache', cid), maks = CC.setNum('AI_KUOTA_SISWA');
   var k = CC.kuotaHari(uid), sisa = admin ? null : Math.max(0, maks - k.tanya);
+  /* Jawaban dari masa romaji (sebelum v1.8.5) hanya dipakai bila sudah divalidasi admin */
+  if (!c) { var cidLama = 'C-' + CC.u.hash(kunci + '|' + level), lama = CC.ambil('AICache', cidLama); if (lama && String(lama.tervalidasi) === '1') { c = lama; cid = cidLama; } }
   if (c && c.kunci_pertanyaan === kunci && String(c.tervalidasi) !== '-1') {
     CC.tulis(function () { CC.ubah('AICache', cid, { jumlah_pakai: CC.u.num(c.jumlah_pakai) + 1 }); CC.catatAI('tanya', uid, { log: [] }, { cache: true }); });
     return { jawaban: c.jawaban_tervalidasi, sumber: 'cache', tervalidasi: String(c.tervalidasi) === '1', sisa: sisa, maks: maks };
@@ -2958,7 +2967,19 @@ CC.TABEL_MATERI = {
   PolaBunpou: { wajib: ['level', 'pola', 'arti_id'], kunci: function (r) { return r.level + '|' + r.pola; }, status: 'status_validasi', pre: 'PB' },
   Bacaan: { wajib: ['level', 'judul', 'teks'], kunci: function (r) { return r.level + '|' + r.judul; }, status: 'status_validasi', pre: 'BC' },
   Audio: { wajib: ['level', 'judul', 'transkrip'], kunci: function (r) { return r.level + '|' + r.judul; }, status: 'status_validasi', pre: 'AU' },
-  BankSoal: { wajib: ['level', 'kompetensi', 'pertanyaan', 'pilihan', 'kunci_jawaban'], kunci: function (r) { return r.level + '|' + CC.u.normal(r.pertanyaan); }, status: 'status', pre: 'Q' }
+  BankSoal: { wajib: ['level', 'kompetensi', 'pertanyaan', 'pilihan', 'kunci_jawaban'], /* v1.8.6: soal yang sama teksnya tetapi beda audio/bacaan bukan duplikat (mis. "－メモ－" pada respons cepat) */
+    kunci: function (r) { return r.level + '|' + CC.u.normal(r.pertanyaan) + (r.id_audio ? '|a:' + r.id_audio : '') + (r.id_bacaan ? '|b:' + r.id_bacaan : ''); }, status: 'status', pre: 'Q' }
+};
+/* v1.8.6: bab pelengkap yang dibuat otomatis (berstatus draf) saat isinya diimpor. id|level|nomor|judul|target|kompetensi|deskripsi */
+CC.BAB_PELENGKAP = [
+  'N5-K3|N5|107|Kanji N5 (3): arah, tubuh, dan keluarga|JLPT|kanji|Kanji arah, waktu, anggota tubuh, keluarga, dan cuaca.',
+  'N5-K4|N5|108|Kanji N5 (4): sekolah, kota, dan kata kerja|JLPT|kanji|Kanji sekolah, tempat, kata kerja, dan kata sifat dasar.'
+];
+CC.buatBabPelengkap = function (rows) {
+  var perlu = {}; rows.forEach(function (r) { if (r.id_bab) perlu[r.id_bab] = 1; });
+  var baru = CC.BAB_PELENGKAP.map(function (s) { return s.split('|'); }).filter(function (f) { return perlu[f[0]] && !CC.ambil('Kurikulum', f[0]); });
+  baru.forEach(function (f) { CC.simpanBaris('Kurikulum', f[0], { bahasa: 'jepang', level: f[1], nomor_bab: f[2], judul_bab: f[3], subbab: '', urutan: f[2], acuan_minna: '', target_ujian: f[4], status_terbit: 'draf', jenis_bab: 'pelengkap', kompetensi_utama: f[5], deskripsi: f[6], estimasi_menit: 30 }); });
+  return baru.map(function (f) { return f[3]; });
 };
 
 CC.daftar('admin.ringkas', { roles: ['admin'], fn: function () {
@@ -3151,6 +3172,8 @@ CC.daftar('admin.impor', { roles: ['admin'], tulis: true, fn: function (ctx, p) 
   if (kurang.length) throw CC.tolak('Kolom wajib tidak ada: ' + kurang.join(', ') + '. Kolom yang dikenali: ' + kolomSah.join(', '));
   var tidakDikenal = head.filter(function (h) { return h && kolomSah.indexOf(h) < 0; });
   var ada = {}; CC.semua(t).forEach(function (r) { ada[d.kunci(r)] = 1; });
+  /* v1.8.6: kolom id_audio / id_bacaan boleh berisi JUDUL audio/bacaan; diganti ke id-nya saat impor */
+  var petaJudul = {}; if (t === 'BankSoal') ['Audio', 'Bacaan'].forEach(function (tb) { petaJudul[tb] = {}; CC.semua(tb).forEach(function (r) { petaJudul[tb][r.id] = r.id; petaJudul[tb][r.level + '|' + r.judul] = r.id; }); });
   var dilihat = {}, hasil = { total: rows.length - 1, masuk: 0, duplikat: 0, galat: 0, contoh_galat: [], kolom_diabaikan: tidakDikenal }, baru = [];
   rows.slice(1).forEach(function (r, i) {
     var o = {}; head.forEach(function (h, j) { if (kolomSah.indexOf(h) >= 0 && h !== 'id') o[h] = CC.u.teks(r[j], 4000); });
@@ -3162,6 +3185,10 @@ CC.daftar('admin.impor', { roles: ['admin'], tulis: true, fn: function (ctx, p) 
       if (pil.length < 2) kosong.push('pilihan (pisahkan dengan |)'); if (ki < 0 || ki >= pil.length) kosong.push('kunci_jawaban (A-D atau 0-3)');
       if (CC.KOMPETENSI.indexOf(o.kompetensi) < 0) kosong.push('kompetensi');
       o.pilihan = JSON.stringify(pil); o.kunci_jawaban = String(ki);
+      [['id_audio', 'Audio'], ['id_bacaan', 'Bacaan']].forEach(function (x) {
+        if (!o[x[0]]) return; var idR = petaJudul[x[1]][o[x[0]]] || petaJudul[x[1]][o.level + '|' + o[x[0]]];
+        if (idR) o[x[0]] = idR; else kosong.push(x[1] + ' "' + o[x[0]] + '" belum ada (impor ' + x[1] + ' dulu)');
+      });
     }
     if (kosong.length) { hasil.galat++; if (hasil.contoh_galat.length < 15) hasil.contoh_galat.push('Baris ' + (i + 2) + ': ' + kosong.join(', ')); return; }
     var k = d.kunci(o); if (ada[k] || dilihat[k]) { hasil.duplikat++; return; }
@@ -3169,7 +3196,7 @@ CC.daftar('admin.impor', { roles: ['admin'], tulis: true, fn: function (ctx, p) 
   });
   hasil.masuk = baru.length;
   if (!p.dryRun && baru.length) {
-    var now = CC.u.waktu();
+    var now = CC.u.waktu(); hasil.bab_baru = CC.buatBabPelengkap(baru);
     CC.tambahBanyak(t, baru.map(function (o) {
       o.id = CC.id(d.pre);
       if (t === 'BankSoal') { o.status = 'menunggu_validasi'; o.sumber = 'manual'; o.tipe = 'pg'; o.tahap = o.kompetensi; o.bagian_ujian = o.bagian_ujian || (['kotoba', 'kanji', 'hiragana', 'katakana'].indexOf(o.kompetensi) >= 0 ? 'moji_goi' : o.kompetensi); o.tingkat_kesulitan = o.tingkat_kesulitan || 2; o.dibuat_oleh = 'impor ' + ctx.u.id; o.tgl_dibuat = now; }

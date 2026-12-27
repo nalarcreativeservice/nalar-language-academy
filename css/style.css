@@ -323,7 +323,7 @@ body.ringkas .pil-samping { justify-content: center; padding: 14px 0; } body.rin
 .bacaan-kotak { background: #FFFDF7; border: 1px solid #F1E6C9; border-radius: 18px; padding: 18px 20px; font-family: var(--f-jp); font-size: 19px; font-weight: 500; color: var(--ink); letter-spacing: .02em; line-height: 2.15; margin: 0 0 18px; text-align: left; }
 .bacaan-kotak rt { color: #454B5B; }
 .bacaan-judul { display: block; font-size: 15px; font-weight: 700; color: var(--ink2); line-height: 1.9; }
-.bacaan-teks { margin-top: 4px; }
+.bacaan-teks { margin-top: 4px; white-space: pre-line; } .baris-asli { white-space: pre-line; } .strategi .jelas { color: var(--ink); }
 
 /* ---------- Latihan per bagian */
 .bagian-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; }
