@@ -699,8 +699,8 @@ Router.daftar('admin/kana', { judul: 'Flashcard Kana', peran: ['admin'], muat: f
     var total = A.urut.hiragana.length + A.urut.katakana.length, nDepan = d.kartu.filter(function (k) { return k.gambar_depan; }).length;
     var daftar = A.urut[skrip].filter(function (ch) { var k = peta[ch]; return saring === 'dasar' ? !!A.huruf[ch] : saring === 'variasi' ? !A.huruf[ch] : saring === 'belum' ? !(k && k.gambar_depan) : saring === 'ubah' ? !!k : true; });
     var href = function (o) { return '#/admin/kana' + qs(Object.assign({ skrip: skrip, saring: saring }, o)); };
-    ctx.el.innerHTML = judulAdmin('Flashcard Kana', 'Gambar dan isi kartu Kana Studio. Isian kosong memakai isi bawaan.') +
-      '<div class="grid g3" style="margin-bottom:18px"><div class="stat"><div class="lbl">Kartu dengan gambar depan</div><div class="nil">' + nDepan + '<small class="redup" style="font-size:15px"> / ' + total + '</small></div></div><div class="stat"><div class="lbl">Kartu diubah admin</div><div class="nil">' + d.kartu.length + '</div></div><div class="stat"><div class="lbl">Kartu lain</div><div class="nil" style="font-size:15px;line-height:1.4;margin-top:6px">ilustrasi &amp; isi bawaan</div></div></div>' +
+    ctx.el.innerHTML = judulAdmin('Flashcard Kana', 'Gambar dan isi kartu Kana Studio. Tanpa gambar, sisi depan hanya berisi huruf dan romaji.') +
+      '<div class="grid g3" style="margin-bottom:18px"><div class="stat"><div class="lbl">Kartu dengan gambar depan</div><div class="nil">' + nDepan + '<small class="redup" style="font-size:15px"> / ' + total + '</small></div></div><div class="stat"><div class="lbl">Kartu diubah admin</div><div class="nil">' + d.kartu.length + '</div></div><div class="stat"><div class="lbl">Kartu lain</div><div class="nil" style="font-size:15px;line-height:1.4;margin-top:6px">huruf &amp; romaji saja</div></div></div>' +
       '<div class="kartu lilac" style="margin-bottom:18px"><b>' + ik('info', 'ik-kecil') + ' Panduan gambar kartu</b><ul class="kecil" style="margin:8px 0 0 18px;line-height:1.65;color:var(--ink2)">' +
       '<li><b>Gambar depan</b>: kartu utuh <b>tegak rasio 2:3</b> (mis. 1024 × 1536 px) — huruf &amp; romaji di pojok kanan atas, ilustrasi di tengah, kata kunci di bawahnya, kotak centang di kiri bawah. Tampil penuh sebagai muka kartu.</li>' +
       '<li><b>Gambar belakang</b> (opsional, juga tegak 2:3). Bila kosong, sisi belakang dibuat otomatis: huruf besar, 6 contoh kata, urutan goresan, nomor kartu, Hiragana/Katakana, dan huruf yang mirip.</li>' +
@@ -720,8 +720,8 @@ function bukaEditorKartu(ctx, A, peta, ch) {
   var k = peta[ch] || {}, bawaan = dataKartu(A, { kartu: {} }, ch), lokal = ctx.st.lokal;
   var garis = function (c) { return (c || []).map(function (x) { return x[0] + (x[1] ? ' = ' + x[1] : ''); }).join('\n'); };
   var isi = '<div class="kk-editor"><div class="kk-pratinjau" id="kk-pra" aria-live="polite"></div><p class="redup kecil tengah" style="margin-top:-6px">Pratinjau — ketuk kartu untuk melihat sisi belakang.</p><form class="form" id="f-kartu" autocomplete="off">' +
-    UI.isian('kata_kunci', 'Kata kunci', { nilai: k.kata_kunci, ph: bawaan.kk, bantu: 'Kosongkan untuk memakai bawaan: ' + bawaan.kk }) +
-    UI.isian('cerita', 'Cerita singkat', { tipe: 'textarea', baris: 3, nilai: k.cerita, ph: bawaan.cr }) +
+    UI.isian('kata_kunci', 'Kata kunci', { nilai: k.kata_kunci, ph: 'Kosong = tidak ditampilkan', bantu: 'Kata kunci dan cerita hanya tampil di kartu tanpa gambar depan. Bila kosong, kartu hanya berisi huruf dan romaji.' }) +
+    UI.isian('cerita', 'Cerita singkat', { tipe: 'textarea', baris: 3, nilai: k.cerita, ph: 'Kosong = tidak ditampilkan' }) +
     UI.isian('contoh', 'Contoh kata (maks. 6, satu per baris: kata = arti)', { tipe: 'textarea', baris: 6, nilai: garis(k.contoh), ph: garis(bawaan.contoh) || 'あさ = pagi' }) +
     bidangKartuGambar('gambar_depan', 'Gambar depan (kartu utuh tegak, 2:3)', k.gambar_depan) + bidangKartuGambar('gambar_belakang', 'Gambar belakang (opsional, 2:3)', k.gambar_belakang) + '</form></div>';
   var kaki = '<button type="button" class="tombol hantu" data-kk="bawaan"' + (peta[ch] ? '' : ' disabled') + '>' + ik('ulang') + 'Kembalikan bawaan</button><button type="button" class="tombol hitam" data-kk="simpan">' + ik('cek') + 'Simpan kartu</button>';

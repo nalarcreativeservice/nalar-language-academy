@@ -1,5 +1,5 @@
 /* =====================================================================
- * hal-kana.js — Kana Studio v1.9.0 (modul pelengkap pra-N5, aditif)
+ * hal-kana.js — Kana Studio v1.9.1 (modul pelengkap pra-N5, aditif)
  * Rute #/kana: tabel hiragana & katakana, 4 mekanik interaktif yang
  * berjalan 100% di browser (Flashcards, Stroke-Pulse & Ghost Trace,
  * Spot-the-Twin, Kana Sound-Snap), Latihan Kilat 2 menit, dan tes
@@ -101,19 +101,11 @@ function cocokGores(user, target) {
 }
 
 /* ---------- SVG huruf: kerangka goresan (hantu/benda) + hiasan + glyph font */
-function hiasanSvg(A, h) {
-  return (h.hs || []).map(function (x) {
-    var w = A.warna[x[1]] || '#8A8FA3';
-    if (x[0] === 'g') return '<path d="' + x[2] + '" fill="none" stroke="' + w + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
-    if (x[0] === 'i') return '<path d="' + x[2] + '" fill="' + w + '" fill-opacity=".22"/>';
-    return '<path d="' + x[2] + '" fill="' + w + '"/>';
-  }).join('');
-}
 function kerangkaSvg(h, warna, tebal, kelas) { return h.g.map(function (g, i) { return '<path class="' + (kelas || '') + '" data-g="' + i + '" d="' + jalurGores(g) + '" fill="none" stroke="' + warna + '" stroke-width="' + tebal + '" stroke-linecap="round" stroke-linejoin="round"/>'; }).join(''); }
 function glyphSvg(ch, warna) { return '<text x="50" y="84" font-size="90" text-anchor="middle" fill="' + (warna || 'var(--ink)') + '" style="font-family:var(--f-jp);font-weight:500">' + esc(ch) + '</text>'; }
 
 /* ---------- v1.7.0 Flashcards (pengganti Morph-Story)
- * Depan: huruf + romaji di pojok, ilustrasi, kata kunci, cerita singkat, kotak "sudah hafal".
+ * Depan bawaan (v1.9.1): hanya huruf besar di tengah dan romaji di bawahnya. Kata kunci & cerita hanya tampil bila ditulis admin.
  *        Bila admin mengunggah gambar depan, gambar itu tampil utuh sebagai muka kartu.
  * Belakang: huruf besar, 6 contoh kata, urutan goresan, nomor kartu, jenis huruf, huruf mirip.
  *        Bila admin mengunggah gambar belakang, gambar itu yang tampil.
@@ -141,20 +133,9 @@ var GbrKartu = {
 function gambarKartuUrl(st, ch) { var o = (st && st.kartu && st.kartu[ch]) || {}; return [gambarRingan(o.gd), gambarRingan(o.gb)]; }
 function dataKartu(A, st, ch) {
   var v = infoVarian(ch), varian = !A.huruf[ch], h = A.huruf[ch] || A.huruf[v.dasar] || null, o = (st && st.kartu && st.kartu[ch]) || {}, rom = romaji(A, ch);
-  var kk = h ? h.kk : '', cr = h ? h.cr : '';
-  if (varian) {
-    var tanda = v.tanda === 'maru' ? '゜' : '゛';
-    kk = v.kecil ? v.awal + ' + ' + v.kecil + ' kecil' : v.dasar + ' + ' + tanda;
-    cr = v.kecil ? v.awal + ' dan ' + v.kecil + ' kecil dibaca menyatu menjadi satu bunyi: ' + rom + '.' : 'Tambahkan ' + (v.tanda === 'maru' ? 'maru ゜' : 'tenten ゛') + ' pada ' + v.dasar + ' → bunyinya berubah menjadi ' + rom + '.';
-  }
   var s = skripDari(ch);
-  return { ch: ch, skrip: s, romaji: rom, kk: o.kk || kk, cr: o.cr || cr, contoh: o.contoh || A.contoh[ch] || [], gd: gambarRingan(o.gd), gb: gambarRingan(o.gb),
+  return { ch: ch, skrip: s, romaji: rom, kk: o.kk || '', cr: o.cr || '', contoh: o.contoh || A.contoh[ch] || [], gd: gambarRingan(o.gd), gb: gambarRingan(o.gb),
     nomor: A.urut[s].indexOf(ch) + 1, mirip: A.mirip[ch] || [], h: h, v: v, varian: varian, w: h ? A.warna[h.w] || '#2170E4' : '#2170E4', url: audioKana(st, ch) };
-}
-/* Ilustrasi bawaan (benda dari cerita huruf) — dipakai bila admin belum mengunggah gambar depan */
-function ilustrasiKartu(k) {
-  if (!k.h) return '<span class="kf-ilus-huruf jp">' + esc(k.ch) + '</span>';
-  return '<svg viewBox="0 0 100 100" role="img" aria-label="' + esc('Ilustrasi ' + (k.h.kk || k.ch)) + '"><g opacity=".95">' + hiasanSvg(KanaAset, k.h) + '</g><g>' + kerangkaSvg(k.h, k.w, 5.5) + '</g></svg>';
 }
 /* Urutan goresan: satu kotak per langkah, goresan terbaru berwarna. Huruf varian: goresan dasar → tenten/maru → huruf kecil. */
 function urutanGoresHtml(A, ch, warna) {
@@ -179,10 +160,9 @@ function kartuHtml(A, st, ch, opsi) {
     : '<p class="kf-kosong">Huruf ini jarang dipakai dalam kata sehari-hari.</p>';
   var kaki = k.varian ? 'dari <span class="jp">' + esc(k.v.kecil ? k.v.awal : k.v.dasar) + '</span>' : k.mirip.length ? '≠ <span class="jp">' + k.mirip.map(esc).join(' ') + '</span>' : '';
   var depan = '<div class="kf-muka kf-depan' + (k.gd ? (GbrKartu.siap(k.gd) ? ' ada-gbr' : ' tunggu-gbr') : '') + '"><div class="kf-isi">' +
-    '<div class="kf-pojok"><span class="kf-huruf jp">' + esc(ch) + '</span><span class="kf-rom">' + esc(k.romaji.toUpperCase()) + '</span></div>' +
-    '<div class="kf-ilus">' + ilustrasiKartu(k) + '</div>' +
-    (k.kk ? '<p class="kf-kunci">“' + esc(k.kk) + '”</p>' : '') + (k.cr ? '<p class="kf-cerita">' + esc(k.cr) + '</p>' : '') +
-    '<div class="kf-bawah"><button type="button" class="kf-cek' + (hafal ? ' on' : '') + '" data-kf="hafal" aria-pressed="' + hafal + '" aria-label="Tandai ' + esc(ch) + ' sudah hafal"><span class="kf-kotak">' + ik('cek') + '</span><span class="kf-rom-kecil">' + esc(k.romaji) + '</span></button><span class="kf-huruf-kecil jp">' + esc(ch) + '</span></div>' +
+    '<span class="kf-huruf jp' + (ch.length > 1 ? ' dua' : '') + '">' + esc(ch) + '</span><span class="kf-rom">' + esc(k.romaji) + '</span>' +
+    /* selama gambar diunduh, muka kartu tetap polos; teks admin hanya untuk kartu tanpa gambar */
+    (k.kk && !k.gd ? '<p class="kf-kunci">“' + esc(k.kk) + '”</p>' : '') + (k.cr && !k.gd ? '<p class="kf-cerita">' + esc(k.cr) + '</p>' : '') +
     '</div>' + (k.gd ? '<img class="kf-gbr" src="' + esc(k.gd) + '" alt="' + esc('Kartu depan ' + ch + (k.kk ? ': ' + k.kk : '')) + '" decoding="async" fetchpriority="high">' : '') + '</div>';
   var belakang = '<div class="kf-muka kf-belakang' + (k.gb ? (GbrKartu.siap(k.gb) ? ' ada-gbr' : ' tunggu-gbr') : '') + '"><div class="kf-isi">' +
     '<span class="kf-b-huruf jp' + (ch.length > 1 ? ' dua' : '') + '" style="color:' + k.w + '">' + esc(ch) + '</span>' + kata +
@@ -259,7 +239,7 @@ Router.daftar('kana', { judul: 'Kana Studio', peran: ['siswa', 'admin'], get tan
 
 /* ---------- Beranda Kana Studio */
 var MEKANIK_KANA = [
-  ['kartu', 'Flashcards', 'Kartu bergambar: balik untuk contoh kata dan urutan goresan.', 'kartu', 'peach'],
+  ['kartu', 'Flashcards', 'Kartu huruf: balik untuk contoh kata dan urutan goresan.', 'kartu', 'peach'],
   ['trace', 'Stroke-Pulse & Ghost Trace', 'Ikuti denyut goresan: arah dan urutan diperiksa.', 'pena', 'lavender'],
   ['twin', 'Spot-the-Twin', 'Dengar bunyinya, cari hurufnya di antara yang mirip.', 'mata', 'mint'],
   ['snap', 'Kana Sound-Snap', 'Dengar dulu, pilih keluarga baris, lalu hurufnya.', 'headphones', 'biru']
@@ -804,7 +784,7 @@ function halTesKana(ctx, A, st, skrip, k) {
   var S = { i: 0, soal: buatSoalTes(A, st, skrip, k), benar: 0, tt: 0, hasil: {}, beruntun: {}, mulai: Date.now(), kilat: {}, sudahTawar: {} }, timer = null;
   function intro() {
     ctx.el.innerHTML = kepalaSesi(info.judul, skrip, esc(info.ket)) + '<div class="kartu tumpuk" style="gap:12px;max-width:720px"><div class="baris" style="gap:10px;flex-wrap:wrap"><span class="chip">' + S.soal.length + ' soal</span><span class="chip">Lulus ≥ ' + info.ambang + '%</span>' + (info.detik ? '<span class="chip">' + ik('jam', 'ik-kecil') + info.detik + ' detik per kata</span>' : '') + '</div>' +
-      '<div class="rekom">' + ik('info') + '<span>Tidak yakin? Tekan <b>Saya belum tahu</b>: tidak mengurangi nilai, langsung muncul cerita singkat hurufnya, dan hurufnya masuk daftar ulang.</span></div>' +
+      '<div class="rekom">' + ik('info') + '<span>Tidak yakin? Tekan <b>Saya belum tahu</b>: tidak mengurangi nilai, kartu hurufnya langsung muncul, dan hurufnya masuk daftar ulang.</span></div>' +
       '<div class="rekom">' + ik('kilat') + '<span>Salah atau belum tahu 3× beruntun di baris yang sama → ditawari <b>Latihan Kilat 2 menit</b>, lalu tes dilanjutkan.</span></div>' +
       '<button class="tombol hitam besar" data-aksi="mulai">Mulai ' + esc(info.judul.split('·')[0].trim()) + ' ' + ik('panah-kanan') + '</button></div>';
   }
@@ -929,7 +909,7 @@ function kartuKanaStudio(st, opsi) {
   var ready = st && st.kana_ready, terbatas = st && !(tesTerbuka(st, 'hiragana') && tesTerbuka(st, 'katakana')), gratisPenuh = st && st.akses !== 'penuh' && !terbatas;
   var gl = function (s) { var g = st && st.skrip[s] ? st.skrip[s].gerbang : {}; return ['G1', 'G2', 'G3'].filter(function (k) { return g[k] && g[k].status === 'lulus'; }).length; };
   return '<a class="kn-kartu-mini' + (opsi.kelas ? ' ' + opsi.kelas : '') + '" href="#/kana"><span class="kn-ikon jp">あア</span><span class="kn-tk"><b>Kana Studio' + (opsi.pra ? ' · modul pelengkap pra-N5' : '') + '</b><small>' +
-    (ready ? 'Hiragana & katakana tuntas.' : st ? 'Hiragana ' + gl('hiragana') + '/3 · Katakana ' + gl('katakana') + '/3 gerbang' + (gratisPenuh ? ' · gratis' : terbatas ? (tesTerbuka(st, 'hiragana') ? ' · hiragana gratis' : ' · pratinjau baris あ・か') : '') : 'Belajar hiragana & katakana dengan cerita, menulis, dan bunyi.') + '</small></span>' +
+    (ready ? 'Hiragana & katakana tuntas.' : st ? 'Hiragana ' + gl('hiragana') + '/3 · Katakana ' + gl('katakana') + '/3 gerbang' + (gratisPenuh ? ' · gratis' : terbatas ? (tesTerbuka(st, 'hiragana') ? ' · hiragana gratis' : ' · pratinjau baris あ・か') : '') : 'Belajar hiragana & katakana lewat kartu, menulis, dan bunyi.') + '</small></span>' +
     (ready ? '<span class="lencana hijau kn-ready">' + ik('cek', 'ik-kecil') + 'Kana Ready</span>' : '<span class="tombol kecil ' + (opsi.hitam ? 'hitam' : '') + '">' + (st && st.pernah_tes ? 'Lanjut' : 'Mulai') + ' ' + ik('panah-kanan') + '</span>') + '</a>';
 }
 /* v1.6.0: kartu besar saat placement mewajibkan Kana Studio sebelum alur N5 */

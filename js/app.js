@@ -90,10 +90,11 @@ var Shell = {
     try { if (localStorage.getItem('nalar_ringkas') === '1') document.body.classList.add('ringkas'); } catch (e) { }
     app.innerHTML = '<div class="aplikasi"><div class="kanvas"><header class="kepala" id="kepala"></header><div class="tubuh"><aside class="samping"><nav class="kapsul" aria-label="Menu utama"><div class="atas"><button class="lipat" id="lipat" aria-label="Ciutkan menu">' + ik('kiri') + '</button></div>' +
       MENU[peran].map(function (m) { return '<a class="menu-i" href="#/' + m[0] + '" data-m="' + m[0] + '">' + ik(m[2]) + '<span>' + m[1] + '</span>' + (m[3] ? '<span class="chip-segera mini">' + m[3] + '</span>' : '') + '</a>'; }).join('') +
-      '</nav><div class="samping-bawah"><button class="pil-samping" id="tb-notif">' + ik('lonceng') + '<span>Notifikasi</span><span class="titik" hidden></span></button><button class="pil-samping" id="tb-keluar">' + ik('keluar') + '<span>Keluar</span></button></div></aside><main id="isi" tabindex="-1"></main></div></div></div>' +
+      '</nav><div class="samping-bawah"><button class="pil-samping" id="tb-pasang" data-pasang title="Pasang aplikasi di perangkat"' + (PWA.terpasang() ? ' hidden' : '') + '>' + ik('hp') + '<span>Pasang aplikasi</span></button><button class="pil-samping" id="tb-notif">' + ik('lonceng') + '<span>Notifikasi</span><span class="titik" hidden></span></button><button class="pil-samping" id="tb-keluar">' + ik('keluar') + '<span>Keluar</span></button></div></aside><main id="isi" tabindex="-1"></main></div></div></div>' +
       '<nav class="nav-bawah" aria-label="Menu bawah">' + BAWAH[peran].map(function (id) { var m = MENU[peran].filter(function (x) { return x[0] === id; })[0]; return '<a href="#/' + id + '" data-m="' + id + '">' + ik(m[2]) + '<span>' + m[1].split(' ')[0].replace('Dashboard', 'Beranda').replace('Manajemen', 'AI') + '</span></a>'; }).join('') + '<button id="tb-lainnya">' + ik('menu') + '<span>Menu</span><span class="titik" hidden></span></button></nav>';
     document.getElementById('lipat').onclick = function () { document.body.classList.toggle('ringkas'); try { localStorage.setItem('nalar_ringkas', document.body.classList.contains('ringkas') ? '1' : '0'); } catch (e) { } };
     document.getElementById('tb-keluar').onclick = Shell.keluar;
+    document.getElementById('tb-pasang').onclick = function () { PWA.pasang(); };
     document.getElementById('tb-notif').onclick = function (e) { Shell.notif(e.currentTarget); };
     document.getElementById('tb-lainnya').onclick = Shell.lembar;
     this.dipasang = true; this.perbarui();
@@ -143,11 +144,11 @@ var Shell = {
   },
   semuaMenu: function (a) {
     var peran = Sesi.admin() ? 'admin' : 'siswa';
-    UI.pop(a, MENU[peran].map(function (m) { return '<a href="#/' + m[0] + '">' + ik(m[2]) + m[1] + (m[3] ? ' <span class="chip-segera mini">' + m[3] + '</span>' : '') + '</a>'; }).join('') + (window.PWA && PWA.bisa() ? '<button onclick="PWA.pasang()">' + ik('hp') + 'Pasang aplikasi</button>' : ''));
+    UI.pop(a, MENU[peran].map(function (m) { return '<a href="#/' + m[0] + '">' + ik(m[2]) + m[1] + (m[3] ? ' <span class="chip-segera mini">' + m[3] + '</span>' : '') + '</a>'; }).join('') + (PWA.terpasang() ? '' : '<button data-pasang onclick="PWA.pasang()">' + ik('hp') + 'Pasang aplikasi</button>'));
   },
   menuAkun: function (a) {
     var me = Sesi.me || {};
-    UI.pop(a, '<div style="padding:10px 14px"><b>' + esc(me.nama) + '</b><div class="redup kecil">' + esc(me.email) + ' · ' + esc(me.peran) + '</div></div>' + (Sesi.admin() ? '' : '<a href="#/profil">' + ik('profil') + 'Profil & sandi</a>') + (window.PWA && PWA.bisa() ? '<button onclick="PWA.pasang()">' + ik('hp') + 'Pasang aplikasi</button>' : '') + '<button id="pop-keluar">' + ik('keluar') + 'Keluar</button>', function (el) { el.querySelector('#pop-keluar').onclick = Shell.keluar; });
+    UI.pop(a, '<div style="padding:10px 14px"><b>' + esc(me.nama) + '</b><div class="redup kecil">' + esc(me.email) + ' · ' + esc(me.peran) + '</div></div>' + (Sesi.admin() ? '' : '<a href="#/profil">' + ik('profil') + 'Profil & sandi</a>') + '<button id="pop-keluar">' + ik('keluar') + 'Keluar</button>', function (el) { el.querySelector('#pop-keluar').onclick = Shell.keluar; });
   },
   notif: function (a) {
     var n = (Sesi.boot && Sesi.boot.notif) || [];
@@ -156,12 +157,13 @@ var Shell = {
   lembar: function () {
     var peran = Sesi.admin() ? 'admin' : 'siswa', ada = BAWAH[peran], n = ((Sesi.boot && Sesi.boot.notif) || []).length;
     var el = document.createElement('div'); el.className = 'lembar';
-    el.innerHTML = '<div class="grid">' + MENU[peran].filter(function (m) { return ada.indexOf(m[0]) < 0; }).map(function (m) { return '<a href="#/' + m[0] + '">' + ik(m[2]) + m[1] + (m[3] ? ' <span class="chip-segera mini">' + m[3] + '</span>' : '') + '</a>'; }).join('') + '<button id="lb-notif">' + ik('lonceng') + 'Notifikasi' + (n ? ' (' + n + ')' : '') + '</button><button id="lb-keluar">' + ik('keluar') + 'Keluar</button></div>';
+    el.innerHTML = '<div class="grid">' + MENU[peran].filter(function (m) { return ada.indexOf(m[0]) < 0; }).map(function (m) { return '<a href="#/' + m[0] + '">' + ik(m[2]) + m[1] + (m[3] ? ' <span class="chip-segera mini">' + m[3] + '</span>' : '') + '</a>'; }).join('') + (PWA.terpasang() ? '' : '<button id="lb-pasang" data-pasang>' + ik('hp') + 'Pasang aplikasi</button>') + '<button id="lb-notif">' + ik('lonceng') + 'Notifikasi' + (n ? ' (' + n + ')' : '') + '</button><button id="lb-keluar">' + ik('keluar') + 'Keluar</button></div>';
     var l = document.createElement('div'); l.className = 'lapis'; document.body.appendChild(l); document.body.appendChild(el);
     var tutup = function () { el.remove(); l.remove(); document.removeEventListener('keydown', tombolEsc); window.removeEventListener('hashchange', tutup); }; l.onclick = tutup; el.addEventListener('click', function (e) { if (e.target.closest('a')) tutup(); });
     function tombolEsc(e) { if (e.key === 'Escape') tutup(); }
     document.addEventListener('keydown', tombolEsc); window.addEventListener('hashchange', tutup);
     el.querySelector('#lb-keluar').onclick = function () { tutup(); Shell.keluar(); };
+    var lp = el.querySelector('#lb-pasang'); if (lp) lp.onclick = function () { tutup(); PWA.pasang(); };
     el.querySelector('#lb-notif').onclick = function (e) { tutup(); Shell.notif(document.getElementById('tb-lainnya')); };
   },
   keluar: function () { UI.yakin('Keluar dari akun?', 'Anda perlu masuk lagi untuk melanjutkan belajar.', 'Keluar', 'hitam').then(function (ok) { if (!ok) return; Sesi.hapus(); Shell.lepas(); location.hash = '#/masuk'; }); }
@@ -352,8 +354,33 @@ var niatTerakhir = {};
 });
 
 /* ---------- PWA */
-var PWA = { e: null, bisa: function () { return !!this.e; }, pasang: function () { if (!this.e) return UI.toast('Gunakan menu browser → "Tambahkan ke layar utama".'); this.e.prompt(); this.e = null; } };
-window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); PWA.e = e; });
+/* v1.9.1: menu "Pasang aplikasi" ada di atas Notifikasi (di HP: tombol Menu). Browser yang mendukung (Chrome, Edge, Android)
+ * langsung menampilkan jendela pemasangan; browser lain (iPhone, Safari, Firefox) menampilkan langkahnya. Hilang bila aplikasi sudah terpasang. */
+var PWA = {
+  e: null, sudah: false,
+  terpasang: function () { return this.sudah || navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches); },
+  pasang: function () { var e = this.e; if (!e) return this.panduan(); this.e = null; e.prompt(); },
+  jenis: function () {
+    var u = navigator.userAgent;
+    if (/iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1)) return 'ios';
+    if (/Android/.test(u)) return 'android';
+    if (/Firefox/.test(u)) return 'firefox';
+    return /Macintosh/.test(u) && /Safari/.test(u) && !/Chrom|Edg/.test(u) ? 'safari' : 'laptop';
+  },
+  panduan: function () {
+    var L = {
+      ios: [['Ketuk tombol <b>Bagikan</b> di browser (kotak dengan panah ke atas).', 'Pilih <b>Tambahkan ke Layar Utama</b>.', 'Ketuk <b>Tambah</b>.'], 'Pilihannya tidak ada? Buka alamat ini di Safari, bukan dari dalam Instagram atau TikTok.'],
+      android: [['Ketuk menu <b>⋮</b> di pojok kanan atas Chrome.', 'Pilih <b>Instal aplikasi</b> atau <b>Tambahkan ke layar utama</b>.', 'Ketuk <b>Instal</b>.'], 'Pilihannya tidak ada? Buka alamat ini di Chrome, bukan dari dalam Instagram atau TikTok.'],
+      safari: [['Buka menu <b>File</b> di Safari.', 'Pilih <b>Tambahkan ke Dock</b>.', 'Klik <b>Tambah</b>.'], 'Butuh macOS Sonoma atau yang lebih baru. Di macOS lama, buka alamat ini di Chrome.'],
+      firefox: [['Buka alamat ini di <b>Chrome</b> atau <b>Edge</b>.', 'Klik <b>Pasang aplikasi</b> di menu yang sama.'], 'Firefox di komputer belum bisa memasang aplikasi dari situs.'],
+      laptop: [['Lihat ujung kanan kolom alamat browser, lalu klik ikon <b>pasang</b> (layar dengan panah ke bawah).', 'Klik <b>Instal</b>.'], 'Ikonnya tidak ada? Buka menu browser dan cari pilihan instal.']
+    }[this.jenis()];
+    UI.modal({ judul: 'Pasang aplikasi di perangkat', isi: '<ol class="langkah-pasang">' + L[0].map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol><p class="redup kecil">' + L[1] + '</p><p class="redup kecil" style="margin-top:6px">Sudah pernah dipasang? Buka Nalar dari layar utama atau daftar aplikasi.</p>' });
+  },
+  segarkan: function () { var t = this.terpasang(); document.querySelectorAll('[data-pasang]').forEach(function (b) { b.hidden = t; }); }
+};
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); PWA.e = e; PWA.sudah = false; PWA.segarkan(); });
+window.addEventListener('appinstalled', function () { PWA.sudah = true; PWA.e = null; PWA.segarkan(); UI.toast('Aplikasi terpasang. Buka Nalar dari layar utama atau daftar aplikasi.', 'ok'); });
 if ('serviceWorker' in navigator && !DEMO && location.protocol === 'https:') window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () { }); });
 
 /* ---------- Polling adaptif ringan: hanya saat tab terlihat */
