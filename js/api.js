@@ -167,6 +167,9 @@ var Sesi = {
   admin: function () { return this.me && this.me.peran === 'admin'; },
   /* Akses penuh / terbatas (PRD 5.17). Server tetap penentu; ini hanya untuk tampilan. */
   terkunci: function () { var s = this.boot && this.boot.siswa; return !!(this.me && this.me.peran === 'siswa' && s && s.akses && s.akses.status !== 'penuh'); },
+  /* v1.9.0: bagian yang bisa dicoba tanpa aktivasi, dari auth.boot (siswa.gratis) */
+  gratis: function () { var s = this.boot && this.boot.siswa; return (this.terkunci() && s.gratis) || null; },
+  babGratis: function (id) { var g = this.gratis(); return !!(g && id && (g.bab || []).some(function (b) { return b.id === id; })); },
   setelAkses: function (a) {
     var s = this.boot && this.boot.siswa; if (!s || !a) return;
     var lama = s.akses && s.akses.status; s.akses = a;

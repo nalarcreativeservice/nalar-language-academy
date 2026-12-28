@@ -6,6 +6,14 @@ var Halaman = {};
 var PESAN_KUNCI = 'Akses penuh aktif setelah kode akses dimasukkan';
 /* rute fitur belajar: terkunci untuk siswa tanpa akses penuh (server tetap menolak dengan kode akses_terkunci) */
 var ROUTE_BELAJAR = { jalur: 1, bab: 1, kerjakan: 1, hasil: 1, latihan: 1, sensei: 1, jadwal: 1 };
+/* v1.9.0: rute belajar yang tetap terbuka untuk siswa tanpa aktivasi (bab gratis dan soal-soalnya) */
+function ruteTertutup(id, param, q) {
+  if (!ROUTE_BELAJAR[id] || !Sesi.terkunci()) return false;
+  var g = Sesi.gratis(); if (!g || !(g.bab || []).length) return true;
+  if (id === 'bab') return !Sesi.babGratis(param && param[0]);
+  if (id === 'kerjakan') { var j = (q && q.jenis) || 'latihan'; return !(j === 'remedial' || ((j === 'latihan' || j === 'evaluasi') && Sesi.babGratis(q && q.id_bab))); }
+  return id !== 'hasil';
+}
 function parseQS(s) { var o = {}; String(s || '').split('&').forEach(function (p) { if (!p) return; var i = p.indexOf('='), k = decodeURIComponent(i < 0 ? p : p.slice(0, i)), v = i < 0 ? '' : decodeURIComponent(p.slice(i + 1).replace(/\+/g, ' ')); o[k] = v; }); return o; }
 function qs(o) { var s = Object.keys(o || {}).filter(function (k) { return o[k] !== '' && o[k] !== undefined && o[k] !== null; }).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(o[k]); }).join('&'); return s ? '?' + s : ''; }
 
@@ -22,7 +30,7 @@ var Router = {
     opsi = opsi || {};
     var r = this.parse(), def = Halaman[r.id];
     if (!def) { location.replace(this.awal()); return; }
-    if (ROUTE_BELAJAR[r.id] && Sesi.terkunci()) def = Halaman.terkunci;
+    if (ruteTertutup(r.id, r.param, r.q)) def = Halaman.terkunci;
     if (def.peran && !Sesi.token) { try { sessionStorage.setItem('tujuan', location.hash); } catch (e) { } location.replace('#/masuk'); return; }
     if (def.peran && Sesi.me && def.peran.indexOf(Sesi.me.peran) < 0) { location.replace(this.awal()); return; }
     if (def.tamu && Sesi.token) { location.replace(this.awal()); return; }
@@ -301,7 +309,7 @@ Router.daftar('aktivasi', { judul: 'Verifikasi email', polos: true, render: func
 } });
 /* halaman pengganti rute fitur belajar saat akses terbatas */
 Router.daftar('terkunci', { judul: 'Akses terbatas', peran: ['siswa'], render: function (ctx) {
-  ctx.el.innerHTML = '<div class="judul-hal"><h1>Akses terbatas</h1></div>' + kartuTerkunci(Sesi.boot && Sesi.boot.siswa && Sesi.boot.siswa.akses) + (window.kartuKanaStudio ? '<div style="margin-top:16px">' + kartuKanaStudio(null, { pra: true, hitam: true }) + '</div>' : '') +
+  ctx.el.innerHTML = '<div class="judul-hal"><h1>Akses terbatas</h1></div>' + kartuTerkunci(Sesi.boot && Sesi.boot.siswa && Sesi.boot.siswa.akses) + kartuBabGratis() + (window.kartuKanaStudio ? '<div style="margin-top:16px">' + kartuKanaStudio(null, { pra: true, hitam: true }) + '</div>' : '') +
     '<div class="grid g3" style="margin-top:20px"><a class="kartu mint" href="#/placement"><b>' + ik('target', 'ik-kecil') + ' Placement test</b><p class="redup kecil">Tetap bisa dikerjakan dan diulang setelah jeda.</p></a><a class="kartu peach" href="#/akses"><b>' + ik('gembok', 'ik-kecil') + ' Aktivasi akses lifetime</b><p class="redup kecil">Masukkan kode akses untuk membuka semua materi selamanya.</p></a><a class="kartu lilac" href="#/profil"><b>' + ik('profil', 'ik-kecil') + ' Profil</b><p class="redup kecil">Ubah data diri dan metode masuk.</p></a></div>';
 } });
 Router.daftar('lupa', { judul: 'Lupa sandi', polos: true, tamu: true, render: function (ctx) {
@@ -337,8 +345,9 @@ var niatTerakhir = {};
     var a = e.target.closest && e.target.closest('a[href^="#/"]'); if (!a || !Sesi.token) return;
     var h = a.getAttribute('href').slice(2), i = h.indexOf('?'), jalan = i < 0 ? h : h.slice(0, i), seg = jalan.split('/'), id = null;
     for (var n = seg.length; n > 0 && !id; n--) if (Halaman[seg.slice(0, n).join('/')]) id = seg.slice(0, n).join('/');
-    var d = Halaman[id]; if (!d || !d.muat || Date.now() - (niatTerakhir[h] || 0) < 30000 || (ROUTE_BELAJAR[id] && Sesi.terkunci())) return;
-    niatTerakhir[h] = Date.now(); Data.prefetch(d.muat(parseQS(i < 0 ? '' : h.slice(i + 1)), seg.slice(id.split('/').length)), true);
+    var qh = parseQS(i < 0 ? '' : h.slice(i + 1)), ph = id ? seg.slice(id.split('/').length) : [], d = Halaman[id];
+    if (!d || !d.muat || Date.now() - (niatTerakhir[h] || 0) < 30000 || ruteTertutup(id, ph, qh)) return;
+    niatTerakhir[h] = Date.now(); Data.prefetch(d.muat(qh, ph), true);
   }, { passive: true });
 });
 

@@ -855,7 +855,8 @@ button.kana.bicara, button.kana:focus-visible { background: var(--lavender); out
 .kf-belakang { transform: rotateY(180deg); }
 .kf-isi { position: absolute; inset: 0; display: grid; min-height: 0; padding: 18px 20px 16px; padding: clamp(11px, 5.3cqw, 20px) clamp(12px, 5.9cqw, 22px) clamp(10px, 4.7cqw, 18px); }
 .kf-muka.ada-gbr > .kf-isi { visibility: hidden; }
-.kf-gbr { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.kf-gbr { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; transition: opacity .2s ease; }
+.kf-muka.tunggu-gbr > .kf-gbr { opacity: 0; pointer-events: none; }
 /* depan: huruf + romaji di pojok kanan atas, ilustrasi di tengah, kata kunci, cerita, kotak hafal di kiri bawah */
 .kf-depan .kf-isi { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "pojok" "ilus" "kunci" "cerita" "bawah"; }
 .kf-pojok { grid-area: pojok; justify-self: end; display: flex; flex-direction: column; align-items: center; line-height: 1; }
@@ -1150,3 +1151,21 @@ button.kana.bicara, button.kana:focus-visible { background: var(--lavender); out
   .at-banding { grid-template-columns: minmax(0, 1fr); } .at-banding i { line-height: 1; } .at-daftar { grid-template-columns: minmax(0, 1fr); }
   .at-huruf { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .at-huruf b { font-size: 27px; }
 }
+
+/* ===================== v1.9.0: yang gratis tanpa aktivasi (kana sampai Gerbang 3 + N5 Bab 1) ===================== */
+.kunci-banner.gratis { background: linear-gradient(135deg, #F0FBF4, var(--mint)); border-color: #C5EBD2; }
+.kunci-banner.gratis .logo-bulat { color: #166534; }
+.kunci-banner.gratis h3 { color: #14532D; }
+.bab-gratis { display: grid; gap: 12px; margin-top: 16px; }
+.bab-gratis-i { gap: 16px; flex-wrap: wrap; }
+.bab-gratis-i > .logo-bulat { background: #fff; color: #166534; flex-shrink: 0; }
+.bab-gratis-t { flex: 1 1 240px; min-width: 0; display: grid; gap: 2px; justify-items: start; }
+.bab-gratis-a { gap: 8px; }
+.kn-lanjut { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.kn-hasil .kn-lanjut { margin: 10px 0 0 !important; }
+.kn-lanjut-t { flex: 1 1 220px; min-width: 0; display: grid; gap: 4px; }
+.kn-lanjut > .baris { gap: 8px; }
+.lanjut-penuh .rekom { background: #fff; }
+@media (min-width: 1000px) { .belajar > .lanjut-penuh { position: sticky; top: 24px; } }
+/* tombol Berikutnya di flashcard tidak lagi tertutup tombol Hubungi CS di HP */
+@media (max-width: 767px) { .kf-nav { margin-bottom: 64px; } }
