@@ -85,12 +85,36 @@ Router.daftar('admin/siswa', { judul: 'Pengguna', peran: ['admin'], kerangka: 't
 } });
 
 /* ---------- Kurikulum & konten */
-Router.daftar('admin/kurikulum', { judul: 'Kurikulum', peran: ['admin'], kerangka: 'tabel', muat: function (q) { return [['admin.kurikulum.list', { level: (q && q.level) || 'N5' }]]; }, render: function (ctx) {
+/* v1.9.2: bab yang sudah terbit tetapi polanya belum terlihat siswa — karena masih menunggu, atau karena belum diimpor */
+function cekPolaBab(bab, pola) {
+  var n = {}, o = { ids: [], tunggu: [], kosong: [] };
+  pola.forEach(function (p) { var x = n[p.id_bab] = n[p.id_bab] || { terbit: 0, ids: [] }; if (p.status_validasi === 'terbit' || p.status_validasi === '') x.terbit++; else if (p.status_validasi === 'menunggu') x.ids.push(p.id); });
+  bab.forEach(function (b) {
+    if (b.status_terbit !== 'terbit') return; var x = n[b.id];
+    if (x && x.ids.length) { o.tunggu.push(b); o.ids = o.ids.concat(x.ids); }
+    else if (!(x && x.terbit) && b.jenis_bab !== 'pelengkap' && ['kanji', 'dokkai', 'choukai'].indexOf(b.kompetensi_utama) < 0) o.kosong.push(b);
+  });
+  return o;
+}
+/* [16,17,18,20] → "Bab 16–18, 20"; bab pelengkap ditulis judulnya */
+function rentangBab(d) {
+  var a = d.filter(function (b) { return b.jenis_bab !== 'pelengkap'; }).map(function (b) { return +b.nomor_bab; }).sort(function (x, y) { return x - y; }), g = [];
+  a.forEach(function (x) { var t = g[g.length - 1]; if (t && x === t[1] + 1) t[1] = x; else g.push([x, x]); });
+  return (g.length ? ['Bab ' + g.map(function (t) { return t[0] === t[1] ? t[0] : t[0] + '–' + t[1]; }).join(', ')] : []).concat(d.filter(function (b) { return b.jenis_bab === 'pelengkap'; }).map(function (b) { return b.judul_bab; })).join(', ');
+}
+function kartuPolaBab(c, lv) {
+  var h = '';
+  if (c.ids.length) h += '<div class="kartu peach cek-pola"><div class="tk"><b>' + ik('peringatan', 'ik-kecil') + ' ' + c.ids.length + ' pola belum terlihat siswa</b><p class="kecil">' + esc(rentangBab(c.tunggu)) + ' sudah terbit, tetapi polanya masih menunggu. Terbitkan setelah isinya diperiksa guru.</p></div><div class="baris"><a class="tombol" href="#/admin/materi?tab=PolaBunpou&level=' + esc(lv) + '&status=menunggu">Lihat</a><button class="tombol hitam" data-aksi="terbit-pola">' + ik('cek') + 'Terbitkan ' + c.ids.length + ' pola</button></div></div>';
+  if (c.kosong.length) h += '<div class="kartu peach cek-pola"><div class="tk"><b>' + ik('peringatan', 'ik-kecil') + ' ' + esc(rentangBab(c.kosong)) + ' belum punya pola</b><p class="kecil">Babnya sudah terbit, tetapi berkas PolaBunpou-nya belum diimpor. Di Impor CSV, pilih tabel <b>PolaBunpou</b>, lalu Pindai dan Impor.</p></div><a class="tombol hitam" href="#/admin/materi?tab=impor">' + ik('impor') + 'Buka Impor CSV</a></div>';
+  return h;
+}
+Router.daftar('admin/kurikulum', { judul: 'Kurikulum', peran: ['admin'], kerangka: 'tabel', muat: function (q) { var l = (q && q.level) || 'N5'; return [['admin.kurikulum.list', { level: l }], ['admin.data.list', { tabel: 'PolaBunpou', level: l, status: '', q: '' }]]; }, render: function (ctx) {
   var lv = ctx.q.level || 'N5';
-  return Q('admin.kurikulum.list', { level: lv }).then(function (rows) {
+  return Promise.all(this.muat(ctx.q).map(function (x) { return Q(x[0], x[1]); })).then(function (dua) {
+    var rows = dua[0], cekP = cekPolaBab(rows, dua[1].rows);
     if (ctx.basi()) return;
     ctx.el.innerHTML = judulAdmin('Kurikulum', 'Urutan N5/N4 mengacu Minna no Nihongo (peta saja), N3 mengacu Soumatome. Isi materi ditulis sendiri.', '<button class="tombol hitam" data-aksi="baru">' + ik('tambah') + 'Tambah bab</button>') +
-      '<div class="tab-pil" style="margin-bottom:16px">' + LV.map(function (l) { return '<a href="#/admin/kurikulum?level=' + l + '" class="' + (l === lv ? 'aktif' : '') + '">' + l + '</a>'; }).join('') + '</div>' +
+      '<div class="tab-pil" style="margin-bottom:16px">' + LV.map(function (l) { return '<a href="#/admin/kurikulum?level=' + l + '" class="' + (l === lv ? 'aktif' : '') + '">' + l + '</a>'; }).join('') + '</div>' + kartuPolaBab(cekP, lv) +
       '<div class="tabel-wrap hp-kartu"><table class="tabel tabel-hp"><thead><tr><th>Urutan</th><th>Bab</th><th>Acuan</th><th>Jenis</th><th>Kompetensi</th><th>Soal</th><th>Konten</th><th>Status</th><th></th></tr></thead><tbody>' +
       rows.map(function (b) { return '<tr><td data-l="Urutan">' + esc(b.urutan) + '</td><td class="utama-hp" data-l="Bab"><b>' + esc(b.judul_bab) + '</b><div class="redup kecil potong">' + esc(b.deskripsi) + '</div></td><td data-l="Acuan">' + esc(b.acuan_minna || '-') + '</td><td data-l="Jenis"><span class="lencana ' + (b.jenis_bab === 'pelengkap' ? 'mint' : 'abu') + ' polos">' + esc(b.jenis_bab) + '</span></td><td data-l="Kompetensi">' + esc(b.kompetensi_utama) + '</td><td data-l="Soal">' + b.jumlah_soal + '</td><td data-l="Konten">' + b.jumlah_konten + '</td><td data-l="Status"><label class="baris" style="gap:8px"><span class="saklar"><input type="checkbox" data-terbit="' + esc(b.id) + '" ' + (b.status_terbit === 'terbit' ? 'checked' : '') + '><span></span></span><span class="kecil">' + (b.status_terbit === 'terbit' ? 'Terbit' : 'Draf') + '</span></label></td><td class="aksi-sel"><button class="tombol kecil" data-aksi="konten" data-id="' + esc(b.id) + '">Konten</button> <button class="tombol kecil" data-aksi="ubah" data-id="' + esc(b.id) + '">' + ik('pena') + '</button></td></tr>'; }).join('') + '</tbody></table></div>';
     var peta = {}; rows.forEach(function (b) { peta[b.id] = b; });
@@ -103,6 +127,10 @@ Router.daftar('admin/kurikulum', { judul: 'Kurikulum', peran: ['admin'], kerangk
         tombol: [{ label: 'Batal' }, { label: 'Simpan', kelas: 'hitam', aksi: function (m) { var f = UI.form(m.querySelector('#fk')); f.id = b.id; return T('admin.kurikulum.simpan', f).then(function () { UI.toast('Bab disimpan', 'ok'); ctx.muatUlang(); }); } }] });
     }
     ctx.aksi({
+      'terbit-pola': function (el) {
+        el.classList.add('memuat');
+        T('admin.data.validasi', { tabel: 'PolaBunpou', ids: cekP.ids, setuju: true }).then(function (r) { UI.toast(r.diproses + ' pola diterbitkan', 'ok'); ctx.muatUlang(); }, function (e) { el.classList.remove('memuat'); UI.galat(e); });
+      },
       baru: function () { formBab(); }, ubah: function (el) { formBab(peta[el.getAttribute('data-id')]); },
       konten: function (el) {
         var b = peta[el.getAttribute('data-id')];
