@@ -1,5 +1,5 @@
 /* =====================================================================
- * hal-kana.js — Kana Studio v1.9.3 (modul pelengkap pra-N5, aditif)
+ * hal-kana.js — Kana Studio v1.9.5 (modul pelengkap pra-N5, aditif)
  * Rute #/kana: tabel hiragana & katakana, 4 mekanik interaktif yang
  * berjalan 100% di browser (Flashcards, Stroke-Pulse & Ghost Trace,
  * Spot-the-Twin, Kana Sound-Snap), Latihan Kilat 2 menit, dan tes
@@ -7,6 +7,7 @@
  * dan kana.simpanSesi (sekali di akhir sesi). Aset: data/kana_assets.json.
  * ===================================================================== */
 var KANA_V = '1.8.9'; /* versi aset data/kana_assets.json */
+var KARTU_V = '1.9.5'; /* versi daftar gambar kartu data/kartu_gambar.json — naikkan setiap kali isi img/kana berubah */
 var KanaAset = null, janjiKanaAset = null;
 /* Bantu baca ekstra (dari kana.status): menampilkan bacaan kana di kartu pola. Tidak mengunci apa pun. */
 var KANA_BANTU = false;
@@ -14,8 +15,11 @@ var KANA_TERTUTUP = 'Terbuka setelah akses penuh aktif';
 
 function muatAsetKana() {
   if (KanaAset) return Promise.resolve(KanaAset);
-  if (!janjiKanaAset) janjiKanaAset = fetch('./data/kana_assets.json?v=' + KANA_V).then(function (r) { if (!r.ok) throw new Error('Aset Kana Studio tidak dapat dimuat (HTTP ' + r.status + ').'); return r.json(); })
-    .then(function (a) { KanaAset = siapkanAsetKana(a); return KanaAset; }, function (e) { janjiKanaAset = null; throw e; });
+  if (!janjiKanaAset) janjiKanaAset = Promise.all([
+    fetch('./data/kana_assets.json?v=' + KANA_V).then(function (r) { if (!r.ok) throw new Error('Aset Kana Studio tidak dapat dimuat (HTTP ' + r.status + ').'); return r.json(); }),
+    /* daftar gambar kartu di situs bersifat tambahan: bila gagal, kartu memakai gambar Drive atau kartu bawaan */
+    fetch('./data/kartu_gambar.json?v=' + KARTU_V).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
+  ]).then(function (a) { KartuSitus.isi = (a[1] && a[1].kartu) || {}; KanaAset = siapkanAsetKana(a[0]); return KanaAset; }, function (e) { janjiKanaAset = null; throw e; });
   return janjiKanaAset;
 }
 function siapkanAsetKana(a) {
@@ -161,11 +165,22 @@ var GbrKartu = {
   siap: function (u) { var g = this.peta[u]; return !!(g && g.complete && g.naturalWidth); },
   muat: function (daftar) { var p = this.peta; daftar.forEach(function (u) { if (!u || p[u]) return; var g = new Image(); g.decoding = 'async'; g.onerror = function () { delete p[u]; }; g.src = u; p[u] = g; }); }
 };
-function gambarKartuUrl(st, ch) { var o = (st && st.kartu && st.kartu[ch]) || {}; return [gambarRingan(o.gd), gambarRingan(o.gb)]; }
+/* v1.9.4: gambar kartu yang disimpan bersama situs (Vercel): img/kana, dibuat alat/siapkan_kartu.py.
+ * Urutan pakai: 1) gambar yang diunggah admin sejak v1.9.4, 2) gambar situs, 3) gambar Drive lama, 4) kartu bawaan. */
+var KartuSitus = {
+  isi: {},
+  url: function (ch, sisi) { var f = (this.isi[ch] || [])[sisi ? 1 : 0]; return f ? './img/kana/' + f : ''; },
+  /* tautan Drive bentuk lama (thumbnail?id=…); unggahan baru memakai thumbnail?sz=…&id=… sehingga dapat dibedakan tanpa mengubah server */
+  lama: function (u) { return /^https:\/\/drive\.google\.com\/thumbnail\?id=/.test(u || ''); },
+  pakai: function (ch, sisi, u) { var s = this.url(ch, sisi); return s && (!u || this.lama(u)) ? s : gambarRingan(u); },
+  /* ID Drive di tautan → bentuk baru */
+  tautanBaru: function (v) { var m = String(v || '').match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=|thumbnail\?id=)([\w-]{20,})/); return m ? 'https://drive.google.com/thumbnail?sz=w700&id=' + m[1] : v; }
+};
+function gambarKartuUrl(st, ch) { var o = (st && st.kartu && st.kartu[ch]) || {}; return [KartuSitus.pakai(ch, 0, o.gd), KartuSitus.pakai(ch, 1, o.gb)]; }
 function dataKartu(A, st, ch) {
   var v = infoVarian(ch), varian = !A.huruf[ch], h = A.huruf[ch] || A.huruf[v.dasar] || null, o = (st && st.kartu && st.kartu[ch]) || {}, rom = romaji(A, ch);
   var s = skripDari(ch);
-  return { ch: ch, skrip: s, romaji: rom, kk: o.kk || '', cr: o.cr || '', contoh: o.contoh || A.contoh[ch] || [], gd: gambarRingan(o.gd), gb: gambarRingan(o.gb),
+  return { ch: ch, skrip: s, romaji: rom, kk: o.kk || '', cr: o.cr || '', contoh: o.contoh || A.contoh[ch] || [], gd: KartuSitus.pakai(ch, 0, o.gd), gb: KartuSitus.pakai(ch, 1, o.gb), cd: gambarRingan(o.gd), cb: gambarRingan(o.gb),
     nomor: A.urut[s].indexOf(ch) + 1, mirip: A.mirip[ch] || [], h: h, v: v, varian: varian, w: h ? A.warna[h.w] || '#2170E4' : '#2170E4', url: audioKana(st, ch) };
 }
 /* Urutan goresan: satu kotak per langkah, goresan terbaru berwarna. Huruf varian: goresan dasar → tenten/maru → huruf kecil. */
@@ -194,12 +209,12 @@ function kartuHtml(A, st, ch, opsi) {
     '<span class="kf-huruf jp' + (ch.length > 1 ? ' dua' : '') + '">' + esc(ch) + '</span><span class="kf-rom">' + esc(k.romaji) + '</span>' +
     /* selama gambar diunduh, muka kartu tetap polos; teks admin hanya untuk kartu tanpa gambar */
     (k.kk && !k.gd ? '<p class="kf-kunci">“' + esc(k.kk) + '”</p>' : '') + (k.cr && !k.gd ? '<p class="kf-cerita">' + esc(k.cr) + '</p>' : '') +
-    '</div>' + (k.gd ? '<img class="kf-gbr" src="' + esc(k.gd) + '" alt="' + esc('Kartu depan ' + ch + (k.kk ? ': ' + k.kk : '')) + '" decoding="async" fetchpriority="high">' : '') + '</div>';
+    '</div>' + (k.gd ? '<img class="kf-gbr" src="' + esc(k.gd) + '"' + (k.cd && k.cd !== k.gd ? ' data-cadangan="' + esc(k.cd) + '"' : '') + ' alt="' + esc('Kartu depan ' + ch + (k.kk ? ': ' + k.kk : '')) + '" decoding="async" fetchpriority="high">' : '') + '</div>';
   var belakang = '<div class="kf-muka kf-belakang' + (k.gb ? (GbrKartu.siap(k.gb) ? ' ada-gbr' : ' tunggu-gbr') : '') + '"><div class="kf-isi">' +
     '<span class="kf-b-huruf jp' + (ch.length > 1 ? ' dua' : '') + '" style="color:' + k.w + '">' + esc(ch) + '</span>' + kata +
     '<div class="kf-urut"><span class="kf-label">Urutan goresan</span><div class="kf-gores">' + urutanGoresHtml(A, ch, k.w) + '</div></div>' +
     '<div class="kf-kaki"><b>KARTU ' + k.nomor + '</b><span class="kf-jenis">' + nm + '</span><span class="kf-mirip">' + kaki + '</span><i class="kf-lubang" aria-hidden="true"></i></div>' +
-    '</div>' + (k.gb ? '<img class="kf-gbr" src="' + esc(k.gb) + '" alt="' + esc('Kartu belakang ' + ch) + '" decoding="async">' : '') + '</div>';
+    '</div>' + (k.gb ? '<img class="kf-gbr" src="' + esc(k.gb) + '"' + (k.cb && k.cb !== k.gb ? ' data-cadangan="' + esc(k.cb) + '"' : '') + ' alt="' + esc('Kartu belakang ' + ch) + '" decoding="async">' : '') + '</div>';
   return '<div class="kf" data-ch="' + esc(ch) + '"><div class="kf-adegan"><div class="kf-kartu" role="button" tabindex="0" aria-label="' + esc('Kartu ' + ch + ', sisi depan. Ketuk untuk membalik.') + '">' + depan + belakang + '</div></div>' +
     '<div class="kf-alat">' + (k.url ? '<button type="button" class="tombol kecil lembut" data-kf="dengar" data-url="' + esc(k.url) + '">' + ik('speaker') + 'Dengar</button>' : '<span class="kecil redup" title="Admin membuat audio di Materi & Impor → Audio & uji (bab KANA)">' + ik('headphones', 'ik-kecil') + ' Audio sedang disiapkan</span>') +
     '<button type="button" class="tombol kecil" data-kf="balik">' + ik('balik') + 'Balik kartu</button>' +
@@ -230,9 +245,14 @@ function pasangKartu(el, saatHafal) {
     });
     w.querySelectorAll('img.kf-gbr').forEach(function (img) {
       /* v1.9.0: selama gambar diunduh, kartu bawaan tetap tampil; gambar menggantikannya setelah siap */
-      function gagal() { var m = img.parentNode; if (m) m.classList.remove('ada-gbr', 'tunggu-gbr'); img.remove(); }
+      function gagal() {
+        var m = img.parentNode, c = img.getAttribute('data-cadangan');
+        if (c) { img.removeAttribute('data-cadangan'); img.src = c; return; } /* gambar situs tidak ada → pakai gambar Drive */
+        if (m) m.classList.remove('ada-gbr', 'tunggu-gbr'); img.remove();
+      }
       function siap() { var m = img.parentNode; if (m) { m.classList.add('ada-gbr'); m.classList.remove('tunggu-gbr'); } }
-      if (img.complete && img.src) { if (img.naturalWidth) siap(); else gagal(); } else { img.addEventListener('load', siap); img.addEventListener('error', gagal); }
+      img.addEventListener('load', siap); img.addEventListener('error', gagal);
+      if (img.complete && img.src) { if (img.naturalWidth) siap(); else gagal(); }
     });
   });
 }

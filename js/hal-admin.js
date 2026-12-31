@@ -724,22 +724,24 @@ Router.daftar('admin/kana', { judul: 'Flashcard Kana', peran: ['admin'], muat: f
   return Promise.all([muatAsetKana(), Q('admin.kana.kartu', {})]).then(function (r) {
     if (ctx.basi()) return;
     var A = r[0], d = r[1], peta = {}; d.kartu.forEach(function (k) { peta[k.huruf] = k; });
-    var total = A.urut.hiragana.length + A.urut.katakana.length, nDepan = d.kartu.filter(function (k) { return k.gambar_depan; }).length;
-    var daftar = A.urut[skrip].filter(function (ch) { var k = peta[ch]; return saring === 'dasar' ? !!A.huruf[ch] : saring === 'variasi' ? !A.huruf[ch] : saring === 'belum' ? !(k && k.gambar_depan) : saring === 'ubah' ? !!k : true; });
+    var total = A.urut.hiragana.length + A.urut.katakana.length, adaDepan = function (ch) { return !!(peta[ch] && peta[ch].gambar_depan) || !!KartuSitus.url(ch, 0); }, adaBelakang = function (ch) { return !!(peta[ch] && peta[ch].gambar_belakang) || !!KartuSitus.url(ch, 1); };
+    var semua = A.urut.hiragana.concat(A.urut.katakana), nDepan = semua.filter(adaDepan).length, nSitus = semua.filter(function (ch) { return KartuSitus.url(ch, 0); }).length;
+    var daftar = A.urut[skrip].filter(function (ch) { var k = peta[ch]; return saring === 'dasar' ? !!A.huruf[ch] : saring === 'variasi' ? !A.huruf[ch] : saring === 'belum' ? !adaDepan(ch) : saring === 'ubah' ? !!k : true; });
     var href = function (o) { return '#/admin/kana' + qs(Object.assign({ skrip: skrip, saring: saring }, o)); };
     ctx.el.innerHTML = judulAdmin('Flashcard Kana', 'Gambar dan isi kartu Kana Studio. Tanpa gambar, sisi depan hanya berisi huruf dan romaji.') +
-      '<div class="grid g3" style="margin-bottom:18px"><div class="stat"><div class="lbl">Kartu dengan gambar depan</div><div class="nil">' + nDepan + '<small class="redup" style="font-size:15px"> / ' + total + '</small></div></div><div class="stat"><div class="lbl">Kartu diubah admin</div><div class="nil">' + d.kartu.length + '</div></div><div class="stat"><div class="lbl">Kartu lain</div><div class="nil" style="font-size:15px;line-height:1.4;margin-top:6px">huruf &amp; romaji saja</div></div></div>' +
+      '<div class="grid g3" style="margin-bottom:18px"><div class="stat"><div class="lbl">Kartu dengan gambar depan</div><div class="nil">' + nDepan + '<small class="redup" style="font-size:15px"> / ' + total + '</small></div></div><div class="stat"><div class="lbl">Kartu diubah admin</div><div class="nil">' + d.kartu.length + '</div></div><div class="stat"><div class="lbl">Gambar dari situs (Vercel)</div><div class="nil">' + nSitus + '</div></div></div>' +
       '<div class="kartu lilac" style="margin-bottom:18px"><b>' + ik('info', 'ik-kecil') + ' Panduan gambar kartu</b><ul class="kecil" style="margin:8px 0 0 18px;line-height:1.65;color:var(--ink2)">' +
-      '<li><b>Gambar depan</b>: kartu utuh <b>tegak rasio 2:3</b> (mis. 1024 × 1536 px) — huruf &amp; romaji di pojok kanan atas, ilustrasi di tengah, kata kunci di bawahnya, kotak centang di kiri bawah. Tampil penuh sebagai muka kartu.</li>' +
+      '<li><b>Gambar depan</b>: kartu utuh <b>tegak rasio 2:3</b>, cukup <b>800 × 1200 px</b> — huruf &amp; romaji di pojok kanan atas, ilustrasi di tengah, kata kunci di bawahnya, kotak centang di kiri bawah. Tampil penuh sebagai muka kartu.</li>' +
       '<li><b>Gambar belakang</b> (opsional, juga tegak 2:3). Bila kosong, sisi belakang dibuat otomatis: huruf besar, 6 contoh kata, urutan goresan, nomor kartu, Hiragana/Katakana, dan huruf yang mirip.</li>' +
-      '<li>PNG/JPG/WEBP. Gambar diperkecil otomatis (maks. 1600 px) lalu disimpan di folder Gambar di Google Drive.</li></ul></div>' +
+      '<li>PNG/JPG/WEBP. Gambar yang diunggah di sini diperkecil otomatis (sisi terpanjang 1200 px) lalu disimpan di folder Gambar di Google Drive.</li>' +
+      (nSitus ? '<li>Tanda <b>V</b>: gambar disimpan bersama situs di Vercel, jadi tampil lebih cepat. Gambar yang diunggah di sini menggantikannya.</li>' : '') + '</ul></div>' +
       '<div class="kartu"><div class="baris rata" style="gap:10px;flex-wrap:wrap;margin-bottom:14px"><div class="tab-pil">' +
       [['hiragana', 'Hiragana あ'], ['katakana', 'Katakana ア']].map(function (t) { return '<a href="' + href({ skrip: t[0] }) + '" class="' + (skrip === t[0] ? 'aktif' : '') + '">' + t[1] + '</a>'; }).join('') + '</div><div class="tab-pil">' +
       [['', 'Semua'], ['dasar', 'Dasar'], ['variasi', 'Variasi'], ['belum', 'Belum bergambar'], ['ubah', 'Diubah']].map(function (t) { return '<a href="' + href({ saring: t[0] }) + '" class="' + (saring === t[0] ? 'aktif' : '') + '">' + t[1] + '</a>'; }).join('') + '</div></div>' +
       (daftar.length ? '<div class="kk-grid">' + daftar.map(function (ch) {
-        var k = peta[ch], src = k && k.gambar_depan ? srcKartuAdmin(k.gambar_depan, ctx.st.lokal, { nilai: k.gambar_depan, url: k.url_depan }) : '';
+        var k = peta[ch], situs = KartuSitus.url(ch, 0), src = KartuSitus.pakai(ch, 0, k && k.gambar_depan ? srcKartuAdmin(k.gambar_depan, ctx.st.lokal, { nilai: k.gambar_depan, url: k.url_depan }) : '');
         return '<button type="button" class="kk-ubin' + (k ? ' diubah' : '') + '" data-aksi="ubah" data-h="' + esc(ch) + '" aria-label="Ubah kartu ' + esc(ch) + '"><span class="kk-gbr">' + (src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : '<span class="jp">' + esc(ch) + '</span>') + '</span>' +
-          '<span class="kk-nama"><b class="jp">' + esc(ch) + '</b><small>' + esc(romaji(A, ch)) + '</small></span><span class="kk-tanda">' + (k && k.gambar_depan ? '<i title="Ada gambar depan">' + ik('cek') + '</i>' : '') + (k && k.gambar_belakang ? '<i class="blk" title="Ada gambar belakang">B</i>' : '') + '</span></button>';
+          '<span class="kk-nama"><b class="jp">' + esc(ch) + '</b><small>' + esc(romaji(A, ch)) + '</small></span><span class="kk-tanda">' + (src && src === situs ? '<i class="situs" title="Gambar depan dari situs (Vercel)">V</i>' : adaDepan(ch) ? '<i title="Ada gambar depan">' + ik('cek') + '</i>' : '') + (adaBelakang(ch) ? '<i class="blk" title="Ada gambar belakang">B</i>' : '') + '</span></button>';
       }).join('') + '</div>' : '<div class="kosong tengah" style="padding:30px"><p class="redup">Tidak ada kartu pada filter ini.</p></div>') + '</div>';
     ctx.aksi({ ubah: function (b) { bukaEditorKartu(ctx, A, peta, b.getAttribute('data-h')); } });
   });
@@ -751,6 +753,7 @@ function bukaEditorKartu(ctx, A, peta, ch) {
     UI.isian('kata_kunci', 'Kata kunci', { nilai: k.kata_kunci, ph: 'Kosong = tidak ditampilkan', bantu: 'Kata kunci dan cerita hanya tampil di kartu tanpa gambar depan. Bila kosong, kartu hanya berisi huruf dan romaji.' }) +
     UI.isian('cerita', 'Cerita singkat', { tipe: 'textarea', baris: 3, nilai: k.cerita, ph: 'Kosong = tidak ditampilkan' }) +
     UI.isian('contoh', 'Contoh kata (maks. 6, satu per baris: kata = arti)', { tipe: 'textarea', baris: 6, nilai: garis(k.contoh), ph: garis(bawaan.contoh) || 'あさ = pagi' }) +
+    (KartuSitus.url(ch, 0) || KartuSitus.url(ch, 1) ? '<p class="redup kecil" id="kk-situs">' + ik('info', 'ik-kecil') + ' Kartu ini sudah punya gambar di situs (Vercel). Unggah gambar baru untuk menggantinya. Tekan Kosongkan lalu Simpan untuk kembali ke gambar situs.</p>' : '') +
     bidangKartuGambar('gambar_depan', 'Gambar depan (kartu utuh tegak, 2:3)', k.gambar_depan) + bidangKartuGambar('gambar_belakang', 'Gambar belakang (opsional, 2:3)', k.gambar_belakang) + '</form></div>';
   var kaki = '<button type="button" class="tombol hantu" data-kk="bawaan"' + (peta[ch] ? '' : ' disabled') + '>' + ik('ulang') + 'Kembalikan bawaan</button><button type="button" class="tombol hitam" data-kk="simpan">' + ik('cek') + 'Simpan kartu</button>';
   UI.laci({ judul: 'Kartu ' + ch + ' · ' + romaji(A, ch), isi: isi, kaki: kaki, siap: function (el, tutup) {
@@ -767,9 +770,9 @@ function bukaEditorKartu(ctx, A, peta, ch) {
     f.addEventListener('change', function (e) {
       var lb = e.target.closest && e.target.closest('[data-unggah-kartu]'); if (!lb || !e.target.files || !e.target.files[0]) return;
       var inp = lb.closest('.kk-bidang').querySelector('input[name]'); lb.classList.add('memuat');
-      UI.bacaBerkas(e.target.files[0], 1600).then(function (b) {
+      UI.bacaBerkas(e.target.files[0], 1200).then(function (b) {
         return T('admin.gambar.unggah', { awalan: 'kana', berkas: { nama: 'kartu_' + romaji(A, ch) + '_' + inp.name.replace('gambar_', '') + '_' + b.nama, mime: b.mime, data: b.data } }).then(function (r) {
-          var nilai = /^DEMO-/.test(r.id) ? r.id : (r.tautan || r.id);
+          var nilai = /^DEMO-/.test(r.id) ? r.id : KartuSitus.tautanBaru(r.tautan || r.id);
           lokal[nilai] = b.pratinjau; inp.value = nilai; pratinjau(); UI.toast('Gambar terunggah. Tekan Simpan kartu agar siswa melihatnya.', 'ok');
         });
       }).then(function () { lb.classList.remove('memuat'); e.target.value = ''; }, function (err) { lb.classList.remove('memuat'); e.target.value = ''; UI.galat(err); });
@@ -780,6 +783,8 @@ function bukaEditorKartu(ctx, A, peta, ch) {
       if (a === 'kosongkan') { f.querySelector('[name="' + b.getAttribute('data-nama') + '"]').value = ''; pratinjau(); }
       if (a === 'simpan') {
         var v = nilai(); b.classList.add('memuat');
+        /* tautan Drive yang baru ditempel ikut menggantikan gambar situs */
+        ['gambar_depan', 'gambar_belakang'].forEach(function (n) { if (v[n] && v[n] !== (k[n] || '')) v[n] = KartuSitus.tautanBaru(v[n]); });
         T('admin.kana.kartu.simpan', Object.assign({ huruf: ch }, v), { sesudah: [['admin.kana.kartu', {}]] }).then(function (r) { UI.toast(r.pesan, 'ok'); tutup(); ctx.muatUlang(); }, function (err) { b.classList.remove('memuat'); UI.galat(err); });
       }
       if (a === 'bawaan') UI.yakin('Kembalikan kartu ' + ch + ' ke isi bawaan?', 'Kata kunci, cerita, contoh kata, dan tautan gambar kartu ini dikosongkan. Berkas gambar di Google Drive tidak dihapus.', 'Kembalikan bawaan').then(function (ya) {
