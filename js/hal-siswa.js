@@ -38,7 +38,9 @@ Router.daftar('onboarding', { judul: 'Pilih tujuan', peran: ['siswa'], polos: tr
       var pl = { target: st.target, tgl_ujian: st.tgl || '', tanpa_tgl: !!st.tanpa || !st.tgl, menit_harian: st.menit || 25 }; if (perluWa && String(st.wa || '').trim()) pl.no_wa = st.wa;
       T('siswa.onboarding', pl, { sesudah: [['auth.boot', {}]], lengkap: true }).then(function (r) {
         if (r.sesudah && r.sesudah[0].ok) { Sesi.terapkanBoot(r.sesudah[0].data); Sesi.me = r.sesudah[0].data.me; try { localStorage.setItem('nalar_me', JSON.stringify(Sesi.me)); } catch (x) { } }
-        location.hash = r.data.placement ? '#/beranda' : '#/placement';
+        /* v1.9.6: pengguna baru mendarat di Dashboard dengan tur pengenalan; langkah terakhirnya mengantar ke placement */
+        if (window.Tur && !r.data.placement) Tur.tandai();
+        location.hash = r.data.placement || window.Tur ? '#/beranda' : '#/placement';
       }, function (e) { b.classList.remove('memuat'); UI.galat(e); });
     }
   });
@@ -226,6 +228,7 @@ Router.daftar('beranda', { judul: 'Dashboard', peran: ['siswa'], muat: function 
     var d = rr[0], ks = rr[1]; ctx.st.kana = ks; if (ks) KANA_BANTU = !!ks.bantu_baca_ekstra;
     if (ctx.basi()) return;
     if (!d.onboarding) { location.replace('#/onboarding'); return; }
+    if (window.Tur) ctx.nanti(function () { Tur.cek(); });
     if (d.akses && d.akses.status !== 'penuh') { Sesi.setelAkses(d.akses); return berandaTerkunci(ctx, d); }
     perbaruiCincin(d.harian.persen);
     var st = ctx.st; st.lvl = st.lvl || d.level; st.tab = st.tab || 0;
@@ -234,8 +237,8 @@ Router.daftar('beranda', { judul: 'Dashboard', peran: ['siswa'], muat: function 
     var rencana = d.rencana[st.lvl] || [], a = rencana.slice(0, 2), b = rencana.slice(2);
     var sor = d.sorotan;
     ctx.el.innerHTML = '<div class="judul-hal"><h1>Dashboard</h1>' + (ks && ks.kana_ready ? lencanaKana(ks) : '') + '<div class="kanan-atas"><form class="cari" id="cari-bab" role="search">' + ik('cari') + '<input name="q" placeholder="Cari bab atau materi" aria-label="Cari"></form><a class="bulat lembut" href="#/jalur" aria-label="Saring">' + ik('filter') + '</a></div></div>' +
-      (!d.placement ? '<div class="kartu mint baris" style="margin-bottom:20px;gap:14px"><div class="logo-bulat" style="background:#fff">' + ik('target') + '</div><div style="flex:1"><b>Placement test belum dikerjakan</b><p class="redup">Kerjakan agar bab yang sudah kamu kuasai dilewati dan soal sesuai kemampuanmu.</p></div><a class="tombol hitam" href="#/placement">Mulai sekarang</a></div>' : '') +
-      (ks && ks.wajib && window.kartuKanaWajib ? '<div style="margin-bottom:20px">' + kartuKanaWajib(ks) + '</div>' : ks && !ks.kana_ready && (d.level === 'N5' || ks.pernah_tes) ? '<div style="margin-bottom:20px">' + kartuKanaStudio(ks, { pra: true }) + '</div>' : '') +
+      (!d.placement ? '<div class="kartu mint baris" data-tur="placement" style="margin-bottom:20px;gap:14px"><div class="logo-bulat" style="background:#fff">' + ik('target') + '</div><div style="flex:1"><b>Placement test belum dikerjakan</b><p class="redup">Kerjakan agar bab yang sudah kamu kuasai dilewati dan soal sesuai kemampuanmu.</p></div><a class="tombol hitam" href="#/placement">Mulai sekarang</a></div>' : '') +
+      (ks && ks.wajib && window.kartuKanaWajib ? '<div style="margin-bottom:20px" data-tur="kana">' + kartuKanaWajib(ks) + '</div>' : ks && !ks.kana_ready && (d.level === 'N5' || ks.pernah_tes) ? '<div style="margin-bottom:20px" data-tur="kana">' + kartuKanaStudio(ks, { pra: true }) + '</div>' : '') +
       (d.tuntas >= 1 && window.kartuAjakTesti && !testiDitutup() ? kartuAjakTesti() : '') +
       (Sesi.me && !Sesi.me.no_wa && !waDitutup() ? '<div class="kartu datar baris kartu-wa" style="margin-bottom:20px;gap:12px;flex-wrap:wrap"><span class="ik-wa">' + ik('wa') + '</span><div style="flex:1;min-width:200px"><b>Lengkapi nomor WhatsApp</b> <span class="redup kecil">(opsional)</span><p class="redup kecil">Untuk info kelas dan bantuan CS.</p></div><a class="tombol kecil hitam" href="#/profil">Isi di Profil</a><button class="tombol kecil hantu" data-aksi="tutup-wa">Nanti</button></div>' : '') +
       '<div class="dash"><div class="tumpuk">' +
@@ -302,13 +305,13 @@ function kartuLanjutPenuh(judul, isi) {
     '<a class="tombol hitam" href="#/akses">' + ik('gembok') + 'Aktivasi · ' + esc(UI.rp(harga)) + ' sekali bayar</a></div>';
 }
 function kartuPlacement(pl, ulang) {
-  if (!pl) return '<div class="kartu mint"><h3>Placement test</h3><p class="redup" style="margin:6px 0 14px">Kerjakan placement test untuk mengetahui level awalmu. Terbuka walau akses penuh belum aktif.</p><a class="tombol hitam" href="#/placement">Mulai placement test</a></div>';
+  if (!pl) return '<div class="kartu mint" data-tur="placement"><h3>Placement test</h3><p class="redup" style="margin:6px 0 14px">Kerjakan placement test untuk mengetahui level awalmu. Terbuka walau akses penuh belum aktif.</p><a class="tombol hitam" href="#/placement">Mulai placement test</a></div>';
   return '<div class="kartu lilac"><div class="baris rata"><h3>Hasil placement</h3><span class="lencana ungu polos">' + esc(pl.level_awal) + '</span></div><p class="redup kecil" style="margin:4px 0 12px">' + esc(String(pl.tgl).slice(0, 16)) + ' · nilai ' + (pl.nilai || 0) + '% · ' + pl.salah + ' salah · ' + pl.tidak_tahu + ' belum tahu</p>' +
     UI.hbar(pl.kompetensi.map(function (k) { return { label: k.label + (k.berhenti ? ' · dari dasar (' + k.berhenti + ')' : ''), nilai: k.skor }; }), 80) +
     '<div class="baris" style="margin-top:14px">' + (ulang && !ulang.bisa ? '<button class="tombol" disabled>' + ik('jam') + 'Ulangi placement</button><span class="redup kecil">Bisa diulang lagi dalam ' + sisaJamTeks(ulang) + '</span>' : '<a class="tombol" href="#/profil">' + ik('profil') + 'Ulangi placement lewat menu Profil</a>') + '</div></div>';
 }
 function berandaTerkunci(ctx, d) {
-  ctx.el.innerHTML = '<div class="judul-hal"><h1>Dashboard</h1></div>' + kartuTerkunci(d.akses) + (window.kartuKanaStudio ? '<div style="margin-top:16px">' + (ctx.st.kana && ctx.st.kana.wajib ? kartuKanaWajib(ctx.st.kana) : kartuKanaStudio(ctx.st.kana, { pra: true, hitam: true })) + '</div>' : '') + kartuBabGratis(d.gratis, ctx.st.kana) +
+  ctx.el.innerHTML = '<div class="judul-hal"><h1>Dashboard</h1></div>' + kartuTerkunci(d.akses) + (window.kartuKanaStudio ? '<div style="margin-top:16px" data-tur="kana">' + (ctx.st.kana && ctx.st.kana.wajib ? kartuKanaWajib(ctx.st.kana) : kartuKanaStudio(ctx.st.kana, { pra: true, hitam: true })) + '</div>' : '') + kartuBabGratis(d.gratis, ctx.st.kana) +
     '<div class="grid g2" style="margin-top:20px;align-items:start">' + kartuPlacement(d.placement_hasil, d.ulang_placement) +
     '<div class="kartu"><div class="baris rata"><h3>Pratinjau jalur belajarmu</h3>' + ik('gembok') + '</div><p class="redup kecil" style="margin:4px 0 12px">Disusun dari hasil placement. Bab bergembok terbuka setelah aktivasi.</p><div class="tumpuk" style="gap:8px">' +
     ((d.pratinjau || []).length ? d.pratinjau.map(function (x) { var bebas = Sesi.babGratis(x.id); return bebas ? '<a class="jadwal-i" href="#/bab/' + esc(x.id) + '"><span class="ik" style="color:' + (UI.WARNA_K[x.komp] || '#6B7280') + '">' + ik(IKON_K[x.komp] || 'buku') + '</span><span>' + esc(x.judul) + ' <span class="redup kecil">· ' + esc(x.level) + '</span></span><span class="lencana hijau polos">Gratis</span></a>' : '<div class="jadwal-i terkunci"><span class="ik" style="color:' + (UI.WARNA_K[x.komp] || '#6B7280') + '">' + ik(IKON_K[x.komp] || 'buku') + '</span><span>' + esc(x.judul) + ' <span class="redup kecil">· ' + esc(x.level) + (x.dasar ? ' · dari dasar' : '') + '</span></span><span class="j">' + ik('gembok') + '</span></div>'; }).join('') : '<p class="redup">Kerjakan placement test untuk melihat jalurmu.</p>') +
@@ -852,10 +855,10 @@ Router.daftar('profil', { judul: 'Profil', peran: ['siswa'], render: function (c
     '<div class="kontrol" style="background:var(--latar2,#F6F7FB)"><span class="ik">' + ik('profil') + '</span><div class="tk"><b>Akun Google</b><small>' + (me.google ? 'Tertaut — bisa masuk dengan "Lanjutkan dengan Google".' : 'Belum tertaut. Pakai akun Google dengan email ' + esc(me.email || '') + '.') + '</small></div></div>' + (me.google ? '' : '<div id="taut-google"></div>') + '</div>' +
     (me.punya_sandi === false ? '' : '<form class="kartu form" id="f-sandi"><h3>Ganti kata sandi</h3>' + UI.isian('sandi_lama', 'Sandi lama', { tipe: 'password' }) + UI.isian('sandi_baru', 'Sandi baru', { tipe: 'password', bantu: 'Minimal 8 karakter. Perangkat lain akan keluar otomatis.' }) + '<button class="tombol hitam" type="submit">Ganti sandi</button></form>') +
     '<div class="kartu mint tumpuk" id="kartu-placement" style="gap:10px"><b>' + ik('target', 'ik-kecil') + ' Placement test</b><p class="redup kecil">Ulangi placement untuk memperbarui level dan jalur belajarmu. Jeda antarpercobaan ' + esc((Sesi.boot && Sesi.boot.setelan && Sesi.boot.setelan.JEDA_ULANG_PLACEMENT_JAM) || 24) + ' jam.</p><a class="tombol hitam" href="#/placement">' + ik('target') + 'Ulangi placement test</a></div>' +
-    '<div class="kartu lilac tumpuk" style="gap:10px"><b>Lainnya</b><a class="tombol" href="#/jadwal">' + ik('kalender') + 'Target & jadwal belajar</a>' + '<a class="tombol" href="#/testimoni">' + ik('bintang') + 'Tulis testimoni</a>' + '<button class="tombol merah" data-aksi="keluar">' + ik('keluar') + 'Keluar</button><p class="redup kecil">Versi aplikasi ' + esc((Sesi.boot && Sesi.boot.versi) || '') + (DEMO ? ' · mode pratinjau' : '') + '</p></div></div></div>';
+    '<div class="kartu lilac tumpuk" style="gap:10px"><b>Lainnya</b><a class="tombol" href="#/jadwal">' + ik('kalender') + 'Target & jadwal belajar</a>' + '<a class="tombol" href="#/testimoni">' + ik('bintang') + 'Tulis testimoni</a>' + (window.Tur ? '<button class="tombol" data-aksi="tur">' + ik('sparkle') + 'Lihat tur lagi</button>' : '') + '<button class="tombol merah" data-aksi="keluar">' + ik('keluar') + 'Keluar</button><p class="redup kecil">Versi aplikasi ' + esc((Sesi.boot && Sesi.boot.versi) || '') + (DEMO ? ' · mode pratinjau' : '') + '</p></div></div></div>';
   var f1 = ctx.el.querySelector('#f-profil'), f2 = ctx.el.querySelector('#f-sandi'), tg = ctx.el.querySelector('#taut-google');
   if (tg) ctx.nanti(function () { Google.tombol(tg, 'Tautkan akun Google', function (cred) { return T('auth.tautGoogle', { credential: cred }).then(function (r) { Sesi.me = r.me; try { localStorage.setItem('nalar_me', JSON.stringify(r.me)); } catch (x) { } UI.toast('Akun Google tertaut', 'ok'); ctx.muatUlang(); }); }); });
   f1.onsubmit = function (e) { e.preventDefault(); var tb = f1.querySelector('button'); tb.classList.add('memuat'); var d = UI.form(f1); T('auth.profil', { nama: d.nama, no_wa: d.no_wa }).then(function (r) { tb.classList.remove('memuat'); Sesi.me = r.me; try { localStorage.setItem('nalar_me', JSON.stringify(r.me)); } catch (x) { } Shell.perbarui(); UI.toast('Profil disimpan', 'ok'); }, function (er) { tb.classList.remove('memuat'); UI.tampilGalat(f1, er); }); };
   if (f2) f2.onsubmit = function (e) { e.preventDefault(); var tb = f2.querySelector('button'); tb.classList.add('memuat'); T('auth.profil', UI.form(f2)).then(function (r) { tb.classList.remove('memuat'); if (r.token) Sesi.simpanToken(r.token); f2.reset(); UI.toast('Sandi diganti', 'ok'); }, function (er) { tb.classList.remove('memuat'); UI.tampilGalat(f2, er); }); };
-  ctx.aksi({ keluar: Shell.keluar });
+  ctx.aksi({ keluar: Shell.keluar, tur: function () { Tur.ulangi(); } });
 } });

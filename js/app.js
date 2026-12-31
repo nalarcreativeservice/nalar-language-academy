@@ -73,7 +73,7 @@ var Router = {
       var s = wadah.querySelector('.kartu > svg'); if (s) { s.style.cssText = 'width:44px;height:44px;margin:0 auto;color:#EF4444'; }
     });
   },
-  segarkanDiam: debounce(function () { var d = Router.kini && Halaman[Router.kini.id]; if (d && !d.tanpaSegar && !document.querySelector('.modal,.laci')) Router.tampilkan({ diam: true, tetapGulir: true }); }, 120)
+  segarkanDiam: debounce(function () { var d = Router.kini && Halaman[Router.kini.id]; if (d && !d.tanpaSegar && !document.querySelector('.modal,.laci,.tur')) Router.tampilkan({ diam: true, tetapGulir: true }); }, 120)
 };
 
 /* ---------- Kerangka aplikasi */

@@ -1,13 +1,13 @@
 /* =====================================================================
- * hal-kana.js — Kana Studio v1.9.5 (modul pelengkap pra-N5, aditif)
+ * hal-kana.js — Kana Studio v1.9.6 (modul pelengkap pra-N5, aditif)
  * Rute #/kana: tabel hiragana & katakana, 4 mekanik interaktif yang
  * berjalan 100% di browser (Flashcards, Stroke-Pulse & Ghost Trace,
  * Spot-the-Twin, Kana Sound-Snap), Latihan Kilat 2 menit, dan tes
  * 3 gerbang. Server hanya dipanggil 2 kali: kana.status (baca, cache)
  * dan kana.simpanSesi (sekali di akhir sesi). Aset: data/kana_assets.json.
  * ===================================================================== */
-var KANA_V = '1.8.9'; /* versi aset data/kana_assets.json */
-var KARTU_V = '1.9.5'; /* versi daftar gambar kartu data/kartu_gambar.json — naikkan setiap kali isi img/kana berubah */
+var KANA_V = '1.9.6'; /* versi aset data/kana_assets.json */
+var KARTU_V = '1.9.6'; /* versi daftar gambar kartu data/kartu_gambar.json — naikkan setiap kali isi img/kana berubah */
 var KanaAset = null, janjiKanaAset = null;
 /* Bantu baca ekstra (dari kana.status): menampilkan bacaan kana di kartu pola. Tidak mengunci apa pun. */
 var KANA_BANTU = false;
@@ -296,34 +296,32 @@ var MEKANIK_KANA = [
   ['snap', 'Kana Sound-Snap', 'Dengar dulu, pilih keluarga baris, lalu hurufnya.', 'headphones', 'biru']
 ];
 function halBerandaKana(ctx, A, st, skrip) {
-  var sk = st.skrip[skrip], g = sk.gerbang, belumAktif = st.akses !== 'penuh', tesBuka = tesTerbuka(st, skrip), pilih = ctx.st.baris || 'a', lingkup = 'baris';
-  if (!barisTerbuka(st, pilih, skrip)) pilih = 'a';
-  /* lingkup latihan: pilihan terakhir di halaman ini; awalnya "belum" bila sudah ada baris yang dicentang */
-  var tentukanLingkup = function () { var n = { belum: barisGabungan(A, st, skrip, 'belum').length, sudah: barisGabungan(A, st, skrip, 'sudah').length }, l = (ctx.st.lingkup || {})[skrip] || (n.sudah ? 'belum' : 'baris'); lingkup = l !== 'baris' && !n[l] ? 'baris' : l; return n; };
+  var sk = st.skrip[skrip], g = sk.gerbang, belumAktif = st.akses !== 'penuh', tesBuka = tesTerbuka(st, skrip), lingkup = 'belum';
+  /* v1.9.6: bahan latihan selalu mengikuti centang di tabel. Awalnya "belum"; bila semua baris sudah dicentang, "sudah" */
+  var tentukanLingkup = function () { var n = { belum: barisGabungan(A, st, skrip, 'belum').length, sudah: barisGabungan(A, st, skrip, 'sudah').length }, l = (ctx.st.lingkup || {})[skrip] || 'belum'; lingkup = n[l] ? l : l === 'belum' ? 'sudah' : 'belum'; return n; };
   tentukanLingkup();
   var lemah = lemahSkrip(st, skrip), hafal = HafalKana.peta();
   var statusBaris = function (kode) { var b = sk.baris[kode]; if (!barisTerbuka(st, kode, skrip)) return '<span class="kn-gembok" title="' + KANA_TERTUTUP + '">' + ik('gembok') + '</span>'; return b ? '<span class="lencana ' + (b.status === 'kuasai' ? 'hijau' : 'kuning') + ' polos">' + (b.status === 'kuasai' ? 'Dikuasai' : b.skor + '%') + '</span>' : '<span class="redup kecil">Baru</span>'; };
   var barisHtml = function (b) {
     var buka = barisTerbuka(st, b.kode, skrip), daftar = skrip === 'katakana' ? b.k : b.h;
     var cek = buka && BarisKuasai.ada(st, skrip, b.kode), nama = namaBaris(b, skrip);
-    return '<div class="kn-baris' + (buka ? '' : ' terkunci') + (lingkup === 'baris' && pilih === b.kode ? ' dipilih' : '') + '" data-baris="' + b.kode + '"><button type="button" class="kn-cek" role="checkbox" aria-checked="' + cek + '" aria-label="' + esc(nama + ' sudah kukuasai') + '" data-aksi="centang" data-b="' + b.kode + '"' + (buka ? '' : ' disabled') + '><span>' + ik('cek') + '</span></button><button class="kn-label" data-aksi="pilih" data-b="' + b.kode + '"' + (buka ? '' : ' disabled') + '><b class="jp">' + esc(nama) + '</b></button><div class="kn-huruf-baris' + (b.yoon ? ' yoon' : '') + '">' +
+    return '<div class="kn-baris' + (buka ? '' : ' terkunci') + '" data-baris="' + b.kode + '"><button type="button" class="kn-cek" role="checkbox" aria-checked="' + cek + '" aria-label="' + esc(nama + ' sudah kukuasai') + '" data-aksi="centang" data-b="' + b.kode + '"' + (buka ? '' : ' disabled') + '><span>' + ik('cek') + '</span></button><button type="button" class="kn-label" data-aksi="centang" data-b="' + b.kode + '" tabindex="-1"' + (buka ? '' : ' disabled') + '><b class="jp">' + esc(nama) + '</b></button><div class="kn-huruf-baris' + (b.yoon ? ' yoon' : '') + '">' +
       daftar.map(function (x) { var lm = lemah.indexOf(x) >= 0; return '<button class="kn-h' + (lm ? ' lemah' : '') + (hafal[x] ? ' hafal' : '') + '" data-aksi="huruf" data-h="' + esc(x) + '"' + (buka ? '' : ' disabled') + ' aria-label="' + esc(x + ' ' + romaji(A, x)) + '"><span class="jp">' + esc(x) + '</span><small>' + esc(romaji(A, x)) + '</small></button>'; }).join('') +
       '</div>' + statusBaris(b.kode) + '</div>';
   };
   var gerbangHtml = function (k, i) {
     var o = g[k], info = A.gerbang[k], sebelum = i ? g['G' + i] : { status: 'lulus' }, buka = tesBuka && sebelum && sebelum.status === 'lulus';
     var stt = o ? (o.status === 'lulus' ? '<span class="lencana hijau">Lulus · ' + o.skor + '%</span>' : '<span class="lencana kuning">Terbaik ' + o.skor + '% · perlu ' + info.ambang + '%</span>') : '<span class="redup kecil">Belum dicoba</span>';
-    return '<div class="kn-gerbang' + (o && o.status === 'lulus' ? ' lulus' : '') + '"><span class="kn-no">' + (i + 1) + '</span><div style="flex:1;min-width:0"><b>' + esc(info.judul) + '</b><p class="redup kecil">' + esc(teksSkripKana(info.ket, skrip)) + ' Lulus ≥ ' + info.ambang + '%.</p>' + stt + '</div>' +
+    return '<div class="kn-gerbang' + (o && o.status === 'lulus' ? ' lulus' : '') + '"><span class="kn-no">' + (i + 1) + '</span><div style="flex:1;min-width:0"><b>' + esc(info.judul) + '</b><p class="redup kecil">' + esc(teksSkripKana(info.ket, skrip)) + ' ' + info.soal + ' soal · ' + (info.menit || 15) + ' menit · lulus ≥ ' + info.ambang + '%.</p>' + stt + '</div>' +
       (buka ? '<a class="tombol ' + (o && o.status === 'lulus' ? '' : 'hitam') + ' kecil" href="#/kana?skrip=' + skrip + '&tes=' + k + '">' + (o ? 'Ulangi' : 'Mulai') + '</a>' : '<span class="kn-gembok" title="' + (!tesBuka ? KANA_TERTUTUP : 'Lulus gerbang sebelumnya dulu') + '">' + ik('gembok') + '</span>') + '</div>';
   };
   var dasar = A.baris.filter(function (b) { return b.dasar; }), variasi = A.baris.filter(function (b) { return !b.dasar; });
   /* kartu Latihan interaktif: digambar ulang sendiri saat centang atau pilihan berubah, tanpa memuat ulang halaman */
   var latihanHtml = function () {
-    var n = tentukanLingkup(), kode = lingkup === 'baris' ? pilih : lingkup, info = bahanLatihan(A, st, skrip, kode), hf = skrip === 'katakana' ? info.k : info.h, satu = barisInfo(A, pilih, skrip);
-    var tab = [['belum', 'Belum dikuasai', n.belum], ['sudah', 'Sudah dikuasai', n.sudah], ['baris', satu.yoon ? 'Yōon' : satu.label, 0]];
-    var ket = lingkup === 'baris' ? 'Hanya baris <b class="jp">' + esc(satu.label) + '</b>. Ketuk nama baris di tabel untuk mengganti.'
-      : '<b>' + hf.length + ' huruf</b> dari ' + info.gabungan.length + ' baris: <span class="jp">' + info.gabungan.map(function (b) { return esc((skrip === 'katakana' ? b.k : b.h)[0]); }).join('・') + '</span>';
-    return '<h2>Latihan interaktif</h2><div class="segmen kn-lingkup" role="group" aria-label="Huruf yang dilatih">' + tab.map(function (t) { return '<button type="button" data-aksi="lingkup" data-l="' + t[0] + '" aria-pressed="' + (lingkup === t[0]) + '" class="' + (lingkup === t[0] ? 'aktif' : '') + (t[0] === 'baris' ? ' jp' : '') + '"' + (t[0] !== 'baris' && !t[2] ? ' disabled' : '') + '>' + esc(t[1]) + (t[0] === 'baris' ? '' : '<span class="n">' + t[2] + '</span>') + '</button>'; }).join('') + '</div><p class="redup kecil kn-lingkup-ket" aria-live="polite">' + ket + '</p><div class="kn-mekanik">' +
+    var n = tentukanLingkup(), kode = lingkup, info = bahanLatihan(A, st, skrip, kode), hf = skrip === 'katakana' ? info.k : info.h;
+    var tab = [['belum', 'Belum dikuasai', n.belum], ['sudah', 'Sudah dikuasai', n.sudah]];
+    var ket = '<b>' + hf.length + ' huruf</b> dari ' + info.gabungan.length + ' baris: <span class="jp">' + info.gabungan.map(function (b) { return esc((skrip === 'katakana' ? b.k : b.h)[0]); }).join('・') + '</span>';
+    return '<h2>Latihan interaktif</h2><div class="segmen kn-lingkup" role="group" aria-label="Huruf yang dilatih">' + tab.map(function (t) { return '<button type="button" data-aksi="lingkup" data-l="' + t[0] + '" aria-pressed="' + (lingkup === t[0]) + '" class="' + (lingkup === t[0] ? 'aktif' : '') + '"' + (t[2] ? '' : ' disabled') + '>' + esc(t[1]) + '<span class="n">' + t[2] + '</span></button>'; }).join('') + '</div><p class="redup kecil kn-lingkup-ket" aria-live="polite">' + ket + '</p><div class="kn-mekanik">' +
       MEKANIK_KANA.map(function (m) {
         var tanpaGores = m[0] === 'trace' && !info.dasar;
         return '<a class="kn-mk ' + m[4] + (tanpaGores ? ' mati' : '') + '" href="' + (tanpaGores ? '#/kana?skrip=' + skrip + '&m=kartu&baris=' + kode : '#/kana?skrip=' + skrip + '&m=' + m[0] + '&baris=' + kode) + '"><span class="ik">' + ik(m[3]) + '</span><b>' + m[1] + '</b><small>' + (tanpaGores ? 'Goresan tersedia untuk 46 huruf dasar; varian dipelajari lewat Flashcards.' : m[2]) + '</small></a>';
@@ -337,26 +335,21 @@ function halBerandaKana(ctx, A, st, skrip) {
     ['G1', 'G2', 'G3'].map(function (k) { return k + ' ' + (g[k] && g[k].status === 'lulus' ? '✓' : '·'); }).join('  ') + '</p></div></div>' + lencanaKana(st) + '</div>' +
     (st.bantu_baca_ekstra && !st.wajib ? '<p class="kecil" style="margin-top:10px">' + ik('info', 'ik-kecil') + ' <b>Bantu baca ekstra aktif:</b> bacaan kana ditampilkan di contoh kalimat bab. Selesaikan 3 gerbang hiragana & katakana untuk badge Kana Ready.</p>' : '') + '</div>' +
     '<div class="kartu at-pintu"><span class="logo-bulat">' + ik('buku') + '</span><div class="at-pintu-teks"><h3>Aturan baca & tulis kana</h3><p class="redup kecil">Ketukan, <span class="jp">っ</span> kecil, vokal panjang, urutan goresan, dan lainnya. Ada contoh dan suaranya.</p></div><div class="baris" style="gap:8px"><a class="tombol hitam kecil" href="#/kana?skrip=' + skrip + '&m=aturan&bagian=baca">Cara membaca</a><a class="tombol kecil" href="#/kana?skrip=' + skrip + '&m=aturan&bagian=tulis">Cara menulis</a></div></div>' +
-    '<div class="kn-dua"><div class="kartu"><div class="baris rata"><h2>Tabel ' + skrip + '</h2><span class="redup kecil">Ketuk huruf untuk membuka flashcard</span></div><p class="kn-ket"><b>Centang baris yang sudah kamu kuasai.</b> Latihan interaktif akan fokus ke baris yang belum dicentang. Baris yang nilainya sudah Dikuasai tercentang otomatis.</p><div class="kn-tabel">' + dasar.map(barisHtml).join('') + '</div>' +
-    '<details class="kn-variasi"' + (barisTerbuka(st, 'ga', skrip) && pilih && !barisInfo(A, pilih).dasar ? ' open' : '') + '><summary>Dakuten, handakuten & yōon</summary><div class="kn-tabel">' + variasi.map(barisHtml).join('') + '</div></details></div>' +
+    '<div class="kn-dua"><div class="kartu"><div class="baris rata"><h2>Tabel ' + skrip + '</h2><span class="redup kecil">Ketuk huruf untuk membuka flashcard</span></div><p class="kn-ket"><b>Centang baris yang sudah kamu kuasai.</b> Semua latihan interaktif mengikuti centang ini: pilih melatih yang belum atau yang sudah dikuasai. Baris yang nilainya sudah Dikuasai tercentang otomatis.</p><div class="kn-tabel">' + dasar.map(barisHtml).join('') + '</div>' +
+    '<details class="kn-variasi"' + (barisTerbuka(st, 'ga', skrip) && dasar.every(function (b) { return BarisKuasai.ada(st, skrip, b.kode); }) ? ' open' : '') + '><summary>Dakuten, handakuten & yōon</summary><div class="kn-tabel">' + variasi.map(barisHtml).join('') + '</div></details></div>' +
     '<div class="tumpuk"><div class="kartu" id="kn-latih">' + latihanHtml() + '</div>' +
     '<div class="kartu"><h2>Tes 3 gerbang</h2><p class="redup kecil" style="margin:4px 0 10px">"Saya belum tahu" tidak mengurangi nilai. Gagal 3× beruntun di satu baris → tawaran Latihan Kilat.</p>' + ['G1', 'G2', 'G3'].map(gerbangHtml).join('') + '</div>' +
     (lemah.length ? '<div class="kartu peach"><h3>Huruf yang perlu diulang</h3><div class="baris" style="margin-top:10px;gap:8px">' + lemah.slice(0, 12).map(function (x) { return '<button class="kn-chip jp" data-aksi="huruf" data-h="' + esc(x) + '">' + esc(x) + ' <small>' + esc(romaji(A, x)) + '</small></button>'; }).join('') + '</div></div>' : '') +
     '</div></div>';
   var setLingkup = function (l) { (ctx.st.lingkup = ctx.st.lingkup || {})[skrip] = l; };
-  var segarkanLatihan = function () {
-    ctx.el.querySelector('#kn-latih').innerHTML = latihanHtml();
-    ctx.el.querySelectorAll('.kn-baris').forEach(function (b) { b.classList.toggle('dipilih', lingkup === 'baris' && b.getAttribute('data-baris') === pilih); });
-  };
+  var segarkanLatihan = function () { ctx.el.querySelector('#kn-latih').innerHTML = latihanHtml(); };
   ctx.aksi({
     huruf: function (b) { bukaKartu(A, st, b.getAttribute('data-h')); },
-    pilih: function (b) { pilih = ctx.st.baris = b.getAttribute('data-b'); setLingkup('baris'); segarkanLatihan(); },
     lingkup: function (b) { var l = b.getAttribute('data-l'); setLingkup(l); segarkanLatihan(); var x = ctx.el.querySelector('[data-aksi="lingkup"][data-l="' + l + '"]'); if (x) x.focus({ preventScroll: true }); },
     centang: function (b) {
-      var kode = b.getAttribute('data-b'), v = b.getAttribute('aria-checked') !== 'true';
-      BarisKuasai.setel(st, skrip, kode, v); b.setAttribute('aria-checked', v ? 'true' : 'false');
-      /* mencentang = sedang memilih bahan latihan → pindah ke "belum dikuasai", kecuali siswa sedang memilih "sudah dikuasai" */
-      if (((ctx.st.lingkup || {})[skrip]) !== 'sudah') setLingkup(barisGabungan(A, st, skrip, 'sudah').length ? 'belum' : 'baris');
+      /* kotak centang dan nama barisnya sama-sama mengubah centang */
+      var kode = b.getAttribute('data-b'), kotak = ctx.el.querySelector('.kn-cek[data-b="' + kode + '"]'), v = kotak.getAttribute('aria-checked') !== 'true';
+      BarisKuasai.setel(st, skrip, kode, v); kotak.setAttribute('aria-checked', v ? 'true' : 'false');
       segarkanLatihan();
     }
   });
@@ -366,12 +359,14 @@ function halBerandaKana(ctx, A, st, skrip) {
 function kepalaSesi(judul, skrip, sub) {
   return '<div class="judul-hal kn-kepala"><a class="bulat lembut" href="#/kana?skrip=' + skrip + '" aria-label="Kembali ke Kana Studio">' + ik('panah-kiri') + '</a><div style="flex:1;min-width:0"><h1 style="font-size:28px">' + esc(judul) + '</h1>' + (sub ? '<p class="redup" style="margin-top:2px">' + sub + '</p>' : '') + '</div></div>';
 }
-function ringkasSesiHtml(A, st, skrip, hasil, judul, ekstra) {
+/* nilai (opsional) = { benar, soal }: cincin menghitung per soal, bukan per huruf (dipakai tes gerbang) */
+function ringkasSesiHtml(A, st, skrip, hasil, judul, ekstra, nilai) {
   var n = 0, b = 0, tt = 0, lemah = [];
   Object.keys(hasil).forEach(function (h) { var v = hasil[h]; n += v[0] + v[1] + v[2]; b += v[0]; tt += v[2]; if (v[1] + v[2] > v[0]) lemah.push(h); });
+  var kosong = !n; if (nilai) { n = nilai.soal; b = nilai.benar; }
   var persen = n ? Math.round(b / n * 100) : 0;
   return '<div class="kartu kn-hasil"><div class="grid g2" style="align-items:center"><div style="display:grid;place-items:center">' + UI.cincin(persen, 150, persen >= 80 ? '#22C55E' : '#F59E0B', persen + '%', b + '/' + n + ' benar') + '</div><div class="tumpuk" style="gap:10px"><h2>' + esc(judul) + '</h2>' +
-    '<p class="redup">' + (tt ? tt + ' kali "Saya belum tahu" — tidak mengurangi nilai. ' : '') + (lemah.length ? 'Ulangi huruf ini: ' : 'Semua huruf lancar. Mantap!') + '</p>' +
+    '<p class="redup">' + (tt ? tt + ' kali "Saya belum tahu" — tidak mengurangi nilai. ' : '') + (lemah.length ? 'Ulangi huruf ini: ' : kosong ? 'Belum ada soal yang dijawab.' : nilai && b < n ? 'Huruf yang sudah dijawab lancar.' : 'Semua huruf lancar. Mantap!') + '</p>' +
     (lemah.length ? '<div class="baris" style="gap:8px">' + lemah.slice(0, 10).map(function (x) { return '<button class="kn-chip jp" data-aksi="huruf" data-h="' + esc(x) + '">' + esc(x) + ' <small>' + esc(romaji(A, x)) + '</small></button>'; }).join('') + '</div>' : '') +
     (ekstra || '') + '<div class="baris" style="gap:8px;margin-top:6px"><button class="tombol hitam" data-aksi="ulang">' + ik('ulang') + 'Ulangi</button><a class="tombol" href="#/kana?skrip=' + skrip + '">Kana Studio</a></div><p class="kecil redup" id="kn-simpan" aria-live="polite">Menyimpan…</p></div></div></div>';
 }
@@ -633,6 +628,14 @@ function latihanTrace(ctx, A, st, skrip, info, daftar) {
 
 /* Spot-the-Twin (v1.8.9): dengar bunyinya, lalu cari hurufnya di antara huruf yang mirip. Hurufnya tidak pernah
  * ditampilkan sebagai soal, dan petunjuk bedanya baru muncul setelah siswa menjawab. */
+/* grid 3×3 Spot-the-Twin: target 2–3 kali, huruf kembarannya, sisanya dari daftar isi (urut prioritas) */
+function susunGridKembar(target, kembar, isi) {
+  var nT = 2 + Math.floor(Math.random() * 2), sel = [], z;
+  for (z = 0; z < nT; z++) sel.push(target);
+  kembar.forEach(function (h) { for (var n = 0; n < (kembar.length > 1 ? 2 : 3) && sel.length < 9; n++) sel.push(h); });
+  for (z = 0; sel.length < 9 && isi.length; z++) sel.push(isi[z % isi.length]);
+  return { sel: acakKana(sel), n: nT };
+}
 function latihanTwin(ctx, A, st, skrip, info) {
   var ronde = 6, r = 0, hasil = {}, R = null, paket = [];
   var lain = skrip === 'katakana' ? 'hiragana' : 'katakana';
@@ -642,9 +645,9 @@ function latihanTwin(ctx, A, st, skrip, info) {
   var silang = A.kembar.filter(function (k) { var s = k.huruf.map(skripDari); return s.indexOf('hiragana') >= 0 && s.indexOf('katakana') >= 0 && !/[へべぺヘベペ]/.test(k.huruf.join('')) && k.huruf.some(function (h) { return skripDari(h) === skrip && kunciBaris(h); }); });
   var dariBaris = (skrip === 'katakana' ? info.k : info.h).filter(function (h) { return A.huruf[h] || A.barisDari[h]; });
   var terbukaSemua = A.baris.filter(function (b) { return b.dasar && barisTerbuka(st, b.kode, skrip); }).reduce(function (a, b) { return a.concat(skrip === 'katakana' ? b.k : b.h); }, []);
-  /* latihan gabungan: yang ditanyakan hanya huruf dari baris yang dipilih; pengecohnya boleh dari baris lain */
+  /* v1.9.6: soal dan pengecoh sama-sama diambil dari baris yang dilatih (mengikuti centang di tabel) */
   var ditanya = function (h) { return skripDari(h) === skrip && (!info.gabungan || dariBaris.indexOf(h) >= 0); };
-  if (info.gabungan) { sama = sama.filter(function (k) { return k.huruf.some(ditanya); }); silang = silang.filter(function (k) { return k.huruf.some(ditanya); }); }
+  if (info.gabungan) { sama = sama.map(function (k) { return { huruf: k.huruf.filter(ditanya), tips: k.huruf.every(ditanya) ? k.tips : '' }; }).filter(function (k) { return k.huruf.length > 1; }); silang = silang.filter(function (k) { return k.huruf.some(ditanya); }); }
   function satu(a) { return a[Math.floor(Math.random() * a.length)]; }
   function buatRonde(ke, pakai) {
     var beda = ke % 3 === 2 && silang.length > 0, set = null, target;
@@ -655,13 +658,13 @@ function latihanTwin(ctx, A, st, skrip, info) {
       if (pakai.indexOf(target) < 0) break;
     }
     var bolehPengecoh = function (h) { return h !== target && (skripDari(h) !== skrip || romaji(A, h) !== romaji(A, target)); };
-    var kembar = set ? set.huruf.filter(bolehPengecoh) : [], nT = 2 + Math.floor(Math.random() * 2), sel = [], z;
-    for (z = 0; z < nT; z++) sel.push(target);
-    kembar.forEach(function (h) { for (var n = 0; n < (kembar.length > 1 ? 2 : 3) && sel.length < 9; n++) sel.push(h); });
-    /* sisanya: huruf lain yang bentuknya mirip, lalu huruf acak dari baris yang terbuka */
-    var isi = mirip(A, target).concat((A.mirip[target] || []).filter(function (h) { return skripDari(h) === skrip; })).filter(kunciBaris).concat(acakKana(terbukaSemua)).filter(function (h, i, a) { return bolehPengecoh(h) && kembar.indexOf(h) < 0 && a.indexOf(h) === i; });
-    for (z = 0; sel.length < 9 && isi.length; z++) sel.push(isi[z % isi.length]);
-    return { target: target, sel: acakKana(sel), sisa: nT, salah: 0, beda: beda, tips: (set && set.tips) || '', tapped: {}, tt: false };
+    var kembar = set ? set.huruf.filter(bolehPengecoh) : [], unik = function (h, i, a) { return bolehPengecoh(h) && kembar.indexOf(h) < 0 && a.indexOf(h) === i; };
+    /* sisanya: huruf lain yang bentuknya mirip, lalu huruf acak. Baris lain baru dipakai bila huruf yang dilatih terlalu sedikit */
+    var luas = mirip(A, target).concat((A.mirip[target] || []).filter(function (h) { return skripDari(h) === skrip; })).filter(kunciBaris).concat(acakKana(terbukaSemua)).filter(unik);
+    var isi = info.gabungan ? luas.filter(ditanya).concat(acakKana(dariBaris)).filter(unik) : luas;
+    if (isi.length + kembar.length < 2) isi = isi.concat(luas).filter(unik);
+    var grid = susunGridKembar(target, kembar, isi);
+    return { target: target, sel: grid.sel, sisa: grid.n, salah: 0, beda: beda, tips: (set && set.tips) || '', tapped: {}, tt: false };
   }
   function umpan(t, j) { var u = ctx.el.querySelector('#kn-umpan'); if (u) { u.textContent = t; u.className = 'kn-umpan ' + (j || ''); } }
   function tampil() {
@@ -711,17 +714,20 @@ function latihanTwin(ctx, A, st, skrip, info) {
   R = paket[0]; tampil();
 }
 
+function keluargaYoon(daftar, skrip) { var m = {}; daftar.forEach(function (h) { var k = h.charAt(0); (m[k] = m[k] || []).push(h); }); return Object.keys(m).map(function (k) { return { kode: k, label: k + (skrip === 'katakana' ? 'ャ' : 'ゃ') + '…', huruf: m[k] }; }); }
 /* Kana Sound-Snap: audio dulu → pilih keluarga baris → pilih huruf */
 function latihanSnap(ctx, A, st, skrip, info) {
   var grup = A.baris.filter(function (b) { return b.dasar === info.dasar && !b.yoon && barisTerbuka(st, b.kode, skrip); });
   if (info.yoon) grup = A.baris.filter(function (b) { return b.yoon && barisTerbuka(st, b.kode, skrip); });
   var kolam = [], n = 10, i = 0, hasil = {}, S = null;
   var dariPilih = skrip === 'katakana' ? info.k : info.h;
-  /* latihan gabungan: soal hanya dari baris yang dipilih; pilihan keluarganya semua baris sejenis yang terbuka. Yōon punya keluarga sendiri, jadi tidak dicampur. */
+  /* latihan gabungan: soal hanya dari baris yang dilatih. Yōon punya keluarga sendiri, jadi tidak dicampur. */
   if (info.gabungan && !info.yoon) {
     var dipakai = info.gabungan.filter(function (b) { return !b.yoon; }), adaVar = dipakai.some(function (b) { return !b.dasar; });
     dariPilih = dipakai.reduce(function (a, b) { return a.concat(skrip === 'katakana' ? b.k : b.h); }, []);
-    grup = A.baris.filter(function (b) { return !b.yoon && barisTerbuka(st, b.kode, skrip) && (b.dasar ? info.dasar : adaVar); });
+    /* v1.9.6: pilihan keluarga = baris yang dilatih. Bila kurang dari 3, ditambah baris lain supaya tetap ada yang dipilih */
+    grup = A.baris.filter(function (b) { return dipakai.indexOf(b) >= 0; });
+    if (grup.length < 3) { var tambah = acakKana(A.baris.filter(function (b) { return !b.yoon && barisTerbuka(st, b.kode, skrip) && (b.dasar ? info.dasar : adaVar) && grup.indexOf(b) < 0; })).slice(0, 3 - grup.length); grup = A.baris.filter(function (b) { return grup.indexOf(b) >= 0 || tambah.indexOf(b) >= 0; }); }
   }
   if (info.gabungan) kolam = dariPilih.slice(); else grup.forEach(function (b) { (skrip === 'katakana' ? b.k : b.h).forEach(function (h) { kolam.push(h); }); });
   var item = acakKana(dariPilih).concat(acakKana(kolam)).slice(0, 40), urut = [];
@@ -729,7 +735,7 @@ function latihanSnap(ctx, A, st, skrip, info) {
   while (urut.length < n) urut.push(kolam[Math.floor(Math.random() * kolam.length)]);
   urut = acakKana(urut);
   /* yōon: kelompokkan per huruf pertama (き行 yōon) */
-  var keluarga = info.yoon ? (function () { var m = {}; (skrip === 'katakana' ? info.k : info.h).forEach(function (h) { var k = h.charAt(0); (m[k] = m[k] || []).push(h); }); return Object.keys(m).map(function (k) { return { kode: k, label: k + (skrip === 'katakana' ? 'ャ' : 'ゃ') + '…', huruf: m[k] }; }); })()
+  var keluarga = info.yoon ? keluargaYoon(skrip === 'katakana' ? info.k : info.h, skrip)
     : grup.map(function (b) { return { kode: b.kode, label: namaBaris(b, skrip), huruf: skrip === 'katakana' ? b.k : b.h }; });
   var keluargaDari = function (h) { return keluarga.filter(function (k) { return k.huruf.indexOf(h) >= 0; })[0]; };
   UI.siapkanAudio(urut.map(function (h) { return audioKana(st, h); }).filter(Boolean));   /* v1.6.0: bunyi seluruh sesi diambil lebih dulu */
@@ -834,15 +840,15 @@ function soalHuruf(A, skrip, h, balik) {
   var ops = acakKana([h].concat(salah));
   return balik ? { jenis: 'r2k', h: h, tanya: A.romaji[h], ops: ops, kunci: ops.indexOf(h), huruf: [h] } : { jenis: 'k2r', h: h, tanya: h, ops: ops.map(function (x) { return A.romaji[x]; }), kunci: ops.indexOf(h), huruf: [h] };
 }
-function buatSoalTes(A, st, skrip, k) {
+function buatSoalTes(A, st, skrip, k, jumlah) {
   var lemah = lemahSkrip(st, skrip), soal = [];
   if (k === 'G1' || k === 'G2') {
-    var kol = k === 'G1' ? A.dasar[skrip] : A.variasi[skrip], n = A.gerbang[k].soal;
+    var kol = k === 'G1' ? A.dasar[skrip] : A.variasi[skrip], n = jumlah || A.gerbang[k].soal;
     if (k === 'G2') { var yo = kol.filter(function (h) { return h.length === 2; }), dk = kol.filter(function (h) { return h.length === 1; }); kol = pilihBerbobot(dk, lemah, Math.ceil(n / 2)).concat(pilihBerbobot(yo, lemah, Math.floor(n / 2))); }
     else kol = pilihBerbobot(kol, lemah, n);
     kol.slice(0, n).forEach(function (h, i) { soal.push(soalHuruf(A, skrip, h, i % 3 === 2)); });
   } else {
-    var kata = pilihBerbobot(A.kata[skrip].map(function (x) { return x.w; }), [], A.gerbang.G3.soal), peta = {}; A.kata[skrip].forEach(function (x) { peta[x.w] = x; });
+    var kata = pilihBerbobot(A.kata[skrip].map(function (x) { return x.w; }), [], jumlah || A.gerbang.G3.soal), peta = {}; A.kata[skrip].forEach(function (x) { peta[x.w] = x; });
     kata.forEach(function (w) {
       var x = peta[w], benar = x.r, salah = [], coba = 0, token = [], idx = [];
       for (var i = 0; i < w.length; i++) { var d = w.slice(i, i + 2); if (d.length === 2 && A.romaji[d]) { token.push(d); i++; } else token.push(w.charAt(i)); if (A.romaji[token[token.length - 1]]) idx.push(token.length - 1); }
@@ -861,6 +867,49 @@ function buatSoalTes(A, st, skrip, k) {
   }
   return soal;
 }
+/* ---------- v1.9.6: soal tes gerbang = soal lama + Spot-the-Twin + Kana Sound-Snap, total tetap (15) */
+var TES_CAMPUR = { twin: 3, snap: 3 };
+/* bunyinya sama dengan huruf lain (を=お, ぢ=じ, づ=ず), jadi tidak adil ditanyakan lewat bunyi saja */
+var BUNYI_KEMBAR = /[をヲじぢずづジヂズヅ]/;
+/* が → か ; ば → は, ぱ ; きゃ → きゅ, きょ, ぎゃ */
+function kembarVarian(A, h) {
+  var v = infoVarian(h), ekor = v.kecil, kecil = skripDari(h) === 'katakana' ? 'ャュョ' : 'ゃゅょ', out = [];
+  ['', '\u3099', '\u309A'].forEach(function (t) { out.push((v.dasar + t).normalize('NFC') + ekor); });
+  if (ekor) kecil.split('').forEach(function (x) { out.push(v.awal + x); });
+  return out.filter(function (x, i, a) { return x !== h && a.indexOf(x) === i && A.romaji[x] && A.romaji[x] !== A.romaji[h]; });
+}
+function soalTwinTes(A, skrip, h, kolam) {
+  var varian = kolam === 'variasi', set = varian ? null : acakKana(A.kembar.filter(function (k) { return k.huruf.indexOf(h) >= 0 && k.huruf.every(function (x) { return skripDari(x) === skrip; }); }))[0];
+  var boleh = function (x) { return x !== h && romaji(A, x) !== romaji(A, h) && (x.length === h.length || !varian); };
+  var kembar = varian ? ambilKana(kembarVarian(A, h), 2) : set ? set.huruf.filter(boleh) : [];
+  var isi = mirip(A, h).concat(acakKana(A[kolam][skrip])).filter(function (x, i, a) { return boleh(x) && kembar.indexOf(x) < 0 && a.indexOf(x) === i; });
+  var grid = susunGridKembar(h, kembar, isi), v = infoVarian(h);
+  return { jenis: 'twin', h: h, tanya: romaji(A, h), sel: grid.sel, sisa: grid.n, perlu: grid.n, kena: {}, kunci: 1, ops: ['', h], huruf: [h],
+    tips: set ? set.tips : varian ? h + ' = ' + v.dasar + (v.tanda ? ' + ' + (v.tanda === 'tenten' ? '゛' : '゜') : '') + (v.kecil ? ' + ' + v.kecil + ' kecil' : '') + '.' : '' };
+}
+function soalSnapTes(A, skrip, h) {
+  var b = barisInfo(A, A.barisDari[h]), ambil = function (x) { return skrip === 'katakana' ? x.k : x.h; };
+  var kel = b.yoon ? keluargaYoon(ambil(b), skrip) : A.baris.filter(function (x) { return !x.yoon && x.dasar === b.dasar; }).map(function (x) { return { kode: x.kode, label: namaBaris(x, skrip), huruf: ambil(x) }; });
+  return { jenis: 'snap', h: h, tanya: romaji(A, h), keluarga: kel, langkah: 1, kunci: 1, ops: ['', h], huruf: [h] };
+}
+function kolamTes(k) { return k === 'G2' ? 'variasi' : 'dasar'; }
+function buatSoalGerbang(A, st, skrip, k) {
+  var n = A.gerbang[k].soal, kolam = kolamTes(k), lemah = lemahSkrip(st, skrip), lama = buatSoalTes(A, st, skrip, k, n - TES_CAMPUR.twin - TES_CAMPUR.snap);
+  var pakai = k === 'G3' ? [] : lama.map(function (q) { return q.h; });
+  /* huruf untuk soal baru: belum dipakai di soal lain, huruf lemah didahulukan */
+  var ambil = function (jml, saring) {
+    var kol = A[kolam][skrip].filter(function (h) { return pakai.indexOf(h) < 0 && saring(h); }), h = pilihBerbobot(kol, lemah, jml).slice(0, jml);
+    pakai = pakai.concat(h); return h;
+  };
+  var twin;
+  if (kolam === 'variasi') twin = ambil(TES_CAMPUR.twin - 1, function (h) { return h.length === 1; }).concat(ambil(1, function (h) { return h.length === 2; }));
+  else twin = ambil(TES_CAMPUR.twin, function (h) { return !/[へヘ]/.test(h) && A.kembar.some(function (x) { return x.huruf.indexOf(h) >= 0 && x.huruf.every(function (y) { return skripDari(y) === skrip; }); }); });
+  var bunyi = function (h) { return !BUNYI_KEMBAR.test(h); };
+  var snap = kolam === 'variasi' ? ambil(TES_CAMPUR.snap - 1, function (h) { return bunyi(h) && h.length === 1; }).concat(ambil(1, function (h) { return bunyi(h) && h.length === 2; })) : ambil(TES_CAMPUR.snap, bunyi);
+  var baru = twin.map(function (h) { return soalTwinTes(A, skrip, h, kolam); }).concat(snap.map(function (h) { return soalSnapTes(A, skrip, h); }));
+  /* soal pertama selalu bentuk yang sudah dikenal */
+  return [lama[0]].concat(acakKana(lama.slice(1).concat(baru)));
+}
 function halTesKana(ctx, A, st, skrip, k) {
   var info = A.gerbang[k], g = st.skrip[skrip].gerbang, idx = ['G1', 'G2', 'G3'].indexOf(k);
   if (!info) { location.replace('#/kana?skrip=' + skrip); return; }
@@ -868,11 +917,30 @@ function halTesKana(ctx, A, st, skrip, k) {
     ctx.el.innerHTML = kepalaSesi(info.judul, skrip) + '<div class="kartu kunci-banner"><div class="logo-bulat">' + ik('gembok') + '</div><div class="kunci-teks"><h3>' + (!tesTerbuka(st, skrip) ? KANA_TERTUTUP : 'Lulus Gerbang ' + idx + ' dulu') + '</h3><p class="redup">Tes gerbang dibuka berurutan: Gerbang 1 → 2 → 3.</p></div>' + (!tesTerbuka(st, skrip) ? '<a class="tombol" href="#/akses">' + ik('gembok') + 'Masukkan kode</a>' : '') + '<a class="tombol hitam" href="#/kana?skrip=' + skrip + '">Kana Studio</a></div>';
     return;
   }
-  var S = { i: 0, soal: buatSoalTes(A, st, skrip, k), benar: 0, tt: 0, hasil: {}, beruntun: {}, mulai: Date.now(), kilat: {}, sudahTawar: {} }, timer = null;
+  var S = { i: 0, soal: buatSoalGerbang(A, st, skrip, k), benar: 0, tt: 0, hasil: {}, beruntun: {}, mulai: Date.now(), kilat: {}, sudahTawar: {} }, timer = null;
+  var jam = null, menit = info.menit || 15, tawaran = null, adaBunyi = S.soal.some(function (q) { return q.jenis === 'snap' && audioKana(st, q.h); });
+  /* v1.9.6: satu timer untuk seluruh tes. Berhenti sementara selama Latihan Kilat; habis = tes langsung dinilai */
+  function sisaDetik() { return Math.max(0, Math.ceil((S.akhir - (S.jeda || Date.now())) / 1000)); }
+  function gambarJam() {
+    var e = ctx.el.querySelector('#kn-jam'); if (!e) return; var d = sisaDetik();
+    e.querySelector('b').textContent = Math.floor(d / 60) + ':' + ('0' + d % 60).slice(-2); e.classList.toggle('mepet', d <= 60);
+  }
+  function jalankanJam() {
+    S.akhir = Date.now() + menit * 60000; clearInterval(jam);
+    jam = setInterval(function () {
+      if (ctx.basi() || S.usai) return clearInterval(jam);
+      if (S.jeda) return;
+      var d = sisaDetik(); gambarJam();
+      if (d <= 60 && !S.ingat) { S.ingat = true; UI.toast('Sisa waktu 1 menit', 'info'); }
+      if (d <= 0) { clearInterval(jam); S.habis = true; if (tawaran) { tawaran.tutup(); tawaran = null; } selesai(); }
+    }, 250);
+  }
   function intro() {
-    ctx.el.innerHTML = kepalaSesi(info.judul, skrip, esc(teksSkripKana(info.ket, skrip))) + '<div class="kartu tumpuk" style="gap:12px;max-width:720px"><div class="baris" style="gap:10px;flex-wrap:wrap"><span class="chip">' + S.soal.length + ' soal</span><span class="chip">Lulus ≥ ' + info.ambang + '%</span>' + (info.detik ? '<span class="chip">' + ik('jam', 'ik-kecil') + info.detik + ' detik per kata</span>' : '') + '</div>' +
+    ctx.el.innerHTML = kepalaSesi(info.judul, skrip, esc(teksSkripKana(info.ket, skrip))) + '<div class="kartu tumpuk" style="gap:12px;max-width:720px"><div class="baris" style="gap:10px;flex-wrap:wrap"><span class="chip">' + S.soal.length + ' soal</span><span class="chip">' + ik('jam', 'ik-kecil') + menit + ' menit</span><span class="chip">Lulus ≥ ' + info.ambang + '%</span>' + (info.detik ? '<span class="chip">' + ik('jam', 'ik-kecil') + info.detik + ' detik per kata</span>' : '') + '</div>' +
+      '<div class="rekom">' + ik('pena') + '<span>' + (S.soal.length - TES_CAMPUR.twin - TES_CAMPUR.snap) + ' soal ' + (k === 'G3' ? 'membaca kata' : 'membaca huruf') + ', ' + TES_CAMPUR.twin + ' <b>Spot-the-Twin</b>, dan ' + TES_CAMPUR.snap + ' <b>Kana Sound-Snap</b>. Di dua jenis terakhir, satu ketukan yang salah langsung dihitung salah.' + (adaBunyi ? ' Nyalakan suara dulu.' : '') + '</span></div>' +
+      '<div class="rekom">' + ik('jam') + '<span>Waktu ' + menit + ' menit untuk semua soal. Bila habis, tes langsung dinilai dan soal yang belum dijawab dihitung belum benar.</span></div>' +
       '<div class="rekom">' + ik('info') + '<span>Tidak yakin? Tekan <b>Saya belum tahu</b>: tidak mengurangi nilai, kartu hurufnya langsung muncul, dan hurufnya masuk daftar ulang.</span></div>' +
-      '<div class="rekom">' + ik('kilat') + '<span>Salah atau belum tahu 3× beruntun di baris yang sama → ditawari <b>Latihan Kilat 2 menit</b>, lalu tes dilanjutkan.</span></div>' +
+      '<div class="rekom">' + ik('kilat') + '<span>Salah atau belum tahu 3× beruntun di baris yang sama → ditawari <b>Latihan Kilat 2 menit</b>. Waktu tes berhenti selama latihan, lalu tes dilanjutkan.</span></div>' +
       '<button class="tombol hitam besar" data-aksi="mulai">Mulai ' + esc(info.judul.split('·')[0].trim()) + ' ' + ik('panah-kanan') + '</button></div>';
   }
   function barisSoal(q) { return A.barisDari[q.huruf[0]] || ''; }
@@ -884,28 +952,51 @@ function halTesKana(ctx, A, st, skrip, k) {
       for (var t = j + 1; t < S.soal.length; t++) if (S.soal[t].huruf.some(function (h) { return A.barisDari[h] === bk; })) { var x = S.soal[j]; S.soal[j] = S.soal[t]; S.soal[t] = x; S.soal[j].huruf.sort(function (a, b) { return (A.barisDari[b] === bk) - (A.barisDari[a] === bk); }); return; }
       return;
     }
-    var dipakai = S.soal.map(function (q) { return q.h; }), kol = hurufBaris(A, bk, skrip), baru = kol.filter(function (h) { return dipakai.indexOf(h) < 0; });
+    var jenis = S.soal[j].jenis, dipakai = S.soal.map(function (q) { return q.h; }), kol = hurufBaris(A, bk, skrip).filter(function (h) { return jenis !== 'snap' || !BUNYI_KEMBAR.test(h); }), baru = kol.filter(function (h) { return dipakai.indexOf(h) < 0; });
     var h = (baru.length ? baru : kol.filter(function (x) { return x !== S.soal[S.i].h; }))[0]; if (!h) return;
-    S.soal[j] = soalHuruf(A, skrip, acakKana(baru.length ? baru : [h])[0], j % 3 === 2);
+    h = acakKana(baru.length ? baru : [h])[0];
+    /* jenis soalnya dipertahankan supaya komposisi 9 + 3 + 3 tidak berubah */
+    S.soal[j] = jenis === 'twin' ? soalTwinTes(A, skrip, h, kolamTes(k)) : jenis === 'snap' ? soalSnapTes(A, skrip, h) : soalHuruf(A, skrip, h, j % 3 === 2);
   }
   function tampil() {
     clearInterval(timer);
-    var q = S.soal[S.i];
+    var q = S.soal[S.i], detik = q.jenis === 'kata' ? info.detik : 0, url = q.jenis === 'twin' || q.jenis === 'snap' ? audioKana(st, q.h) : '';
+    var isi;
+    if (q.jenis === 'twin') {
+      isi = '<div class="kartu tengah kn-tes-twin"><span class="chip">' + ik('mata', 'ik-kecil') + 'Spot-the-Twin</span><p class="redup kecil" style="margin-top:8px">Ketuk semua huruf yang dibaca</p><div class="kn-tanya"><b class="kn-romaji besar">' + esc(q.tanya) + '</b>' + (url ? '<button class="bulat lembut" data-aksi="dengar" data-url="' + esc(url) + '" aria-label="Dengar">' + ik('speaker') + '</button>' : '') + '</div>' +
+        '<p class="kecil redup" id="kn-sisa">' + q.sisa + ' huruf</p><div class="kn-grid">' + q.sel.map(function (h, j) { return '<button class="kn-sel jp' + (h.length > 1 ? ' dua' : '') + '" data-aksi="sel" data-j="' + j + '">' + esc(h) + '<small></small></button>'; }).join('') + '</div></div>';
+    } else if (q.jenis === 'snap') {
+      isi = '<div class="kartu kn-tes-snap"><div class="tengah"><span class="chip">' + ik('headphones', 'ik-kecil') + 'Kana Sound-Snap</span></div><div class="kn-tanya">' + (url ? '<button class="tombol besar hitam" data-aksi="dengar" data-url="' + esc(url) + '">' + ik('speaker') + 'Putar bunyi</button>' : '<span class="kecil redup">Audio sedang disiapkan · bunyinya:</span> <b class="kn-romaji besar">' + esc(q.tanya) + '</b>') + '</div>' +
+        '<p class="kn-langkah-teks"><b>Langkah 1:</b> pilih keluarga barisnya</p><div class="kn-keluarga">' + q.keluarga.map(function (x) { return '<button class="kn-kel jp" data-aksi="kel" data-k="' + esc(x.kode) + '">' + esc(x.label) + '</button>'; }).join('') + '</div><div id="kn-l2"></div></div>';
+    } else {
+      isi = '<div class="kartu tengah kn-tanya-tes"><p class="redup kecil">' + (q.jenis === 'r2k' ? 'Pilih huruf untuk bunyi ini' : q.jenis === 'kata' ? 'Baca kata ini secepatnya' : 'Bagaimana bunyi huruf ini?') + '</p>' +
+        (q.jenis === 'r2k' ? '<b class="kn-romaji raksasa">' + esc(q.tanya) + '</b>' : '<span class="kn-besar raksasa jp">' + esc(q.tanya) + '</span>') + '</div>' +
+        '<div class="opsi-grid">' + q.ops.map(function (o, i) { return '<button class="opsi" data-aksi="opsi" data-i="' + i + '"><span class="huruf">' + (i + 1) + '</span><span' + (q.jenis === 'r2k' ? ' class="jp"' : ' class="latin"') + '>' + esc(o) + '</span></button>'; }).join('') + '</div>';
+    }
     ctx.el.innerHTML = kepalaSesi(info.judul, skrip, 'Soal ' + (S.i + 1) + ' dari ' + S.soal.length) +
-      '<div class="kn-tes"><div class="kn-tes-bar"><i style="width:' + (S.i / S.soal.length * 100) + '%"></i></div>' +
-      (info.detik ? '<div class="kn-detik"><i id="kn-detik"></i></div>' : '') +
-      '<div class="kartu tengah kn-tanya-tes"><p class="redup kecil">' + (q.jenis === 'r2k' ? 'Pilih huruf untuk bunyi ini' : q.jenis === 'kata' ? 'Baca kata ini secepatnya' : 'Bagaimana bunyi huruf ini?') + '</p>' +
-      (q.jenis === 'r2k' ? '<b class="kn-romaji raksasa">' + esc(q.tanya) + '</b>' : '<span class="kn-besar raksasa jp">' + esc(q.tanya) + '</span>') + '</div>' +
-      '<div class="opsi-grid">' + q.ops.map(function (o, i) { return '<button class="opsi" data-aksi="opsi" data-i="' + i + '"><span class="huruf">' + (i + 1) + '</span><span' + (q.jenis === 'r2k' ? ' class="jp"' : ' class="latin"') + '>' + esc(o) + '</span></button>'; }).join('') + '</div>' +
+      '<div class="kn-tes"><div class="kn-tes-atas"><div class="kn-tes-bar"><i style="width:' + (S.i / S.soal.length * 100) + '%"></i></div><span class="kn-jam" id="kn-jam" role="timer" aria-label="Sisa waktu">' + ik('jam', 'ik-kecil') + '<b class="angka"></b></span></div>' +
+      (detik ? '<div class="kn-detik"><i id="kn-detik"></i></div>' : '') + isi +
       '<div class="baris" style="justify-content:center;margin-top:14px"><button class="tombol belum-tahu" data-aksi="tidaktahu">' + ik('info') + 'Saya belum tahu</button></div><div id="kn-sela"></div></div>';
-    if (info.detik) {
+    gambarJam();
+    if (url) setTimeout(function () { if (S.soal[S.i] === q && !q.dijawab && !ctx.basi()) UI.putar(url, ctx.el.querySelector('[data-aksi="dengar"]')); }, 300);
+    if (detik) {
       var t0 = Date.now(), bar = ctx.el.querySelector('#kn-detik');
-      timer = setInterval(function () { if (!bar.isConnected) return clearInterval(timer); var f = (Date.now() - t0) / 1000 / info.detik; bar.style.width = Math.max(0, 100 - f * 100) + '%'; if (f >= 1) { clearInterval(timer); jawab(-1, true); } }, 100);
+      timer = setInterval(function () { if (!bar.isConnected) return clearInterval(timer); var f = (Date.now() - t0) / 1000 / detik; bar.style.width = Math.max(0, 100 - f * 100) + '%'; if (f >= 1) { clearInterval(timer); jawab(-1, true); } }, 100);
+    }
+  }
+  function tandaiSel(q, j, kelas) { var b = ctx.el.querySelector('.kn-sel[data-j="' + j + '"]'); if (b) { b.classList.add(kelas); b.querySelector('small').textContent = romaji(A, q.sel[j]); } }
+  /* tampilkan jawaban soal Spot-the-Twin / Sound-Snap setelah dinilai */
+  function bukaJawaban(q) {
+    ctx.el.querySelectorAll('.kn-sel, .kn-kel').forEach(function (b) { b.disabled = true; });
+    if (q.jenis === 'twin') q.sel.forEach(function (h, j) { if (h === q.h) tandaiSel(q, j, 'benar'); });
+    if (q.jenis === 'snap') {
+      var kel = q.keluarga.filter(function (x) { return x.huruf.indexOf(q.h) >= 0; })[0];
+      ctx.el.querySelectorAll('.kn-kel').forEach(function (b) { if (b.getAttribute('data-k') === kel.kode || b.getAttribute('data-h') === q.h) b.classList.add('benar'); });
     }
   }
   function jawab(i, waktuHabis) {
     clearInterval(timer);
-    var q = S.soal[S.i]; if (q.dijawab) return; q.dijawab = true;
+    var q = S.soal[S.i]; if (!q || q.dijawab || S.usai) return; q.dijawab = true; bukaJawaban(q);
     var tt = i < 0, benar = !tt && i === q.kunci;
     ctx.el.querySelectorAll('.opsi').forEach(function (b, j) { b.disabled = true; if (j === q.kunci) b.classList.add('benar'); else if (j === i) b.classList.add('salah'); });
     var bt = ctx.el.querySelector('[data-aksi="tidaktahu"]'); if (bt) { bt.disabled = true; if (tt) bt.classList.add('pilih'); }
@@ -922,7 +1013,7 @@ function halTesKana(ctx, A, st, skrip, k) {
       return tawarKilat(bk, false);
     }
     if (!benar) {
-      sela.innerHTML = '<p class="kn-umpan galat">Jawaban: <b>' + esc(q.jenis === 'r2k' ? q.ops[q.kunci] + ' (' + q.tanya + ')' : q.tanya + ' = ' + q.ops[q.kunci]) + '</b>' + (q.arti ? ' · ' + esc(q.arti) : '') + '</p><div class="baris" style="justify-content:center"><button class="tombol hitam" data-aksi="lanjut">Lanjut ' + ik('panah-kanan') + '</button></div>';
+      sela.innerHTML = '<p class="kn-umpan galat">Jawaban: <b>' + esc(q.jenis === 'k2r' || q.jenis === 'kata' ? q.tanya + ' = ' + q.ops[q.kunci] : q.ops[q.kunci] + ' (' + q.tanya + ')') + '</b>' + (q.arti ? ' · ' + esc(q.arti) : '') + (q.tips ? '. ' + esc(q.tips) : '') + '</p><div class="baris" style="justify-content:center"><button class="tombol hitam" data-aksi="lanjut">Lanjut ' + ik('panah-kanan') + '</button></div>';
       return tawarKilat(bk, false);
     }
     sela.innerHTML = '<p class="kn-umpan ok">' + ik('cek', 'ik-kecil') + ' Benar' + (q.arti ? ' · ' + esc(q.arti) : '') + '</p>';
@@ -932,26 +1023,27 @@ function halTesKana(ctx, A, st, skrip, k) {
     if (!bk || (S.beruntun[bk] || 0) < 3 || S.sudahTawar[bk]) return;
     S.sudahTawar[bk] = 1;
     var b = barisInfo(A, bk, skrip);
-    UI.modal({ judul: 'Latihan Kilat 2 menit?', isi: '<p>Baris <b class="jp">' + esc(b.label) + '</b> sedang sulit (3× beruntun). Latihan kilat 2 menit sering membantu. Setelah selesai, tes dilanjutkan dari soal ini.</p><p class="redup kecil" style="margin-top:8px">Hasil latihan kilat tidak memengaruhi nilai tes.</p>',
+    tawaran = UI.modal({ judul: 'Latihan Kilat 2 menit?', onTutup: function () { tawaran = null; }, isi: '<p>Baris <b class="jp">' + esc(b.label) + '</b> sedang sulit (3× beruntun). Latihan kilat 2 menit sering membantu. Setelah selesai, tes dilanjutkan dari soal ini.</p><p class="redup kecil" style="margin-top:8px">Hasil latihan kilat tidak memengaruhi nilai tes.</p>',
       tombol: [{ label: 'Lanjut tes saja', kelas: 'hantu' }, { label: 'Mulai latihan kilat', kelas: 'hitam', aksi: function () { mulaiKilat(b); } }] });
   }
   function mulaiKilat(b) {
-    var wadah = document.createElement('div');
+    var wadah = document.createElement('div'); S.jeda = Date.now();
     ctx.el.innerHTML = kepalaSesi('Sela: Latihan Kilat', skrip, 'Tes ' + esc(info.judul.split('·')[0].trim()) + ' dijeda di soal ' + (S.i + 1)); ctx.el.appendChild(wadah);
     latihanKilat(wadah, A, st, skrip, b, { sela: true, selesai: function (hasil) {
       if (Object.keys(hasil).length) simpanSesiKana({ skrip: skrip, jenis: 'latihan', mekanik: 'kilat', huruf: hasil }).catch(function () { });
+      S.akhir += Date.now() - S.jeda; S.jeda = 0;   /* waktu latihan tidak memotong waktu tes */
       S.beruntun[b.kode] = 0; maju();
     } });
   }
   function maju() { S.i++; if (S.i < S.soal.length) tampil(); else selesai(); }
   function selesai() {
-    clearInterval(timer);
-    var n = S.soal.length, skor = Math.round(S.benar / n * 100), lulus = skor >= info.ambang, berikut = ['G1', 'G2', 'G3'][idx + 1];
-    var ekstra = '<p><b>' + (lulus ? 'Lulus ' : 'Belum lulus ') + esc(info.judul) + '</b> · skor ' + skor + '% (ambang ' + info.ambang + '%)</p>' +
+    if (S.usai) return; S.usai = true; clearInterval(timer); clearInterval(jam);
+    var n = S.soal.length, kosong = S.soal.filter(function (q) { return !q.dijawab; }).length, skor = Math.round(S.benar / n * 100), lulus = skor >= info.ambang, berikut = ['G1', 'G2', 'G3'][idx + 1];
+    var ekstra = '<p><b>' + (lulus ? 'Lulus ' : 'Belum lulus ') + esc(info.judul) + '</b> · skor ' + skor + '% (ambang ' + info.ambang + '%)</p>' + (S.habis ? '<p class="kecil">' + ik('jam', 'ik-kecil') + ' Waktu ' + menit + ' menit habis' + (kosong ? '. ' + kosong + ' soal belum dijawab' : '') + '.</p>' : '') +
       (lulus && berikut ? '<a class="tombol hijau" href="#/kana?skrip=' + skrip + '&tes=' + berikut + '">Lanjut ' + esc(A.gerbang[berikut].judul.split('·')[0].trim()) + ' ' + ik('panah-kanan') + '</a>' : '') +
       (lulus && !berikut ? '<p class="kecil">Semua gerbang ' + skrip + ' selesai!' + (skrip === 'hiragana' && !st.skrip.katakana.lulus ? ' Lanjutkan ke katakana untuk badge Kana Ready.' : '') + '</p>' : '') +
       '<div id="kn-ready"></div>';
-    ctx.el.innerHTML = kepalaSesi(info.judul + ' — hasil', skrip) + ringkasSesiHtml(A, st, skrip, S.hasil, (lulus ? 'Lulus! ' : 'Hampir! ') + skor + '%', ekstra);
+    ctx.el.innerHTML = kepalaSesi(info.judul + ' — hasil', skrip) + ringkasSesiHtml(A, st, skrip, S.hasil, (lulus ? 'Lulus! ' : skor >= info.ambang - 20 ? 'Hampir! ' : 'Belum lulus, ') + skor + '%', ekstra, { benar: S.benar, soal: n });
     var simpan = ctx.el.querySelector('#kn-simpan');
     simpanSesiKana({ skrip: skrip, jenis: 'tes', gerbang: idx + 1, soal: n, benar: S.benar, tidak_tahu: S.tt, menit: Math.max(1, Math.round((Date.now() - S.mulai) / 60000)), huruf: S.hasil }).then(function (r) {
       if (simpan) simpan.innerHTML = ik('cek', 'ik-kecil') + ' Hasil tersimpan';
@@ -962,8 +1054,24 @@ function halTesKana(ctx, A, st, skrip, k) {
     }, function (e) { if (simpan) simpan.innerHTML = '<span class="galat">' + esc(e.message) + '</span> <button class="tombol kecil" onclick="location.reload()">Coba lagi</button>'; });
   }
   ctx.aksi({
-    mulai: function () { S.mulai = Date.now(); tampil(); },
+    mulai: function () { S.mulai = Date.now(); UI.siapkanAudio(S.soal.filter(function (q) { return q.jenis === 'twin' || q.jenis === 'snap'; }).map(function (q) { return audioKana(st, q.h); }).filter(Boolean)); jalankanJam(); tampil(); },
     opsi: function (b) { jawab(+b.getAttribute('data-i')); },
+    dengar: function (b) { UI.putar(b.getAttribute('data-url'), b); },
+    sel: function (b) {
+      var q = S.soal[S.i], j = +b.getAttribute('data-j'); if (q.jenis !== 'twin' || q.dijawab || q.kena[j]) return;
+      if (q.sel[j] !== q.h) { tandaiSel(q, j, 'keliru'); return jawab(0); }
+      q.kena[j] = 1; q.sisa--; tandaiSel(q, j, 'benar');
+      var sisa = ctx.el.querySelector('#kn-sisa'); if (sisa) sisa.textContent = q.sisa ? q.sisa + ' huruf lagi' : 'Semua ketemu!';
+      if (!q.sisa) jawab(1);
+    },
+    kel: function (b) {
+      var q = S.soal[S.i]; if (q.jenis !== 'snap' || q.dijawab || q.langkah !== 1) return;
+      var kel = q.keluarga.filter(function (x) { return x.kode === b.getAttribute('data-k'); })[0];
+      if (kel.huruf.indexOf(q.h) < 0) { b.classList.add('keliru'); return jawab(0); }
+      q.langkah = 2; b.classList.add('benar'); ctx.el.querySelectorAll('.kn-kel').forEach(function (x) { x.disabled = true; });
+      ctx.el.querySelector('#kn-l2').innerHTML = '<p class="kn-langkah-teks"><b>Langkah 2:</b> pilih hurufnya</p><div class="kn-keluarga huruf">' + kel.huruf.map(function (x) { return '<button class="kn-kel jp besar" data-aksi="pilihH" data-h="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>';
+    },
+    pilihH: function (b) { var q = S.soal[S.i]; if (q.jenis !== 'snap' || q.dijawab || q.langkah !== 2) return; if (b.getAttribute('data-h') === q.h) return jawab(1); b.classList.add('keliru'); jawab(0); },
     tidaktahu: function () { jawab(-1); },
     lanjut: function () { maju(); },
     ulang: function () { Router.tampilkan({ diam: true }); }
