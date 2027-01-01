@@ -38,9 +38,9 @@ Router.daftar('onboarding', { judul: 'Pilih tujuan', peran: ['siswa'], polos: tr
       var pl = { target: st.target, tgl_ujian: st.tgl || '', tanpa_tgl: !!st.tanpa || !st.tgl, menit_harian: st.menit || 25 }; if (perluWa && String(st.wa || '').trim()) pl.no_wa = st.wa;
       T('siswa.onboarding', pl, { sesudah: [['auth.boot', {}]], lengkap: true }).then(function (r) {
         if (r.sesudah && r.sesudah[0].ok) { Sesi.terapkanBoot(r.sesudah[0].data); Sesi.me = r.sesudah[0].data.me; try { localStorage.setItem('nalar_me', JSON.stringify(Sesi.me)); } catch (x) { } }
-        /* v1.9.6: pengguna baru mendarat di Dashboard dengan tur pengenalan; langkah terakhirnya mengantar ke placement */
+        /* v1.9.7: tujuan → placement test → halaman hasil → Kana Studio / Dashboard. Tur menunggu sampai Dashboard pertama kali dibuka */
         if (window.Tur && !r.data.placement) Tur.tandai();
-        location.hash = r.data.placement || window.Tur ? '#/beranda' : '#/placement';
+        location.hash = r.data.placement ? '#/beranda' : '#/placement';
       }, function (e) { b.classList.remove('memuat'); UI.galat(e); });
     }
   });
@@ -87,12 +87,13 @@ Router.daftar('placement', { judul: 'Placement test', peran: ['siswa'], polos: t
     pasangAudio(ctx.el, q, { batas: batasPutar(), state: st.putar[q.id] });
   }
   function hasil(r) {
+    var baru = !!window.Tur && Tur.menunggu();   /* siswa baru: Dashboard (dengan tur) jadi tujuan utama */
     ctx.el.innerHTML = bingkai('<div class="tengah"><div style="max-width:300px;margin:0 auto;border-radius:24px;overflow:hidden">' + UI.maskot() + '</div><p class="redup" style="margin-top:18px">Rekomendasi level awal</p><div class="angka-besar" style="font-size:64px">' + esc(r.level_awal) + '</div><p class="redup">Mulai dari: <b>' + esc(r.bab_awal || '-') + '</b> · ' + r.dilewati + ' bab dilewati' + (r.dari_dasar ? ' · ' + r.dari_dasar + ' bab dipelajari dari dasar' : '') + ' · target ' + r.target_harian + ' unit/hari</p></div>' +
       '<div class="grid g3" style="margin-top:22px"><div class="stat"><div class="lbl">Benar</div><div class="nil">' + r.benar + '</div></div><div class="stat"><div class="lbl">Salah</div><div class="nil">' + r.salah + '</div></div><div class="stat"><div class="lbl">Belum tahu</div><div class="nil">' + r.tidak_tahu + '</div></div></div>' +
       (r.berhenti && r.berhenti.length ? '<div class="kartu peach" style="margin-top:16px"><b>' + ik('info', 'ik-kecil') + ' Dipelajari dari dasar</b><p class="redup kecil" style="margin-top:4px">' + r.berhenti.map(function (x) { return esc(x.label) + ' (mulai ' + esc(x.level) + ')'; }).join(', ') + ' — kamu memilih "Saya belum tahu" beberapa kali berturut-turut, jadi topik ini masuk jalur belajarmu sebagai unit dari dasar, bukan sebagai remedial kesalahan.</p></div>' : '') +
       '<div class="grid g2" style="margin-top:16px"><div class="kartu lilac"><h3 style="margin-bottom:12px">Akurasi per level</h3>' + UI.hbar(r.per_level.map(function (x) { return { label: x.level + ' (' + x.benar + '/' + x.total + (x.tidak_tahu ? ', ' + x.tidak_tahu + ' belum tahu' : '') + ')', nilai: x.persen }; }), r.ambang) + '</div>' +
       '<div class="kartu lilac"><h3 style="margin-bottom:12px">Profil kemampuan awal</h3>' + UI.hbar(r.profil.map(function (x) { return { label: x.label + (x.tidak_tahu ? ' · ' + x.tidak_tahu + ' belum tahu' : ''), nilai: x.persen }; }), 80) + '</div></div>' +
-      '<p class="redup kecil tengah" style="margin-top:16px">Ini rekomendasi kelas dari aplikasi, bukan sertifikat atau skor resmi JLPT/JFT-Basic.' + (r.ulang && r.ulang.jeda_jam ? ' Placement bisa diulang setelah ' + r.ulang.jeda_jam + ' jam.' : '') + '</p><div class="baris" style="justify-content:center;margin-top:18px"><a class="tombol hitam besar" href="' + (Sesi.terkunci() ? '#/beranda' : '#/jalur') + '">' + (Sesi.terkunci() ? 'Ke dashboard' : 'Lihat jalur belajarku') + ' ' + ik('panah-kanan') + '</a></div>');
+      '<p class="redup kecil tengah" style="margin-top:16px">Ini rekomendasi kelas dari aplikasi, bukan sertifikat atau skor resmi JLPT/JFT-Basic.' + (r.ulang && r.ulang.jeda_jam ? ' Placement bisa diulang setelah ' + r.ulang.jeda_jam + ' jam.' : '') + '</p><div class="baris" style="justify-content:center;margin-top:18px;gap:10px;flex-wrap:wrap">' + (Sesi.terkunci() || baru ? '<a class="tombol hitam besar" href="#/beranda">Ke dashboard ' + ik('panah-kanan') + '</a>' : '') + (Sesi.terkunci() ? '' : '<a class="tombol besar' + (baru ? '' : ' hitam') + '" href="#/jalur">Lihat jalur belajarku' + (baru ? '' : ' ' + ik('panah-kanan')) + '</a>') + '</div>');
   }
   function lanjutDari(i) { var h = hitung(), pos = h.urut.indexOf(i); return pos >= 0 && pos < h.urut.length - 1 ? h.urut[pos + 1] : -1; }
   function kirimBlok(b) {

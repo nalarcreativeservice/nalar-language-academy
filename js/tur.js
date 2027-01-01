@@ -1,7 +1,8 @@
 /* =====================================================================
- * tur.js — Tur pengenalan untuk pengguna baru (v1.9.6)
+ * tur.js — Tur pengenalan untuk pengguna baru (v1.9.7)
  * Spotlight tour: layar digelapkan, satu bagian disorot, kotak penjelasan menunjuk ke bagian itu.
- * Tampil sekali per akun setelah siswa baru memilih tujuan belajar (Tur.tandai), saat Dashboard terbuka.
+ * Alur siswa baru: pilih tujuan (Tur.tandai) → placement test → halaman hasil → Kana Studio atau Dashboard.
+ * Tur tampil sekali per akun, saat Dashboard pertama kali dibuka.
  * Bisa diulang dari Profil → "Lihat tur lagi". Status disimpan di perangkat (localStorage per akun).
  * Langkah yang bagiannya tidak ada di layar dilewati otomatis, jadi isinya cocok untuk HP dan laptop.
  * ===================================================================== */
@@ -12,6 +13,7 @@ var Tur = {
   simpan: function (v) { try { localStorage.setItem(this.kunci(), v); } catch (e) { } },
   /* siswa baru selesai memilih tujuan → tur menunggu Dashboard dibuka */
   tandai: function () { this.simpan('tunggu'); },
+  menunggu: function () { return this.baca() === 'tunggu'; },
   ulangi: function () { this.simpan('tunggu'); if (location.hash === '#/beranda') this.cek(); else location.hash = '#/beranda'; },
   cek: function () {
     var self = this;
@@ -61,6 +63,8 @@ var Tur = {
       var kx, ky;
       if (arah === 'kanan' || arah === 'kiri') { kx = arah === 'kanan' ? x + w + jarak : x - jarak - kw; ky = jepit(y + h / 2 - kh / 2, T - kh - tepi); }
       else { kx = jepit(x + w / 2 - kw / 2, L - kw - tepi); ky = arah === 'bawah' ? y + h + jarak : arah === 'atas' ? y - jarak - kh : jepit(T - kh - tepi, T - kh - tepi); }
+      /* bagian yang disorot lebih tinggi dari ruang yang ada: sorot bagian atasnya saja supaya tidak tertutup kotak */
+      if (arah === 'tumpang' && ky - jarak - y > 80) { h = ky - jarak - y; lubang.style.height = h + 'px'; }
       kotak.className = 'tur-kotak ' + arah; kotak.style.left = kx + 'px'; kotak.style.top = ky + 'px';
       kotak.style.setProperty('--px', Math.max(22, Math.min(kw - 22, x + w / 2 - kx)) + 'px'); kotak.style.setProperty('--py', Math.max(22, Math.min(kh - 22, y + h / 2 - ky)) + 'px');
     }

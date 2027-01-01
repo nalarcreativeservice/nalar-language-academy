@@ -1,5 +1,5 @@
 /* =====================================================================
- * hal-kana.js — Kana Studio v1.9.6 (modul pelengkap pra-N5, aditif)
+ * hal-kana.js — Kana Studio v1.9.8 (modul pelengkap pra-N5, aditif)
  * Rute #/kana: tabel hiragana & katakana, 4 mekanik interaktif yang
  * berjalan 100% di browser (Flashcards, Stroke-Pulse & Ghost Trace,
  * Spot-the-Twin, Kana Sound-Snap), Latihan Kilat 2 menit, dan tes
@@ -281,6 +281,7 @@ Router.daftar('kana', { judul: 'Kana Studio', peran: ['siswa', 'admin'], get tan
     KANA_BANTU = !!st.bantu_baca_ekstra;
     if (q.tes) return halTesKana(ctx, A, st, skrip, q.tes);
     if (q.m === 'aturan') return halAturanKana(ctx, A, st, skrip);
+    if (q.m === 'baca' && window.halBaca) return halBaca(ctx, A, st, skrip); /* v1.9.8: hal-baca.js */
     if (q.m) return halLatihanKana(ctx, A, st, skrip, q.m, q.baris || 'a');
     return halBerandaKana(ctx, A, st, skrip);
   }, function (e) {
@@ -335,6 +336,7 @@ function halBerandaKana(ctx, A, st, skrip) {
     ['G1', 'G2', 'G3'].map(function (k) { return k + ' ' + (g[k] && g[k].status === 'lulus' ? '✓' : '·'); }).join('  ') + '</p></div></div>' + lencanaKana(st) + '</div>' +
     (st.bantu_baca_ekstra && !st.wajib ? '<p class="kecil" style="margin-top:10px">' + ik('info', 'ik-kecil') + ' <b>Bantu baca ekstra aktif:</b> bacaan kana ditampilkan di contoh kalimat bab. Selesaikan 3 gerbang hiragana & katakana untuk badge Kana Ready.</p>' : '') + '</div>' +
     '<div class="kartu at-pintu"><span class="logo-bulat">' + ik('buku') + '</span><div class="at-pintu-teks"><h3>Aturan baca & tulis kana</h3><p class="redup kecil">Ketukan, <span class="jp">っ</span> kecil, vokal panjang, urutan goresan, dan lainnya. Ada contoh dan suaranya.</p></div><div class="baris" style="gap:8px"><a class="tombol hitam kecil" href="#/kana?skrip=' + skrip + '&m=aturan&bagian=baca">Cara membaca</a><a class="tombol kecil" href="#/kana?skrip=' + skrip + '&m=aturan&bagian=tulis">Cara menulis</a></div></div>' +
+    (window.pintuBaca ? pintuBaca(st, skrip) : '') +
     '<div class="kn-dua"><div class="kartu"><div class="baris rata"><h2>Tabel ' + skrip + '</h2><span class="redup kecil">Ketuk huruf untuk membuka flashcard</span></div><p class="kn-ket"><b>Centang baris yang sudah kamu kuasai.</b> Semua latihan interaktif mengikuti centang ini: pilih melatih yang belum atau yang sudah dikuasai. Baris yang nilainya sudah Dikuasai tercentang otomatis.</p><div class="kn-tabel">' + dasar.map(barisHtml).join('') + '</div>' +
     '<details class="kn-variasi"' + (barisTerbuka(st, 'ga', skrip) && dasar.every(function (b) { return BarisKuasai.ada(st, skrip, b.kode); }) ? ' open' : '') + '><summary>Dakuten, handakuten & yōon</summary><div class="kn-tabel">' + variasi.map(barisHtml).join('') + '</div></details></div>' +
     '<div class="tumpuk"><div class="kartu" id="kn-latih">' + latihanHtml() + '</div>' +
