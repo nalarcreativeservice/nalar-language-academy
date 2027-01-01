@@ -1266,3 +1266,10 @@ a.jalur-k.klik .tombol { flex-shrink: 0; pointer-events: none; }
 }
 @media (max-width: 400px) { .bc-akhir { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; } .bc-set { display: flex; justify-content: center; } }
 @media (prefers-reduced-motion: reduce) { .bc-kursor, .bc-lampu, .goyang { animation: none; } }
+
+/* ---------- v1.9.9: jawaban kamu di Latihan Baca, pintu kana di Dashboard */
+.bc-banding { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; } .bc-banding > section { display: grid; gap: 12px; min-width: 0; } .bc-kamu { border-left: 2px solid var(--garis2); padding-left: 24px; }
+.bc-vonis.netral { color: var(--ink2); } .bc-kamu .bc-kata b { overflow-wrap: anywhere; } .bc-kamu .bc-kata.salah small.ok { color: var(--hijau-ink); font-weight: 600; } .bc-nihil { font-size: 15px; font-weight: 500; color: var(--merah-ink); } .bc-kata .bc-tadi, .bc-kata .bc-tadi .jp { color: var(--merah-ink); }
+.kn-lulus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .kn-lulus .at-pintu { margin: 0; flex-wrap: wrap; align-content: space-between; } .kn-lulus .at-pintu-teks { flex: 1 1 calc(100% - 90px); } .kn-lulus .at-pintu .baris { width: 100%; }
+@media (max-width: 1100px) { .kn-lulus { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767px) { .bc-banding { grid-template-columns: minmax(0, 1fr); gap: 14px; } .bc-kamu { border-left: 0; padding-left: 0; border-top: 1px solid var(--garis); padding-top: 12px; } .kn-lulus { gap: 12px; } }

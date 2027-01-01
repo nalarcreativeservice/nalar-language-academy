@@ -1,9 +1,9 @@
 /* Service worker Nalar: aset statis cache-dulu + segarkan di latar; navigasi jaringan-dulu dengan cadangan offline.
  * Permintaan ke Google Apps Script TIDAK PERNAH di-cache. Naikkan VERSI setiap rilis. */
-var VERSI = 'nalar-v1.9.8';
+var VERSI = 'nalar-v1.9.9';
 /* Gambar kartu kana: nama berkas memuat sidik isi, jadi cukup diunduh sekali dan tetap tersimpan antarversi. */
 var GAMBAR = 'nalar-kartu-kana';
-var ASET = ['./', './index.html', './css/style.css?v=1.9.8', './js/config.js?v=1.8.4', './js/ikon.js?v=1.8.4', './js/qr.js?v=1.8.4', './js/api.js?v=1.9.0', './js/ui.js?v=1.8.4', './js/app.js?v=1.9.6', './js/hal-siswa.js?v=1.9.7', './js/hal-kana.js?v=1.9.8', './js/hal-baca.js?v=1.9.8', './js/tur.js?v=1.9.7', './data/kana_assets.json?v=1.9.6', './data/kartu_gambar.json?v=1.9.6', './data/baca_kana.json?v=1.9.8', './js/hal-admin.js?v=1.9.4', './js/hal-landing.js?v=1.8.4', './js/ai-setup.js?v=1.8.4', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './img/maskot.png', './img/maskot-besar.webp', './img/landing/layar-beranda.webp', './img/landing/layar-kartu.webp', './img/landing/layar-latihan.webp'];
+var ASET = ['./', './index.html', './css/style.css?v=1.9.9', './js/config.js?v=1.8.4', './js/ikon.js?v=1.8.4', './js/qr.js?v=1.8.4', './js/api.js?v=1.9.0', './js/ui.js?v=1.8.4', './js/app.js?v=1.9.6', './js/hal-siswa.js?v=1.9.9', './js/hal-kana.js?v=1.9.9', './js/hal-baca.js?v=1.9.9', './js/tur.js?v=1.9.9', './data/kana_assets.json?v=1.9.6', './data/kartu_gambar.json?v=1.9.6', './data/baca_kana.json?v=1.9.8', './js/hal-admin.js?v=1.9.4', './js/hal-landing.js?v=1.8.4', './js/ai-setup.js?v=1.8.4', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './img/maskot.png', './img/maskot-besar.webp', './img/landing/layar-beranda.webp', './img/landing/layar-kartu.webp', './img/landing/layar-latihan.webp'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(VERSI).then(function (c) { return c.addAll(ASET); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (x) { return x !== VERSI && x !== GAMBAR; }).map(function (x) { return caches.delete(x); })); })); self.clients.claim(); });
 self.addEventListener('fetch', function (e) {

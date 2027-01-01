@@ -1,5 +1,5 @@
 /* =====================================================================
- * hal-kana.js — Kana Studio v1.9.8 (modul pelengkap pra-N5, aditif)
+ * hal-kana.js — Kana Studio v1.9.9 (modul pelengkap pra-N5, aditif)
  * Rute #/kana: tabel hiragana & katakana, 4 mekanik interaktif yang
  * berjalan 100% di browser (Flashcards, Stroke-Pulse & Ghost Trace,
  * Spot-the-Twin, Kana Sound-Snap), Latihan Kilat 2 menit, dan tes
@@ -335,7 +335,7 @@ function halBerandaKana(ctx, A, st, skrip) {
     '<div class="kn-ringkas kartu lilac"><div class="baris rata" style="gap:12px"><div class="baris" style="gap:10px"><span class="logo-bulat" style="background:#fff;color:var(--a-ungu2)">' + ik('pena') + '</span><div><h3>' + (st.kana_ready ? 'Kana Ready — siap membaca materi N5' : 'Progres ' + (skrip === 'hiragana' ? 'hiragana' : 'katakana')) + '</h3><p class="redup kecil">' + sk.dikuasai + ' dari ' + dasar.length + ' baris dasar dikuasai · ' +
     ['G1', 'G2', 'G3'].map(function (k) { return k + ' ' + (g[k] && g[k].status === 'lulus' ? '✓' : '·'); }).join('  ') + '</p></div></div>' + lencanaKana(st) + '</div>' +
     (st.bantu_baca_ekstra && !st.wajib ? '<p class="kecil" style="margin-top:10px">' + ik('info', 'ik-kecil') + ' <b>Bantu baca ekstra aktif:</b> bacaan kana ditampilkan di contoh kalimat bab. Selesaikan 3 gerbang hiragana & katakana untuk badge Kana Ready.</p>' : '') + '</div>' +
-    '<div class="kartu at-pintu"><span class="logo-bulat">' + ik('buku') + '</span><div class="at-pintu-teks"><h3>Aturan baca & tulis kana</h3><p class="redup kecil">Ketukan, <span class="jp">っ</span> kecil, vokal panjang, urutan goresan, dan lainnya. Ada contoh dan suaranya.</p></div><div class="baris" style="gap:8px"><a class="tombol hitam kecil" href="#/kana?skrip=' + skrip + '&m=aturan&bagian=baca">Cara membaca</a><a class="tombol kecil" href="#/kana?skrip=' + skrip + '&m=aturan&bagian=tulis">Cara menulis</a></div></div>' +
+    pintuAturan(skrip) +
     (window.pintuBaca ? pintuBaca(st, skrip) : '') +
     '<div class="kn-dua"><div class="kartu"><div class="baris rata"><h2>Tabel ' + skrip + '</h2><span class="redup kecil">Ketuk huruf untuk membuka flashcard</span></div><p class="kn-ket"><b>Centang baris yang sudah kamu kuasai.</b> Semua latihan interaktif mengikuti centang ini: pilih melatih yang belum atau yang sudah dikuasai. Baris yang nilainya sudah Dikuasai tercentang otomatis.</p><div class="kn-tabel">' + dasar.map(barisHtml).join('') + '</div>' +
     '<details class="kn-variasi"' + (barisTerbuka(st, 'ga', skrip) && dasar.every(function (b) { return BarisKuasai.ada(st, skrip, b.kode); }) ? ' open' : '') + '><summary>Dakuten, handakuten & yōon</summary><div class="kn-tabel">' + variasi.map(barisHtml).join('') + '</div></details></div>' +
@@ -1099,6 +1099,13 @@ function ajakanLanjutN5(ready, skrip, st) {
   return '<div class="kartu lilac kn-lanjut" style="margin-bottom:18px"><div class="kn-lanjut-t"><h3>Kana-mu sudah siap, lanjut N5</h3><p class="kecil">' + (bab ? 'Mulai dari ' + esc(bab.level) + ' Bab ' + esc(bab.nomor) + ' tanpa bayar. Bab berikutnya terbuka dengan akses lifetime.' : 'Materi N5 terbuka dengan akses lifetime, sekali bayar.') + '</p></div><div class="baris">' +
     (bab ? '<a class="tombol hitam" href="#/bab/' + esc(bab.id) + '">Coba ' + esc(bab.level) + ' Bab ' + esc(bab.nomor) + ' gratis ' + ik('panah-kanan') + '</a>' : '') + '<a class="tombol' + (bab ? '' : ' hitam') + '" href="#/akses">' + ik('gembok') + 'Aktivasi</a></div></div>';
 }
+
+/* kartu pintu "Aturan baca & tulis kana": beranda Kana Studio dan, setelah Kana Ready, Dashboard */
+function pintuAturan(skrip) {
+  return '<div class="kartu at-pintu"><span class="logo-bulat">' + ik('buku') + '</span><div class="at-pintu-teks"><h3>Aturan baca & tulis kana</h3><p class="redup kecil">Ketukan, <span class="jp">っ</span> kecil, vokal panjang, urutan goresan, dan lainnya. Ada contoh dan suaranya.</p></div><div class="baris" style="gap:8px"><a class="tombol hitam kecil" href="#/kana?skrip=' + skrip + '&m=aturan&bagian=baca">Cara membaca</a><a class="tombol kecil" href="#/kana?skrip=' + skrip + '&m=aturan&bagian=tulis">Cara menulis</a></div></div>';
+}
+/* v1.9.9: Dashboard siswa yang sudah Kana Ready. Blok "Kana Studio · tuntas" diganti dua pintu ini. */
+function kartuKanaLulus(st) { return '<div class="kn-lulus" data-tur="baca">' + pintuAturan('hiragana') + (window.pintuBaca ? pintuBaca(st, 'hiragana') : '') + '</div>'; }
 
 /* ---------- Kartu Kana Studio untuk halaman lain (Jalur, Dashboard, Placement, Latihan) */
 function kartuKanaStudio(st, opsi) {

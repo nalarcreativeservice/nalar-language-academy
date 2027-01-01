@@ -31,6 +31,7 @@ var Tur = {
     d.push({ judul: 'Selamat datang' + (nama ? ', ' + nama : '') + '!', isi: 'Kenalan sebentar dengan aplikasinya. Kurang dari 1 menit.', maskot: true, lanjut: 'Mulai tur' });
     if (!siswa.placement) d.push({ di: '[data-tur="placement"]', judul: 'Mulai dari placement test', isi: 'Tes ini mencari level awalmu, jadi materi dan soalnya sesuai kemampuanmu.' });
     d.push({ di: '[data-tur="kana"]', judul: 'Kana Studio', isi: 'Belajar hiragana dan katakana lewat kartu, menulis, dan bunyi. Centang baris yang sudah kamu kuasai, lalu latih sisanya.' });
+    if (this.cari('[data-tur="baca"]')) d.push({ di: '[data-tur="baca"]', judul: 'Latihan Baca', isi: 'Hiragana dan katakanamu sudah lulus. Sekarang lancarkan membaca, dari 1 kalimat sampai 1 paragraf. Aturan bacanya ada di sebelahnya.' });
     d.push({ di: this.menu('jalur'), judul: 'Jalur Belajar', isi: 'Bab disusun berurutan sesuai levelmu, dari materi, latihan, sampai evaluasi.' + nanti });
     d.push({ di: this.menu('latihan'), judul: 'Latihan', isi: 'Latihan per bagian, ulangi soal yang pernah salah, dan coba simulasi ujian.' + nanti });
     d.push({ di: this.menu('sensei'), judul: 'AI Sensei', isi: 'Tanya tata bahasa, kosakata, atau minta kalimatmu dikoreksi.' + nanti });
