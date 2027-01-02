@@ -1,13 +1,14 @@
 /* =====================================================================
- * hal-baca.js — Latihan Baca v1.9.11 (Kana Studio, #/kana?m=baca)
+ * hal-baca.js — Latihan Baca v1.10.1 (Kana Studio, #/kana?m=baca)
  * Tiga tingkat: 1 kalimat → 3 kalimat → 1 paragraf. Tiap tingkat:
  *   a. Jepang → romaji   b. romaji → kana   s. rekam suara
  * Semuanya berjalan di browser: tanpa AI, tanpa panggilan server, dan rekaman
  * tidak pernah dikirim. Kemajuan disimpan di perangkat per akun (localStorage),
- * seperti centang dan "Sudah hafal". Teks: data/baca_kana.json (alat/baca_kana.py).
+ * seperti "Sudah hafal". Teks: data/baca_kana.json (alat/baca_kana.py).
+ * v1.10.1: kata hiragana dan katakana digabung di semua teks; bahan latihan tidak mengikuti centang di tabel.
  * Dimuat setelah hal-kana.js (memakai ketukKana, kanaKeHira, BarisKuasai, kepalaSesi).
  * ===================================================================== */
-var BACA_V = '1.9.8'; /* versi data/baca_kana.json */
+var BACA_V = '1.10.1'; /* versi data/baca_kana.json */
 
 /* ---------- Mesin huruf: romaji, pemeriksa, dan cara ketik (murni, tanpa DOM) */
 var BacaMesin = (function () {
@@ -189,6 +190,8 @@ var BacaMaju = {
     d.t = d.t || {}; d.pakai = d.pakai || { a: {}, b: {} }; d.salah = d.salah || { a: {}, b: {} }; d.huruf = d.huruf || {}; this.ingat = { k: k, d: d }; return d;
   },
   simpan: function () { try { localStorage.setItem(this.kunci(), JSON.stringify(this.isi())); } catch (e) { } },
+  /* teks diganti (versi data naik) → daftar "sudah dipakai" dan "pernah salah" mulai lagi; kelulusan set tetap */
+  cocokkan: function () { var d = this.isi(); if ((d.v || 1) !== BacaData.versi) { d.v = BacaData.versi; d.pakai = { a: {}, b: {} }; d.salah = { a: {}, b: {} }; this.simpan(); } },
   tingkat: function (t) { var x = this.isi().t; return x[t] = x[t] || { a: 0, b: 0, s: 0 }; },
   selesai: function (t) { var x = this.tingkat(t), n = BacaData.set; return x.a >= n && x.b >= n && !!x.s; },
   /* '' = terbuka; selain itu alasannya */
@@ -201,28 +204,20 @@ var BacaMaju = {
 };
 var BACA_ARAH = { a: ['Jepang → romaji', 'Baca teks Jepang, lalu ketik bunyinya.'], b: ['Romaji → kana', 'Baca romaji, lalu tulis hiragana dan katakananya.'], s: ['Rekam suara', 'Baca keras-keras, lalu dengar suaramu sendiri.'] };
 function bacaTeks(k) { return BacaMesin.bersih(k); }
-/* baris kana di teks yang belum dicentang di tabel → ['ga', …] per skrip */
-function bacaAsing(A, st, ks) {
-  var out = {}, n = 0;
-  ks.forEach(function (k) { ketukKana(bacaTeks(k).replace(/[。、っッー]/g, '')).forEach(function (h) { var b = A.barisDari[h] || A.barisDari[h.charAt(0)], s = skripDari(h); if (b && !BarisKuasai.ada(st, s, b)) { var x = s + '|' + b; if (!out[x]) { out[x] = 1; n++; } } }); });
-  return { n: n, baris: Object.keys(out) };
-}
-function bacaNamaAsing(A, daftar) { return A.baris.reduce(function (o, b) { ['hiragana', 'katakana'].forEach(function (s) { if (daftar.indexOf(s + '|' + b.kode) >= 0) o.push(namaBaris(b, s)); }); return o; }, []); }
-function bacaUrut(A, st, kolam, ks) { return acakKana(kolam).map(function (x) { return { x: x, n: bacaAsing(A, st, ks(x)).n }; }).sort(function (a, b) { return a.n - b.n; }).map(function (y) { return y.x; }); }
-/* Pilih bahan satu set: yang belum pernah dipakai dulu, paling sesuai centang; yang dulu salah ikut lagi (maks. 2) */
-function bacaPilih(A, st, t, arah) {
+/* Pilih bahan satu set: acak, yang belum pernah dipakai dulu; yang dulu salah ikut lagi (maks. 2) */
+function bacaPilih(t, arah) {
   var m = BacaMaju.isi(), pakai = m.pakai[arah], salah = m.salah[arah], lulus = BacaMaju.tingkat(t)[arah];
   if (t === 1) {
-    var p = Math.min(3, lulus + 1), semua = BacaData.kalimat, ks = function (x) { return x.k; }, ulang = acakKana(semua.filter(function (x) { return salah[x.id] && x.p <= p; })).slice(0, 2);
+    var p = Math.min(3, lulus + 1), semua = BacaData.kalimat, ulang = acakKana(semua.filter(function (x) { return salah[x.id] && x.p <= p; })).slice(0, 2);
     var bebas = semua.filter(function (x) { return !pakai[x.id] && !salah[x.id]; });
     if (bebas.length < 5) { semua.forEach(function (x) { delete pakai[x.id]; }); bebas = semua.filter(function (x) { return ulang.indexOf(x) < 0; }); }
-    var pas = bacaUrut(A, st, bebas.filter(function (x) { return x.p === p; }), ks), lain = bebas.filter(function (x) { return x.p !== p; }).sort(function (a, b) { return Math.abs(a.p - p) - Math.abs(b.p - p); });
+    var pas = acakKana(bebas.filter(function (x) { return x.p === p; })), lain = bebas.filter(function (x) { return x.p !== p; }).sort(function (a, b) { return Math.abs(a.p - p) - Math.abs(b.p - p); });
     var pilih = acakKana(ulang.concat(pas.concat(lain).slice(0, 5 - ulang.length)));
     return { kal: pilih, id: pilih.map(function (x) { return x.id; }) };
   }
-  var kol = t === 2 ? BacaData.cerita : BacaData.paragraf, kk = function (x) { return x.kal.reduce(function (o, y) { return o.concat(y.k); }, []); }, b2 = kol.filter(function (x) { return !pakai[x.id]; });
+  var kol = t === 2 ? BacaData.cerita : BacaData.paragraf, b2 = kol.filter(function (x) { return !pakai[x.id]; });
   if (!b2.length) { b2 = kol.filter(function (x) { return salah[x.id]; }); if (!b2.length) { kol.forEach(function (x) { delete pakai[x.id]; }); b2 = kol; } }
-  var c = bacaUrut(A, st, b2, kk)[0]; return { cerita: c, kal: c.kal, id: [c.id] };
+  var c = acakKana(b2)[0]; return { cerita: c, kal: c.kal, id: [c.id] };
 }
 
 /* ---------- Petunjuk */
@@ -240,18 +235,19 @@ function bacaTitik(n, dari) { var t = ''; for (var i = 0; i < dari; i++) t += '<
 /* kartu pintu di beranda Kana Studio; teksnya tidak menunggu data */
 function pintuBaca(st, skrip) {
   var m = BacaMaju.isi().t, mulai = m[1] && (m[1].a || m[1].b);
-  return '<div class="kartu at-pintu bc-pintu"><span class="logo-bulat">' + ik('terjemah') + '</span><div class="at-pintu-teks"><h3>Latihan Baca</h3><p class="redup kecil">Dari 1 kalimat, 3 kalimat, sampai 1 paragraf. Baca Jepang ke romaji, balik menulis kana, lalu rekam suaramu.</p></div><div class="baris" style="gap:8px"><a class="tombol hitam kecil" href="#/kana?skrip=' + skrip + '&m=baca">' + (mulai ? 'Lanjut latihan' : 'Mulai latihan') + '</a></div></div>';
+  return '<div class="kartu at-pintu bc-pintu"><span class="logo-bulat">' + ik('terjemah') + '</span><div class="at-pintu-teks"><h3>Latihan Baca</h3><p class="redup kecil">Dari 1 kalimat, 3 kalimat, sampai 1 paragraf. Hiragana dan katakana digabung. Baca Jepang ke romaji, balik menulis kana, lalu rekam suaramu.</p></div><div class="baris" style="gap:8px"><a class="tombol hitam kecil" href="#/kana?skrip=' + skrip + '&m=baca">' + (mulai ? 'Lanjut latihan' : 'Mulai latihan') + '</a></div></div>';
 }
 function halBaca(ctx, A, st, skrip) {
   return muatBaca().then(function () {
     if (ctx.basi()) return;
+    BacaMaju.cocokkan();
     var t = +ctx.q.t, arah = ctx.q.arah;
     if (t >= 1 && t <= 3 && BACA_ARAH[arah]) { if (!BacaMaju.tutup(st, t, arah)) return arah === 's' ? halBacaRekam(ctx, A, st, skrip, t) : halBacaSesi(ctx, A, st, skrip, t, arah); }
     halBacaAwal(ctx, A, st, skrip);
   });
 }
 function halBacaAwal(ctx, A, st, skrip) {
-  var kini = BacaMaju.kini(st), N = BacaData.set, dicentang = function (s) { return A.baris.filter(function (b) { return BarisKuasai.ada(st, s, b.kode); }).length; }, ch = dicentang('hiragana'), ck = dicentang('katakana');
+  var kini = BacaMaju.kini(st), N = BacaData.set;
   var tahap = function (t, a) {
     var x = BacaMaju.tingkat(t), tutup = BacaMaju.tutup(st, t, a), beres = a === 's' ? !!x.s : x[a] >= N, ini = kini && kini.t === t && kini.arah === a;
     var url = '#/kana?skrip=' + skrip + '&m=baca&t=' + t + '&arah=' + a;
@@ -266,7 +262,7 @@ function halBacaAwal(ctx, A, st, skrip) {
   }).join('');
   ctx.el.innerHTML = kepalaSesi('Latihan Baca', skrip, 'Dari 1 kalimat sampai 1 paragraf utuh') +
     '<div class="bc-tata"><div class="tumpuk">' + kartu + '</div><div class="tumpuk"><div class="kartu lilac"><h3>Cara naik tingkat</h3><ol class="bc-daftar"><li>Baca teks Jepang dan ketik romajinya.</li><li>Balik: dari romaji, tulis kananya.</li><li>Rekam suaramu saat membaca.</li></ol><p class="redup kecil">Tiap arah perlu ' + N + ' set lulus dengan nilai minimal ' + BacaData.lulus + '%. Kalimatnya berganti di setiap set, dan yang salah muncul lagi.</p></div>' +
-    '<div class="kartu"><h3>Teks mengikuti centangmu</h3><p class="redup kecil" style="margin-top:6px">' + (ch + ck ? 'Kamu mencentang ' + ch + ' baris hiragana dan ' + ck + ' baris katakana. Kalimat yang hurufnya sudah kamu kuasai didahulukan.' : 'Belum ada baris yang dicentang, jadi latihan dimulai dari kalimat yang paling pendek.') + ' <a href="#/kana?skrip=' + skrip + '">Ubah centang</a></p></div>' +
+    '<div class="kartu"><h3>Hiragana dan katakana digabung</h3><p class="redup kecil" style="margin-top:6px">Setiap teks berisi kata hiragana dan kata katakana, seperti tulisan Jepang sehari-hari. Latihan ini tidak mengikuti centang di tabel.</p></div>' +
     '<div class="kartu"><h3>Petunjuk mengetik</h3>' + bacaPetunjuk('') + '</div><p class="redup kecil bc-catatan">Kemajuan Latihan Baca disimpan di perangkat ini, jadi di HP dan laptop hitungannya terpisah.</p></div></div>';
 }
 
@@ -294,7 +290,7 @@ function bacaOpsi(A, c, r) {
 function bacaPerluPilih(A, st, c, r) {
   if (/^[っッーんぁぃぅぇぉゃゅょァィゥェォャュョ]$/.test(c) || !A.romaji[c]) return false;
   if (skripDari(c) === 'hiragana' && /^(wa|e|o)$/.test(r)) return true;
-  var h = BacaMaju.isi().huruf, n = h[c]; if (n === undefined) n = BarisKuasai.ada(st, skripDari(c), A.barisDari[c]) ? 2 : 0;
+  var h = BacaMaju.isi().huruf, n = h[c]; if (n === undefined) n = BarisKuasai.dariNilai(st, skripDari(c), A.barisDari[c]) ? 2 : 0;
   return bacaKembar(A, c) ? n < 5 || Math.random() < 1 / 3 : n < 2;
 }
 /* wadah = elemen; kirim() dipanggil saat Enter. → { teks, selesai, lepas } */
@@ -361,7 +357,7 @@ function bacaPenulis(ctx, A, st, wadah, kirim) {
       huruf.forEach(function (x, i) {
         if (x.i < 0) return; var z = P.cara === 'sendiri' ? null : ke[x.i]; if (z && !z.pilih) return;
         var l = huruf[i + 1], c = l && /[ゃゅょャュョ]/.test(l.c) ? x.c + l.c : x.c; if (!A.barisDari[c]) return;
-        var n = m[c]; if (n === undefined) n = BarisKuasai.ada(st, skripDari(c), A.barisDari[c]) ? 2 : 0; m[c] = x.ok && (c === x.c || l.ok) ? Math.min(9, n + 1) : 0;
+        var n = m[c]; if (n === undefined) n = BarisKuasai.dariNilai(st, skripDari(c), A.barisDari[c]) ? 2 : 0; m[c] = x.ok && (c === x.c || l.ok) ? Math.min(9, n + 1) : 0;
       });
       BacaMaju.simpan();
     }
@@ -385,12 +381,12 @@ function bacaJelaskan(arah, x) {
   return 'Seharusnya ' + j(x.h) + ', kamu menulis ' + j(x.tulis) + '.';
 }
 function halBacaSesi(ctx, A, st, skrip, t, arah) {
-  var D = BacaData, set = bacaPilih(A, st, t, arah), info = D.tingkat[t - 1], asing = bacaNamaAsing(A, bacaAsing(A, st, set.kal.reduce(function (o, x) { return o.concat(x.k); }, [])).baris), adaCentang = A.baris.some(function (b) { return BarisKuasai.ada(st, 'hiragana', b.kode) || BarisKuasai.ada(st, 'katakana', b.kode); });
+  var D = BacaData, set = bacaPilih(t, arah), info = D.tingkat[t - 1];
   var S = { antre: set.kal.map(function (k) { return { kal: k }; }), i: 0, benar: 0, total: 0, kataSalah: [], kalSalah: [], spasi: t < 3, penulis: null, kunci: 0 };
   ctx.terpasang = false; ctx.nanti(function () { ctx.terpasang = true; fokus(); });
   ctx.el.innerHTML = kepalaSesi('Latihan Baca', skrip, 'Tingkat ' + t + ' · ' + esc(info.judul) + ' · ' + BACA_ARAH[arah][0]).replace('#/kana?skrip=' + skrip + '"', '#/kana?skrip=' + skrip + '&m=baca"').replace('Kembali ke Kana Studio', 'Kembali ke Latihan Baca') +
     '<div class="bc-sesi bc-t' + t + '"><div class="bc-atas"><div class="bar"><i></i></div><span class="redup kecil" id="bc-ke"></span><button type="button" class="bulat kecil lembut" data-aksi="bc-bantu" aria-label="Petunjuk">' + ik('info') + '</button></div>' +
-    (asing.length && adaCentang ? '<p class="redup kecil bc-asing">Ada huruf dari ' + (asing.length > 5 ? asing.length + ' baris yang belum kamu centang.' : 'baris yang belum kamu centang: <span class="jp">' + asing.map(esc).join('・') + '</span>') + '</p>' : '') + '<div id="bc-teks"></div><div id="bc-isi" class="kartu bc-kartu"></div></div>';
+    '<div id="bc-teks"></div><div id="bc-isi" class="kartu bc-kartu"></div></div>';
   var el = function (q) { return ctx.el.querySelector(q); }, isi = el('#bc-isi');
   var jp = function (ks) { return ks.map(function (k) { return esc(bacaTeks(k)); }).join(S.spasi ? '<wbr> ' : '<wbr>'); };
   var fokus = function () { var x = el('#bc-romaji') || el('#bc-jp') || el('[data-fokus]'); if (x && ctx.terpasang) x.focus({ preventScroll: true }); };
