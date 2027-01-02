@@ -1,5 +1,5 @@
 /* =====================================================================
- * hal-baca.js — Latihan Baca v1.9.9 (Kana Studio, #/kana?m=baca)
+ * hal-baca.js — Latihan Baca v1.9.11 (Kana Studio, #/kana?m=baca)
  * Tiga tingkat: 1 kalimat → 3 kalimat → 1 paragraf. Tiap tingkat:
  *   a. Jepang → romaji   b. romaji → kana   s. rekam suara
  * Semuanya berjalan di browser: tanpa AI, tanpa panggilan server, dan rekaman
@@ -387,11 +387,6 @@ function bacaJelaskan(arah, x) {
 function halBacaSesi(ctx, A, st, skrip, t, arah) {
   var D = BacaData, set = bacaPilih(A, st, t, arah), info = D.tingkat[t - 1], asing = bacaNamaAsing(A, bacaAsing(A, st, set.kal.reduce(function (o, x) { return o.concat(x.k); }, [])).baris), adaCentang = A.baris.some(function (b) { return BarisKuasai.ada(st, 'hiragana', b.kode) || BarisKuasai.ada(st, 'katakana', b.kode); });
   var S = { antre: set.kal.map(function (k) { return { kal: k }; }), i: 0, benar: 0, total: 0, kataSalah: [], kalSalah: [], spasi: t < 3, penulis: null, kunci: 0 };
-  /* pertanyaan isi, hanya di arah a: kalimat tunggal = pilih artinya; cerita = pertanyaan yang ditulis di data */
-  if (arah === 'a') {
-    if (set.cerita) S.tanya = { jp: null, tanya: set.cerita.tanya, benar: set.cerita.opsi[0], ops: acakKana(set.cerita.opsi) };
-    else { var k0 = ambilKana(set.kal, 1)[0], lain = ambilKana(D.kalimat.filter(function (x) { return set.kal.indexOf(x) < 0 && x.p === k0.p; }), 2).map(function (x) { return x.arti; }); S.tanya = { jp: k0, tanya: 'Apa arti kalimat ini?', benar: k0.arti, ops: acakKana(lain.concat([k0.arti])) }; }
-  }
   ctx.terpasang = false; ctx.nanti(function () { ctx.terpasang = true; fokus(); });
   ctx.el.innerHTML = kepalaSesi('Latihan Baca', skrip, 'Tingkat ' + t + ' · ' + esc(info.judul) + ' · ' + BACA_ARAH[arah][0]).replace('#/kana?skrip=' + skrip + '"', '#/kana?skrip=' + skrip + '&m=baca"').replace('Kembali ke Kana Studio', 'Kembali ke Latihan Baca') +
     '<div class="bc-sesi bc-t' + t + '"><div class="bc-atas"><div class="bar"><i></i></div><span class="redup kecil" id="bc-ke"></span><button type="button" class="bulat kecil lembut" data-aksi="bc-bantu" aria-label="Petunjuk">' + ik('info') + '</button></div>' +
@@ -405,8 +400,8 @@ function halBacaSesi(ctx, A, st, skrip, t, arah) {
     el('#bc-teks').innerHTML = '<div class="kartu lilac bc-bacaan"><div class="baris rata"><h3>' + esc(set.cerita.judul) + '</h3>' + (arah === 'a' ? '<button type="button" class="bc-ganti" data-aksi="bc-spasi">' + (S.spasi ? 'Tanpa spasi' : 'Tampilkan spasi') + '</button>' : '') + '</div>' + (baris.length ? '<p class="jp bc-alinea">' + baris.map(function (k) { return '<span class="' + (kini && kini.kal === k ? 'kini' : sudah.indexOf(k) >= 0 ? 'sudah' : '') + '">' + jp(k.k) + '</span>'; }).join(S.spasi ? ' ' : '<wbr>') + '</p>' : '<p class="redup kecil">Kalimat yang sudah kamu tulis akan terkumpul di sini.</p>') + '</div>';
   };
   var kepala = function () {
-    var q = S.antre[S.i], n = set.kal.length; el('.bc-atas .bar i').style.width = Math.round(Math.min(S.i, S.antre.length) / (S.antre.length + (S.tanya ? 1 : 0)) * 100) + '%';
-    el('#bc-ke').textContent = !q ? 'Pertanyaan' : q.ulang ? 'Ulangan ' + (S.i - n + 1) + ' dari ' + (S.antre.length - n) : 'Kalimat ' + (S.i + 1) + ' dari ' + n;
+    var q = S.antre[S.i], n = set.kal.length; el('.bc-atas .bar i').style.width = Math.round(Math.min(S.i, S.antre.length) / S.antre.length * 100) + '%';
+    el('#bc-ke').textContent = !q ? '' : q.ulang ? 'Ulangan ' + (S.i - n + 1) + ' dari ' + (S.antre.length - n) : 'Kalimat ' + (S.i + 1) + ' dari ' + n;
   };
   var soalHtml = function (ks, arti) { return arah === 'a' ? '<p class="jp bc-jp">' + jp(ks) + '</p>' : '<p class="bc-romaji">' + esc(BacaMesin.romajiKalimat(ks, true)) + '</p>' + (arti ? '<p class="redup bc-arti">' + esc(arti) + '</p>' : ''); };
   var isianHtml = function (tombol, perbaiki) { S.perbaiki = !!perbaiki; return (arah === 'a' ? '<input class="bc-isian" id="bc-romaji" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Ketik romajinya" placeholder="Ketik romajinya"><p class="bc-pesan" role="status"></p>' : '<div id="bc-tulis" class="bc-tulis"></div><p class="bc-pesan" role="status"></p>') + '<div class="baris bc-tombol">' + tombol + '</div>'; };
@@ -439,7 +434,7 @@ function halBacaSesi(ctx, A, st, skrip, t, arah) {
   };
   var tampilSoal = function () {
     var q = S.antre[S.i]; kepala(); tampilTeks();
-    if (!q) return S.tanya ? tampilTanya() : selesai();
+    if (!q) return selesai();
     isi.innerHTML = (q.ulang ? '<span class="lencana kuning">Ulangi yang tadi salah</span>' : '') + soalHtml(q.kal.k, q.kal.arti) + isianHtml('<button type="button" class="tombol hitam" data-aksi="bc-periksa">Periksa</button>');
     pasangIsian(function () {
       var r = nilai(q.kal.k); if (!r) return; lepas(); q.hasil = r.kata; var n = r.kata.filter(function (x) { return x.ok; }).length;
@@ -471,12 +466,10 @@ function halBacaSesi(ctx, A, st, skrip, t, arah) {
     };
     fokus();
   };
-  var tampilTanya = function () {
-    var T = S.tanya; isi.innerHTML = '<span class="lencana ungu polos">Pertanyaan isi</span>' + (T.jp ? '<p class="jp bc-jp">' + jp(T.jp.k) + '</p>' : '') + '<h3 class="bc-tanya">' + esc(T.tanya) + '</h3><div class="bc-ops">' + T.ops.map(function (o, i) { return '<button type="button" class="bc-op" data-aksi="bc-op" data-i="' + i + '">' + esc(o) + '</button>'; }).join('') + '</div><div class="baris bc-tombol"></div>';
-  };
   var gulir = function () { if (!ctx.terpasang) return; var y = el('.bc-atas').getBoundingClientRect().top; if (y < 0) window.scrollBy(0, y - 12); };
   var selesai = function () {
-    lepas(); var bobot = S.tanya ? 2 : 0, skor = Math.round((S.benar + (S.tanya && S.tanya.ok ? bobot : 0)) / (S.total + bobot) * 100), lulus = skor >= D.lulus, m = BacaMaju.isi(), x = BacaMaju.tingkat(t), dulu = x[arah];
+    lepas(); /* nilai = kata yang benar di percobaan pertama (v1.9.11: tanpa pertanyaan arti/isi) */
+    var skor = Math.round(S.benar / S.total * 100), lulus = skor >= D.lulus, m = BacaMaju.isi(), x = BacaMaju.tingkat(t), dulu = x[arah];
     if (lulus) x[arah] = Math.min(D.set, x[arah] + 1);
     set.id.forEach(function (id) { m.pakai[arah][id] = 1; });
     if (set.cerita) { if (lulus) delete m.salah[arah][set.id[0]]; else m.salah[arah][set.id[0]] = 1; }
@@ -495,13 +488,7 @@ function halBacaSesi(ctx, A, st, skrip, t, arah) {
     'bc-lanjut': function () { if (Date.now() - S.kunci > 200 && S.lanjut) S.lanjut(); },
     'bc-spasi': function () { S.spasi = !S.spasi; tampilTeks(); var a = isi.querySelector('.bc-jp'), q = S.antre[S.i]; if (a && q) a.innerHTML = jp(q.kal.k); },
     'bc-bantu': function () { UI.modal({ judul: 'Petunjuk mengetik', isi: bacaPetunjuk(arah === 'a' ? 'romaji' : S.penulis && S.penulis.cara() === 'ketik' ? 'ketik' : 'papan') }); },
-    'bc-lagi': function () { if (Date.now() - S.kunci > 200) ctx.muatUlang().then(function () { window.scrollTo(0, 0); }); },
-    'bc-op': function (b) {
-      var T = S.tanya; if (T.ok !== undefined) return; T.ok = T.ops[+b.getAttribute('data-i')] === T.benar;
-      isi.querySelectorAll('.bc-op').forEach(function (x, i) { x.disabled = true; if (T.ops[i] === T.benar) x.classList.add('ok'); else if (x === b) x.classList.add('salah'); });
-      isi.querySelector('.bc-tombol').innerHTML = '<button type="button" class="tombol hitam" data-aksi="bc-nilai" data-fokus>Lihat nilai</button>'; fokus();
-    },
-    'bc-nilai': selesai
+    'bc-lagi': function () { if (Date.now() - S.kunci > 200) ctx.muatUlang().then(function () { window.scrollTo(0, 0); }); }
   };
   ['bc-huruf', 'bc-hapus', 'bc-ubah', 'bc-skrip', 'bc-pilih', 'bc-cara'].forEach(function (n) { aksi[n] = lewatPenulis(n); });
   ctx.aksi(aksi); tampilSoal();

@@ -94,8 +94,10 @@ var Data = {
     return this._jaringan(a, p, k, false, o.paksa);
   },
   _jaringan: function (a, p, k, latar, segarServer) {
-    var self = this, ep = this.epoch;
-    if (this.inflight[k]) return this.inflight[k];
+    /* v1.9.10: yang disimpan di inflight selalu janji ASLI (galat tetap galat). Dulu galat dari pengambilan awal
+     * (jari menyentuh tautan) diubah jadi null, lalu halaman yang menumpang janji itu menerima data kosong dan rusak. */
+    var self = this, ep = this.epoch, diam = function (x) { return latar ? x.catch(function () { return null; }) : x; };
+    if (this.inflight[k]) return diam(this.inflight[k]);
     var pl = p || {}; if (segarServer) { pl = JSON.parse(JSON.stringify(pl)); pl._fresh = true; }
     var pr = this._antre(a, pl, latar).then(function (d) {
       delete self.inflight[k];
@@ -105,8 +107,8 @@ var Data = {
       self.simpanSesi();
       if (latar && lama && lama.h !== h && self.dipakai[k]) Router.segarkanDiam();
       return d;
-    }, function (er) { delete self.inflight[k]; if (latar) return null; throw er; });
-    this.inflight[k] = pr; return pr;
+    }, function (er) { delete self.inflight[k]; throw er; });
+    this.inflight[k] = pr; return diam(pr);
   },
   _antre: function (a, p, diam) {
     var self = this;

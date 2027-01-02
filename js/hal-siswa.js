@@ -54,15 +54,24 @@ Router.daftar('placement', { judul: 'Placement test', peran: ['siswa'], polos: t
   function bingkai(isi) { return '<div class="aplikasi"><div class="tengah-kanvas" style="max-width:980px">' + isi + '</div></div>'; }
   function intro(info) {
     var ul = info.ulang || { bisa: true }, sudah = info.sudah, akhir = info.riwayat && info.riwayat[0];
-    ctx.el.innerHTML = bingkai('<div class="baris rata"><div class="baris"><div class="logo-n"><img src="./img/maskot.png" alt=""></div><h3>Placement test</h3></div><a class="tombol hantu" href="#/beranda">' + (sudah ? 'Kembali' : 'Nanti saja') + '</a></div>' +
+    ctx.el.innerHTML = bingkai('<div class="baris rata"><div class="baris"><div class="logo-n"><img src="./img/maskot.png" alt=""></div><h3>Placement test</h3></div>' + (perluTanya(info) ? '<button type="button" class="tombol hantu" data-aksi="tanya">Kembali</button>' : '<a class="tombol hantu" href="#/beranda">Kembali</a>') + '</div>' +
       '<div class="grid g2" style="margin-top:28px;align-items:center"><div><h1 style="font-size:38px">' + (sudah ? 'Ulangi placement test' : 'Cari tahu level awalmu') + '</h1><p class="redup" style="font-size:16px;margin:12px 0 22px">' + (info.kana && !info.kana.ready ? 'Tes dimulai dengan <b>cek hiragana &amp; katakana</b> (Gerbang 1–3, ±5 soal per gerbang), lalu N5, N4, dan N3.' : 'Tes dimulai dari N5, lalu naik ke N4 dan N3.') + ' Tes berhenti otomatis saat akurasi di bawah ambang. Hasilnya berupa rekomendasi kelas, bukan sertifikat JLPT/JFT.</p>' +
       '<div class="tumpuk" style="gap:10px"><div class="rekom">' + ik('jam') + '<span>±10 soal per level · 5–15 menit</span></div><div class="rekom">' + ik('info') + '<span>Tidak tahu jawabannya? Tekan <b>Saya belum tahu</b> — tidak mengurangi nilai, dan topiknya dimasukkan ke jalur belajarmu dari dasar. ' + (info.berhenti_setelah || 3) + '× berturut-turut di satu kompetensi menghentikan kenaikan kompetensi itu.</span></div><div class="rekom">' + ik('target') + '<span>Bab yang sudah dikuasai dilewati otomatis.</span></div><div class="rekom">' + ik('mata-coret') + '<span>Kerjakan sendiri tanpa kamus agar jalurmu tepat.</span></div></div>' +
       (akhir ? '<div class="kartu lilac" style="margin-top:18px;padding:14px 16px"><b>Hasil terakhir: ' + esc(akhir.level) + '</b> · ' + esc(String(akhir.t).slice(0, 16)) + '<div class="redup kecil">Nilai ' + akhir.nilai + '% · ' + akhir.salah + ' salah · ' + akhir.tidak_tahu + ' belum tahu · ' + info.riwayat.length + ' percobaan</div></div>' : '') +
       (info.kana ? (info.kana.ready ? '<div class="kartu mint" style="margin-top:16px;padding:14px 16px">' + ik('cek', 'ik-kecil') + ' <b>Kana Ready</b> — cek hiragana &amp; katakana dilewati.</div>'
-        : '<div class="kartu peach" style="margin-top:16px;padding:14px 16px"><b>' + ik('info', 'ik-kecil') + ' Bagian 1: cek huruf</b><p class="redup kecil" style="margin-top:4px">Bila ada gerbang yang belum lulus, kamu diarahkan ke Kana Studio dulu. Alur belajar N5 terbuka setelah semua gerbang hiragana &amp; katakana lulus.</p></div>') : '') +
+        : '<div class="kartu peach" style="margin-top:16px;padding:14px 16px"><b>' + ik('info', 'ik-kecil') + ' Bagian 1: cek huruf</b><p class="redup kecil" style="margin-top:4px">' + (info.kana.bisa_nol ? 'Gerbang yang belum lulus dilanjutkan di Kana Studio. Bab 1 terbuka setelah Gerbang 1 hiragana, bab berikutnya setelah semua gerbang lulus.' : 'Bila ada gerbang yang belum lulus, kamu diarahkan ke Kana Studio dulu. Alur belajar N5 terbuka setelah semua gerbang hiragana &amp; katakana lulus.') + '</p></div>') : '') +
       (ul.bisa ? '<button class="tombol hitam besar" style="margin-top:24px" data-aksi="mulai">' + (sudah ? 'Ulangi placement' : 'Mulai placement test') + ' ' + ik('panah-kanan') + '</button>'
         : '<button class="tombol besar" style="margin-top:24px" disabled>' + ik('jam') + 'Ulangi placement</button><p class="redup kecil" style="margin-top:8px">Bisa diulang lagi dalam ' + sisaJamTeks(ul) + ' (jeda ' + ul.jeda_jam + ' jam antarpercobaan).</p>') +
       '</div><div style="border-radius:24px;overflow:hidden">' + UI.maskot() + '</div></div>');
+  }
+  function perluTanya(i) { return !!(i.kana && i.kana.bisa_nol && !i.kana.ready && !i.sudah && !i.nol); }
+  /* v1.10.0: siswa baru ditanya dulu. "Belum" → langsung kartu あ tanpa tes; "Sudah" → placement seperti biasa */
+  function tanya() {
+    ctx.el.innerHTML = bingkai('<div class="baris rata"><div class="baris"><div class="logo-n"><img src="./img/maskot.png" alt=""></div><h3>Langkah pertama</h3></div></div>' +
+      '<div class="pn-tanya"><h1>Sudah bisa baca hiragana?</h1><p class="redup">Hiragana adalah huruf dasar bahasa Jepang, seperti <span class="jp">あ い う え お</span>.</p><div class="pn-pilih">' +
+      '<button type="button" class="pn-kartu mulai" data-aksi="nol"><span class="pn-huruf jp">あ</span><b>Belum, mulai dari nol</b><span>Langsung belajar huruf pertama. Tanpa tes.</span></button>' +
+      '<button type="button" class="pn-kartu" data-aksi="bisa"><span class="pn-huruf">' + ik('target') + '</span><b>Sudah, cek levelku</b><span>Placement test, 5 sampai 15 menit.</span></button></div>' +
+      '<p class="redup kecil">Masih ragu? Pilih yang pertama. Placement test bisa dikerjakan kapan saja.</p></div>');
   }
   /* urutan tampil: soal kompetensi yang sudah berhenti (N× belum tahu berturut-turut) dilewati */
   function hitung() {
@@ -104,6 +113,15 @@ Router.daftar('placement', { judul: 'Placement test', peran: ['siswa'], polos: t
     }, function (e) { if (b) b.classList.remove('memuat'); UI.galat(e); });
   }
   ctx.aksi({
+    bisa: function () { intro(st.info); window.scrollTo(0, 0); },
+    tanya: function () { tanya(); window.scrollTo(0, 0); },
+    nol: function (b) {
+      b.classList.add('memuat'); if (window.muatAsetKana) muatAsetKana().catch(function () { });
+      T('placement.mulaiNol', {}, { sesudah: [['auth.boot', {}], ['kana.status', {}]], lengkap: true }).then(function (r) {
+        if (r.sesudah && r.sesudah[0] && r.sesudah[0].ok) Sesi.terapkanBoot(r.sesudah[0].data);
+        location.hash = '#/kana?skrip=hiragana&m=kartu&baris=a';
+      }, function (e) { b.classList.remove('memuat'); UI.galat(e); });
+    },
     mulai: function (b) { if (st.info && st.info.kana && !st.info.kana.ready && window.muatAsetKana) return mulaiKana(b); mulaiN5(b); },
     'kn-opsi': function (b) { jawabKana(+b.getAttribute('data-i')); },
     'kn-tt': function () { jawabKana(-1); },
@@ -186,15 +204,15 @@ Router.daftar('placement', { judul: 'Placement test', peran: ['siswa'], polos: t
   function hasilKana(r) {
     var gagal = (r.gerbang || []).filter(function (x) { return !x.lulus; })[0], skrip = gagal ? gagal.skrip : 'hiragana';
     ctx.el.innerHTML = bingkai('<div class="tengah"><div style="max-width:260px;margin:0 auto;border-radius:24px;overflow:hidden">' + UI.maskot() + '</div><p class="redup" style="margin-top:18px">Langkah pertamamu</p><div class="angka-besar" style="font-size:52px">Kana Studio</div>' +
-      '<p class="redup" style="max-width:560px;margin:8px auto 0">Kamu perlu lancar membaca hiragana &amp; katakana sebelum masuk alur belajar N5. Selesaikan gerbang yang belum lulus di Kana Studio; setelah semuanya lulus (Kana Ready), jalur N5 terbuka otomatis mulai <b>' + esc(r.bab_awal || 'Bab 1') + '</b>.</p></div>' +
+      '<p class="redup" style="max-width:560px;margin:8px auto 0">' + (r.pembuka ? (r.pembuka.terbuka ? 'Hiragana dasarmu sudah lulus, jadi <b>Bab ' + esc(r.pembuka.nomor) + '</b> sudah bisa dibuka. Lanjutkan gerbang lainnya di Kana Studio sambil belajar. Semuanya perlu lulus sebelum bab berikutnya.' : 'Mulai dari hiragana. Setelah lulus Gerbang 1, <b>Bab ' + esc(r.pembuka.nomor) + '</b> langsung terbuka. Gerbang lainnya dikerjakan sambil belajar.') : 'Kamu perlu lancar membaca hiragana &amp; katakana sebelum masuk alur belajar N5. Selesaikan gerbang yang belum lulus di Kana Studio; setelah semuanya lulus (Kana Ready), jalur N5 terbuka otomatis mulai <b>' + esc(r.bab_awal || 'Bab 1') + '</b>.') + '</p></div>' +
       '<div class="kartu" style="max-width:640px;margin:22px auto 0"><h3 style="margin-bottom:10px">Hasil cek huruf</h3><div class="baris" style="gap:8px;flex-wrap:wrap">' + (r.gerbang || []).map(function (x) { return '<span class="lencana ' + (x.lulus ? 'hijau' : 'merah') + ' polos">' + (x.lulus ? ik('cek', 'ik-kecil') : ik('x', 'ik-kecil')) + (x.skrip === 'hiragana' ? 'Hiragana' : 'Katakana') + ' ' + esc(x.gerbang) + ' · ' + x.skor + '%</span>'; }).join('') + '</div>' +
       (r.lemah && r.lemah.length ? '<p class="redup kecil" style="margin-top:12px">Huruf yang perlu dilatih: <span class="jp" style="font-size:18px">' + r.lemah.map(esc).join(' ') + '</span></p>' : '') + '</div>' +
-      '<div class="baris" style="justify-content:center;margin-top:22px;gap:10px;flex-wrap:wrap"><a class="tombol hitam besar" href="#/kana?skrip=' + skrip + '">' + ik('pena') + 'Buka Kana Studio</a><a class="tombol besar" href="#/beranda">Ke dashboard</a></div>' +
+      '<div class="baris" style="justify-content:center;margin-top:22px;gap:10px;flex-wrap:wrap">' + (r.pembuka && r.pembuka.terbuka ? '<a class="tombol hitam besar" href="#/bab/' + esc(r.pembuka.id) + '">Mulai Bab ' + esc(r.pembuka.nomor) + ' ' + ik('panah-kanan') + '</a>' : '') + '<a class="tombol besar' + (r.pembuka && r.pembuka.terbuka ? '' : ' hitam') + '" href="#/kana?skrip=' + skrip + '">' + ik('pena') + 'Buka Kana Studio</a><a class="tombol besar" href="#/beranda">Ke dashboard</a></div>' +
       '<p class="redup kecil tengah" style="margin-top:14px">Ini rekomendasi kelas dari aplikasi, bukan sertifikat atau skor resmi JLPT/JFT-Basic.</p>');
   }
   if (st.kn && st.kn.g) { tampilKana(); return; }
   if (st.blok) { soal(); return; }
-  return Q('placement.info', {}, { paksa: true }).then(function (info) { if (ctx.basi()) return; info.berhenti_setelah = +((Sesi.boot && Sesi.boot.setelan && Sesi.boot.setelan.BERHENTI_TIDAK_TAHU) || 3); st.info = info; intro(info); });
+  return Q('placement.info', {}, { paksa: true }).then(function (info) { if (ctx.basi()) return; info.berhenti_setelah = +((Sesi.boot && Sesi.boot.setelan && Sesi.boot.setelan.BERHENTI_TIDAK_TAHU) || 3); st.info = info; if (perluTanya(info)) tanya(); else intro(info); });
 } });
 
 /* ---------- Komponen soal bersama */
@@ -269,7 +287,7 @@ Router.daftar('beranda', { judul: 'Dashboard', peran: ['siswa'], muat: function 
       'tutup-testi': function (b) { try { localStorage.setItem('testi_' + Sesi.uid, String(Date.now())); } catch (e) { } var k = b.closest('.kartu-testi'); if (k) k.remove(); },
       'tutup-wa': function (b) { try { localStorage.setItem('wa_nanti_' + Sesi.uid, String(Date.now())); } catch (e) { } var k = b.closest('.kartu-wa'); if (k) k.remove(); } });
     /* v1.6.0: bab yang sedang dipelajari diambil lebih dulu saat idle, jadi "Lanjut belajar" langsung terbuka */
-    if (d.sorotan && d.sorotan.id && !(ks && ks.wajib)) Data.prefetch([['bab.detail', { id_bab: d.sorotan.id }]]);
+    if (d.sorotan && d.sorotan.id && !(ks && ks.wajib && !(ks.pembuka && ks.pembuka.terbuka && ks.pembuka.id === d.sorotan.id))) Data.prefetch([['bab.detail', { id_bab: d.sorotan.id }]]);
   });
 } });
 
@@ -291,10 +309,13 @@ function kartuBabGratis(daftar, ks) {
   var g = Sesi.gratis(), bab = daftar || (g && g.bab) || []; if (!bab.length) return '';
   /* placement mewajibkan kana → bab terbuka setelah Kana Ready, kecuali admin memang menutup tes gerbang untuk yang belum aktivasi */
   var tungguKana = !!(ks && ks.wajib && ks.buka && ks.buka.hiragana.tes && ks.buka.katakana.tes);
+  /* v1.10.0: bab pembuka cukup Gerbang 1 hiragana (ks.pembuka dari server) */
+  var tungguSemua = tungguKana;
   return '<div class="bab-gratis">' + bab.map(function (b) {
+    var awal = !!(ks && ks.pembuka && ks.pembuka.id === b.id), tungguKana = tungguSemua && !(awal && ks.pembuka.terbuka);
     var nama = b.level + ' Bab ' + b.nomor;
     return '<div class="kartu mint baris bab-gratis-i"><span class="logo-bulat">' + ik(b.sudah ? 'piala' : 'buku') + '</span><div class="bab-gratis-t"><span class="lencana hijau polos">Gratis</span><h3>' + (b.sudah ? nama + ' sudah kamu kuasai' : 'Coba gratis: ' + nama) + '</h3><p class="redup kecil jp">' + UI.jp(b.judul) + (b.persen && !b.sudah ? ' · ' + b.persen + '%' : '') + '</p>' +
-      (tungguKana ? '<p class="kecil">Terbuka setelah semua gerbang Kana Studio lulus.</p>' : b.sudah ? '<p class="kecil">Lanjutkan ke bab berikutnya dengan akses lifetime.</p>' : '') + '</div>' +
+      (tungguKana ? '<p class="kecil">' + (awal ? 'Terbuka setelah lulus Gerbang 1 hiragana.' : 'Terbuka setelah semua gerbang Kana Studio lulus.') + '</p>' : b.sudah ? '<p class="kecil">Lanjutkan ke bab berikutnya dengan akses lifetime.</p>' : '') + '</div>' +
       '<div class="baris bab-gratis-a">' + (tungguKana ? '<a class="tombol hitam" href="#/kana">' + ik('pena') + 'Lanjut Kana Studio</a>' : b.sudah ? '<a class="tombol" href="#/bab/' + esc(b.id) + '">Ulangi</a><a class="tombol hitam" href="#/akses">' + ik('gembok') + 'Aktivasi</a>' : '<a class="tombol hitam" href="#/bab/' + esc(b.id) + '">' + (b.persen ? 'Lanjutkan' : 'Mulai belajar') + ' ' + ik('panah-kanan') + '</a>') + '</div></div>';
   }).join('') + '</div>';
 }
@@ -307,6 +328,7 @@ function kartuLanjutPenuh(judul, isi) {
 }
 function kartuPlacement(pl, ulang) {
   if (!pl) return '<div class="kartu mint" data-tur="placement"><h3>Placement test</h3><p class="redup" style="margin:6px 0 14px">Kerjakan placement test untuk mengetahui level awalmu. Terbuka walau akses penuh belum aktif.</p><a class="tombol hitam" href="#/placement">Mulai placement test</a></div>';
+  if (pl.nol) return '<div class="kartu lilac"><div class="baris rata"><h3>Mulai dari nol</h3><span class="lencana ungu polos">' + esc(pl.level_awal) + '</span></div><p class="redup" style="margin:6px 0 14px">Kamu mulai dari hiragana dan Bab 1. Kalau nanti sudah lancar, placement test bisa dikerjakan kapan saja untuk melewati bab yang sudah dikuasai.</p><a class="tombol" href="#/placement">' + ik('target') + 'Ikut placement test</a></div>';
   return '<div class="kartu lilac"><div class="baris rata"><h3>Hasil placement</h3><span class="lencana ungu polos">' + esc(pl.level_awal) + '</span></div><p class="redup kecil" style="margin:4px 0 12px">' + esc(String(pl.tgl).slice(0, 16)) + ' · nilai ' + (pl.nilai || 0) + '% · ' + pl.salah + ' salah · ' + pl.tidak_tahu + ' belum tahu</p>' +
     UI.hbar(pl.kompetensi.map(function (k) { return { label: k.label + (k.berhenti ? ' · dari dasar (' + k.berhenti + ')' : ''), nilai: k.skor }; }), 80) +
     '<div class="baris" style="margin-top:14px">' + (ulang && !ulang.bisa ? '<button class="tombol" disabled>' + ik('jam') + 'Ulangi placement</button><span class="redup kecil">Bisa diulang lagi dalam ' + sisaJamTeks(ulang) + '</span>' : '<a class="tombol" href="#/profil">' + ik('profil') + 'Ulangi placement lewat menu Profil</a>') + '</div></div>';
@@ -314,7 +336,7 @@ function kartuPlacement(pl, ulang) {
 function berandaTerkunci(ctx, d) {
   ctx.el.innerHTML = '<div class="judul-hal"><h1>Dashboard</h1></div>' + kartuTerkunci(d.akses) + (ctx.st.kana && ctx.st.kana.kana_ready && !ctx.st.kana.wajib && window.kartuKanaLulus ? '<div style="margin-top:16px">' + kartuKanaLulus(ctx.st.kana) + '</div>' : window.kartuKanaStudio ? '<div style="margin-top:16px" data-tur="kana">' + (ctx.st.kana && ctx.st.kana.wajib ? kartuKanaWajib(ctx.st.kana) : kartuKanaStudio(ctx.st.kana, { pra: true, hitam: true })) + '</div>' : '') + kartuBabGratis(d.gratis, ctx.st.kana) +
     '<div class="grid g2" style="margin-top:20px;align-items:start">' + kartuPlacement(d.placement_hasil, d.ulang_placement) +
-    '<div class="kartu"><div class="baris rata"><h3>Pratinjau jalur belajarmu</h3>' + ik('gembok') + '</div><p class="redup kecil" style="margin:4px 0 12px">Disusun dari hasil placement. Bab bergembok terbuka setelah aktivasi.</p><div class="tumpuk" style="gap:8px">' +
+    '<div class="kartu"><div class="baris rata"><h3>Pratinjau jalur belajarmu</h3>' + ik('gembok') + '</div><p class="redup kecil" style="margin:4px 0 12px">' + (d.placement_hasil && d.placement_hasil.nol ? 'Dimulai dari bab pertama.' : 'Disusun dari hasil placement.') + ' Bab bergembok terbuka setelah aktivasi.</p><div class="tumpuk" style="gap:8px">' +
     ((d.pratinjau || []).length ? d.pratinjau.map(function (x) { var bebas = Sesi.babGratis(x.id); return bebas ? '<a class="jadwal-i" href="#/bab/' + esc(x.id) + '"><span class="ik" style="color:' + (UI.WARNA_K[x.komp] || '#6B7280') + '">' + ik(IKON_K[x.komp] || 'buku') + '</span><span>' + esc(x.judul) + ' <span class="redup kecil">· ' + esc(x.level) + '</span></span><span class="lencana hijau polos">Gratis</span></a>' : '<div class="jadwal-i terkunci"><span class="ik" style="color:' + (UI.WARNA_K[x.komp] || '#6B7280') + '">' + ik(IKON_K[x.komp] || 'buku') + '</span><span>' + esc(x.judul) + ' <span class="redup kecil">· ' + esc(x.level) + (x.dasar ? ' · dari dasar' : '') + '</span></span><span class="j">' + ik('gembok') + '</span></div>'; }).join('') : '<p class="redup">Kerjakan placement test untuk melihat jalurmu.</p>') +
     '</div></div></div>';
 }
@@ -387,7 +409,7 @@ Router.daftar('bab', { judul: 'Belajar', peran: ['siswa', 'admin'], muat: functi
   var id = ctx.param[0];
   return Promise.all([Q('bab.detail', { id_bab: id }).catch(function (e) { if (e && e.code === 'KANA_WAJIB') return { _kanaWajib: true }; throw e; }), Sesi.admin() ? Promise.resolve(null) : Q('kana.status', {}).catch(function () { return null; })]).then(function (rr) {
     var d = rr[0], ks = rr[1]; if (ks) KANA_BANTU = !!ks.bantu_baca_ekstra;
-    if (d && d._kanaWajib) { if (ctx.basi()) return; ctx.el.innerHTML = '<div class="judul-hal"><h1>Belajar</h1></div>' + (window.kartuKanaWajib ? kartuKanaWajib(ks) : '<a class="tombol hitam" href="#/kana">Buka Kana Studio</a>'); return; }
+    if (d && d._kanaWajib) { if (ctx.basi()) return; ctx.el.innerHTML = '<div class="judul-hal"><h1>Belajar</h1></div>' + (window.kartuKanaWajib ? kartuKanaWajib(ks, { bab: id }) : '<a class="tombol hitam" href="#/kana">Buka Kana Studio</a>'); return; }
     if (ctx.basi()) return;
     if (babStrategi(d)) d.tahap = d.tahap.map(function (x) { return x.id === 'choukai_dokkai' ? Object.assign({}, x, { label: 'Strategi' }) : x; });
     var st = ctx.st[id] = ctx.st[id] || { tahap: null, mulai: Date.now() }, b = d.bab, done = d.progres.tahap || [];
